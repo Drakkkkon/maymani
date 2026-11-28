@@ -1,24 +1,24 @@
 {
  "app": "Мое_город",
- "version": "1.39.0",
+ "version": "1.40.0",
  "date": "28 ноября 2026",
- "shellMin": "1.0.0",
- "shell": "1.0.0",
+ "shellMin": "1.1.0",
+ "shell": "1.1.0",
  "notes": [
-  "🖼 Заставка переделана, теперь их две: «Афиша» (меню слева, картина целиком справа, миниатюры) и «Мой город на фоне» (камера медленно ходит по вашему городу).",
-  "⚙️ Переключатель в меню ☰ → «Заставка»; выбранная показывается при следующем запуске.",
-  "🔘 На заставке кнопки: «Продолжить», «Новый город», «Мои миры», «Гайд», «Выход»."
+  "💾 Кнопки «Сохранить» и «Сохранить и выйти» справа, под кнопками камеры.",
+  "🚪 Перед выключением (крестик, Alt+F4, «Выход» на заставке) игра предлагает сохранить и только потом закрывается.",
+  "🔧 Обновилась сама программа, поэтому эта версия ставится полным установщиком. Миры остаются на месте."
  ],
  "game_zip": {
-  "url": "https://github.com/Drakkkkon/maymani/raw/archives/gorod/Moe_gorod_game_v1.39.0.zip",
-  "size": 40002879,
-  "sha256": "5fc2ef627b4acb8485d6d949d35c45fa1fb1f2fe9cbb65a2db036124aa259064"
+  "url": "https://github.com/Drakkkkon/maymani/raw/archives/gorod/Moe_gorod_game_v1.40.0.zip",
+  "size": 40005874,
+  "sha256": "91d4e5a4419dc9d92041252e6597a2c87a7a0935ccc7e76f9f1ced4e222de185"
  },
  "setup": {
-  "url": "https://github.com/Drakkkkon/maymani/raw/archives/gorod/Moe_gorod_Setup_1.39.0.exe",
-  "size": 139744593,
-  "sha256": "3f1bcee0277d58e2d0506d9d65f1f787b4622065d831f64d1d3908fb7b8e3388",
-  "shell": "1.0.0",
-  "version": "1.39.0"
+  "url": "https://github.com/Drakkkkon/maymani/raw/archives/gorod/Moe_gorod_Setup_1.40.0.exe",
+  "size": 139744669,
+  "sha256": "866384d037885c819496207d5700f31a262e0dca74d9fbca89f035abbc173afc",
+  "shell": "1.1.0",
+  "version": "1.40.0"
  }
 }
