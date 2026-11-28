@@ -1,23 +1,23 @@
 {
  "app": "Мое_город",
- "version": "1.41.0",
+ "version": "1.42.0",
  "date": "29 ноября 2026",
  "shellMin": "1.1.0",
  "shell": "1.1.0",
  "notes": [
-  "🖼 Четыре новые картинки на заставке: «Фонарщик», «Каменщик на лесах», «Булочница», «Поезд прибыл». Прежние картины остались.",
-  "🔄 У «Паспорта здания» появилась оборотная сторона: кнопка «Перевернуть» показывает картинку."
+  "🖋 Новый интерфейс «бумага и тушь» по вашим листам: окна, панели, кнопки, верхняя вывеска, рамка миникарты и новые значки.",
+  "🃏 Постройки выезжают снизу веером карт: наведите — карта увеличится, нажмите — можно строить. Выбранное здание прячет веер, чтобы не закрывать город."
  ],
  "game_zip": {
-  "url": "https://github.com/Drakkkkon/maymani/raw/archives/gorod/Moe_gorod_game_v1.41.0.zip",
-  "size": 40501287,
-  "sha256": "236b092040fb759c293756444da2ae37a06c2ca8426170e367c1f395cbcf30b0"
+  "url": "https://github.com/Drakkkkon/maymani/raw/archives/gorod/Moe_gorod_game_v1.42.0.zip",
+  "size": 40705941,
+  "sha256": "f8e2dc585ea0ca1f401151c6da765dd2b69f7df1d0f769ee9eb2780475199c77"
  },
  "setup": {
-  "url": "https://github.com/Drakkkkon/maymani/raw/archives/gorod/Moe_gorod_Setup_1.41.0.exe",
-  "size": 140241319,
-  "sha256": "92143f088101615dfe730914e6e18a24935cb8b9164d354c337cbc42a755542e",
+  "url": "https://github.com/Drakkkkon/maymani/raw/archives/gorod/Moe_gorod_Setup_1.42.0.exe",
+  "size": 140427793,
+  "sha256": "9d1c3f67a6415feb82eaba28d0ceb7a38c78ac3d5ff827fff6ff8601994a1e5e",
   "shell": "1.1.0",
-  "version": "1.41.0"
+  "version": "1.42.0"
  }
 }
