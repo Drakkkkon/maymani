@@ -1,23 +1,24 @@
 {
  "app": "Мое_город",
- "version": "1.42.0",
+ "version": "1.43.0",
  "date": "29 ноября 2026",
  "shellMin": "1.1.0",
  "shell": "1.1.0",
  "notes": [
-  "🖋 Новый интерфейс «бумага и тушь» по вашим листам: окна, панели, кнопки, верхняя вывеска, рамка миникарты и новые значки.",
-  "🃏 Постройки выезжают снизу веером карт: наведите — карта увеличится, нажмите — можно строить. Выбранное здание прячет веер, чтобы не закрывать город."
+  "🌾 Мельница 3×3 и поля пшеницы 3×3: поле ставится только рядом с мельницей. Телега с лошадью везёт еду на склад.",
+  "💧 Колодец 1×1 и водохранилище 5×5 дают бесплатную воду; появились водовозки.",
+  "🏠 Многоквартирный дом снова строится «змейкой» и углом."
  ],
  "game_zip": {
-  "url": "https://github.com/Drakkkkon/maymani/raw/archives/gorod/Moe_gorod_game_v1.42.0.zip",
-  "size": 40705941,
-  "sha256": "f8e2dc585ea0ca1f401151c6da765dd2b69f7df1d0f769ee9eb2780475199c77"
+  "url": "https://github.com/Drakkkkon/maymani/raw/archives/gorod/Moe_gorod_game_v1.43.0.zip",
+  "size": 42513334,
+  "sha256": "3171e851ee09caa42a41a416ad11339084c17e432792eef4007f5e6325beb7e9"
  },
  "setup": {
-  "url": "https://github.com/Drakkkkon/maymani/raw/archives/gorod/Moe_gorod_Setup_1.42.0.exe",
-  "size": 140427793,
-  "sha256": "9d1c3f67a6415feb82eaba28d0ceb7a38c78ac3d5ff827fff6ff8601994a1e5e",
+  "url": "https://github.com/Drakkkkon/maymani/raw/archives/gorod/Moe_gorod_Setup_1.43.0.exe",
+  "size": 141695063,
+  "sha256": "6dd8939c1fadf1cd38bb0c9e09e1a84a2e812e9d31417c1b908a5e12d91c0d11",
   "shell": "1.1.0",
-  "version": "1.42.0"
+  "version": "1.43.0"
  }
 }
