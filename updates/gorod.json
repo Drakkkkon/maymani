@@ -1,24 +1,23 @@
 {
  "app": "Мое_город",
- "version": "1.40.0",
- "date": "28 ноября 2026",
+ "version": "1.41.0",
+ "date": "29 ноября 2026",
  "shellMin": "1.1.0",
  "shell": "1.1.0",
  "notes": [
-  "💾 Кнопки «Сохранить» и «Сохранить и выйти» справа, под кнопками камеры.",
-  "🚪 Перед выключением (крестик, Alt+F4, «Выход» на заставке) игра предлагает сохранить и только потом закрывается.",
-  "🔧 Обновилась сама программа, поэтому эта версия ставится полным установщиком. Миры остаются на месте."
+  "🖼 Четыре новые картинки на заставке: «Фонарщик», «Каменщик на лесах», «Булочница», «Поезд прибыл». Прежние картины остались.",
+  "🔄 У «Паспорта здания» появилась оборотная сторона: кнопка «Перевернуть» показывает картинку."
  ],
  "game_zip": {
-  "url": "https://github.com/Drakkkkon/maymani/raw/archives/gorod/Moe_gorod_game_v1.40.0.zip",
-  "size": 40005874,
-  "sha256": "91d4e5a4419dc9d92041252e6597a2c87a7a0935ccc7e76f9f1ced4e222de185"
+  "url": "https://github.com/Drakkkkon/maymani/raw/archives/gorod/Moe_gorod_game_v1.41.0.zip",
+  "size": 40501287,
+  "sha256": "236b092040fb759c293756444da2ae37a06c2ca8426170e367c1f395cbcf30b0"
  },
  "setup": {
-  "url": "https://github.com/Drakkkkon/maymani/raw/archives/gorod/Moe_gorod_Setup_1.40.0.exe",
-  "size": 139744669,
-  "sha256": "866384d037885c819496207d5700f31a262e0dca74d9fbca89f035abbc173afc",
+  "url": "https://github.com/Drakkkkon/maymani/raw/archives/gorod/Moe_gorod_Setup_1.41.0.exe",
+  "size": 140241319,
+  "sha256": "92143f088101615dfe730914e6e18a24935cb8b9164d354c337cbc42a755542e",
   "shell": "1.1.0",
-  "version": "1.40.0"
+  "version": "1.41.0"
  }
 }
