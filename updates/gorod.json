@@ -1,23 +1,26 @@
 {
  "app": "Мое_город",
- "version": "1.46.0",
+ "version": "1.47.0",
  "date": "29 ноября 2026",
  "shellMin": "1.2.0",
  "shell": "1.2.0",
  "notes": [
-  "✒️ Игра переименована в Belle Époque. Миры, настройки и папка сохранений прежние.",
-  "🖼 Начальный экран: меню слева и 30 картин художников Прекрасной эпохи почти на весь экран, с подписями и стрелками."
+  "🔎 При удалении здание под курсором подсвечивается красной рамкой; хитбоксы стали меньше.",
+  "🃏 Новые карточки построек с характеристиками.",
+  "⛲ Вода в фонтане анимирована.",
+  "🚶 Люди гуляют по мостовой.",
+  "🏘 Коммуналка 2×2: один дом и мостовая вокруг. Церковь, храм и дом бедняка — в верных пропорциях."
  ],
  "game_zip": {
-  "url": "https://github.com/Drakkkkon/maymani/raw/archives/gorod/Moe_gorod_game_v1.46.0.zip",
-  "size": 67709030,
-  "sha256": "a304493e377e35a77590d62d973e6e9fdcecd899dcd04b1a55e8cd9f6407d6ef"
+  "url": "https://github.com/Drakkkkon/maymani/raw/archives/gorod/Moe_gorod_game_v1.47.0.zip",
+  "size": 67717593,
+  "sha256": "6aec8ed2f6f44b025c5bb8f5a5e34eb6c97cf526ffac15dc7235d0489521a8cf"
  },
  "setup": {
-  "url": "https://github.com/Drakkkkon/maymani/raw/archives/gorod/Moe_gorod_Setup_1.46.0.exe",
-  "size": 166251814,
-  "sha256": "93a3d61b9f5a1f1b1f84c9d1494559a2bacecbac25fd87b6c605dd95cbc7dff6",
+  "url": "https://github.com/Drakkkkon/maymani/raw/archives/gorod/Moe_gorod_Setup_1.47.0.exe",
+  "size": 166244977,
+  "sha256": "45bc8fbe148fe6c659c6635a959d73c5f90ed08f80cce40a2f4ea913d5cba591",
   "shell": "1.2.0",
-  "version": "1.46.0"
+  "version": "1.47.0"
  }
 }
