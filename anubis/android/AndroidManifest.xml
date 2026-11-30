@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="kz.drakkkkon.anubis"
-    android:versionCode="10000" android:versionName="1.0.0">
+    android:versionCode="10100" android:versionName="1.1.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
+    <uses-permission android:name="android.permission.INTERNET" />
     <application android:label="Анубис" android:icon="@mipmap/ic_launcher" android:theme="@style/App" android:allowBackup="true">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
-            android:screenOrientation="portrait"
+            android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|density">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

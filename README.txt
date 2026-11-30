@@ -56,3 +56,9 @@ icons/ (иконки), shots/ (скриншоты версий), .nojekyll, .git
   положите сам .apk в ветку archives и добавьте поле "apk": {"file","path","size","sha256"}.
 - updates/korovy.json — обновление приложения Android «Мое_коровы» (с 0.4.0): те же поля, что у memy.json, и size; APK в ветке archives, cows/.
   Исходники и сборка — репозиторий Moe_korovy, папка android-app. Ключ подписи на GitHub не хранится.
+
+Анубис 1.1.0 (anubis/)
+- Обновление через интернет: поднять VERSION и CODE в game.js, ?v= в index.html, запустить python3 anubis/tools/release.py и отправить в main.
+  Приложение само скачает новые файлы по update.json. Новый APK нужен, только если менялся Java-код (тогда поднять minShell и SHELL).
+- Сохранение в облаке: общий аккаунт (anubis/mm-account.js), ветка users/<uid>/apps/anubis.
+- Лицензии картинок и звуков: anubis/CREDITS.txt. Ключ подписи APK на GitHub не хранится.

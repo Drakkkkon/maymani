@@ -6,17 +6,22 @@
 <meta name="theme-color" content="#1a120b">
 <title>Анубис</title>
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=1.0.0">
+<link rel="stylesheet" href="style.css?v=1.1.0">
 </head>
 <body>
 <div id="app">
   <header id="res"></header>
-  <div id="scene"><canvas id="cv" width="180" height="112" aria-label="Город. Нажмите, чтобы добывать"></canvas><div id="fx"></div></div>
+  <div id="scene"><canvas id="cv" width="360" height="224" aria-label="Город. Нажмите, чтобы добывать"></canvas><div id="fx"></div></div>
   <div id="work"></div>
-  <main id="panel"></main>
+  <main id="panel"><div id="view"></div><div id="acct" hidden></div></main>
   <nav id="tabs"></nav>
 </div>
 <div id="modal" hidden></div>
-<script src="game.js?v=1.0.0"></script>
+<script>/* прогресс из версии 1.0.0 приложения */
+if (window.AnubisApp) { try { var old = AnubisApp.takeOldSave(); if (old && !localStorage.getItem('anubis.save')) localStorage.setItem('anubis.save', old); } catch (e) {} }</script>
+<script src="data.js?v=1.1.0"></script>
+<script src="africa.js?v=1.1.0"></script>
+<script src="mm-account.js?v=1.1.0"></script>
+<script src="game.js?v=1.1.0"></script>
 </body>
 </html>
