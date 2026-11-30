@@ -6,7 +6,7 @@ os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 game = open('game.js', encoding='utf-8').read()
 version = re.search(r"VERSION = '([^']+)'", game).group(1)
 code = int(re.search(r'CODE = (\d+)', game).group(1))
-files = ['index.html', 'style.css', 'data.js', 'africa.js', 'mm-account.js', 'game.js', 'icon.png']
+files = ['index.html', 'style.css', 'data.js', 'africa.js', 'story.js', 'mm-account.js', 'game.js', 'icon.png']
 for d in ('fonts', 'img', 'audio'):
     files += sorted(d + '/' + f for f in os.listdir(d))
 # minShell: поднимать только когда изменился Java-код приложения и нужен новый APK

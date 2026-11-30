@@ -406,3 +406,30 @@ def tab_icons():
         E(d,4,4,16,16,wd); E(d,6,6,10,10,w); E(d,9,9,6,6,(0,0,0,0))
     p.part(gear); p.save('t_gear')
 tab_icons()
+
+# ---------- 1.5.0: портреты героев кампании и ввозимые ресурсы ----------
+god('p_narmer','#7a3a1a','human',crown='double',collar=(g,b,r))
+god('p_neith','#2a5a6a','human',crown='lotus',female=True,collar=(g,t,w))
+god('p_tjeti','#4a4a2a','human',('#a0603a','#c27c4e','#74431f'),collar=(w,wd,g))
+god('p_meru','#5a2a2a','human',('#8e4e2a','#ae6a40','#66351a'),crown='cap',collar=(r,gd,r))
+god('p_wash','#3a1a3a','human',crown='horns',collar=(r,dark,r))
+god('p_ur','#6a5a2a','human',('#c98a5a','#e4a878','#9a6438'),crown='feather',collar=(green,w,r))
+god('p_amani','#1a4a3a','human',('#6a3c24','#8a5436','#482614'),crown='sun',female=True,collar=(g,r,g))
+god('p_kane','#4a2a12','human',('#5a321e','#7a4a30','#3a1e10'),crown='plumes',collar=(w,r,green))
+def imports():
+    p=P(48,48)
+    for x,y in ((4,30),(25,31),(14,19)):
+        p.part(lambda d:(G(d,[(x,y+13),(x+4,y+2),(x+16,y+2),(x+20,y+13)],'#c0663a'),G(d,[(x+4,y+2),(x+16,y+2),(x+14,y+5),(x+6,y+5)],'#f0a070'),R(d,x+1,y+10,18,3,'#80381c'),R(d,x+7,y+7,6,2,'#f0a070')))
+    p.save('copper')
+    p=P(48,48)
+    for x,y in ((4,31),(10,20),(6,9)):
+        p.part(lambda d:(R(d,x,y,32,10,'#8a4f2a'),R(d,x,y,32,3,'#b0703c'),R(d,x+6,y+6,20,1,'#5a3016'),E(d,x+28,y,10,10,'#e0b070'),E(d,x+31,y+3,4,4,'#9a6430')))
+    p.save('cedar')
+    p=P(48,48)
+    for x,y in ((5,28),(22,30),(12,14)):
+        p.part(lambda d:(G(d,[(x,y+8),(x+6,y),(x+18,y+2),(x+21,y+11),(x+13,y+16),(x+3,y+15)],'#7c8894'),G(d,[(x+6,y),(x+18,y+2),(x+11,y+6)],'#c4d0da'),G(d,[(x+11,y+6),(x+21,y+11),(x+13,y+16)],'#4c5660')))
+    p.save('iron')
+    p=P(48,48)
+    p.part(lambda d:(G(d,[(24,3),(39,18),(33,42),(15,42),(9,18)],'#2a52c0'),G(d,[(24,3),(39,18),(24,20),(9,18)],'#5a86ee'),G(d,[(24,20),(39,18),(33,42)],'#1a3488'),[R(d,x,y,2,2,gh) for x,y in ((18,24),(27,30),(20,35),(30,13),(15,15))]))
+    p.save('lapis')
+imports()

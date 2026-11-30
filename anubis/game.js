@@ -1,11 +1,13 @@
-/* Анубис 1.4.0 — пиксельный кликер-градострой */
+/* Анубис 1.5.0 — пиксельный кликер-градострой */
 (function () {
 'use strict';
-var VERSION = '1.4.0', CODE = 10400, KEY = 'anubis.save', MAX_LVL = 100, OFFLINE_CAP = 3600;
-var D = window.DATA, MAP = window.AFRICA;
+var VERSION = '1.5.0', CODE = 10500, KEY = 'anubis.save', MAX_LVL = 100, OFFLINE_CAP = 3600;
+var D = window.DATA, MAP = window.AFRICA, ST = window.STORY;
+var IMPORTS = ST.IMPORTS, PER = ST.PER, HERO_MAX = ST.HERO_MAX;
 var BUILD = D.BUILD, UNITS = D.UNITS, RAIDS = D.RAIDS, GODS = D.GODS, PYRS = D.PYRS, PHASES = D.PHASES;
 var RES = { grain: 'Зерно', stone: 'Камень', gold: 'Золото', faith: 'Вера', pop: 'Люди' };
 var CUR = ['grain', 'stone', 'gold', 'faith'];
+var IMP = IMPORTS.map(function (m) { RES[m.id] = m.name; return m.id; });
 var WORK = { grain: { name: 'Жатва', skill: 'Жнец', tap: 1 }, stone: { name: 'Тесать', skill: 'Каменотёс', tap: 0.6 }, gold: { name: 'Мыть золото', skill: 'Старатель', tap: 0.2 } };
 var LAND = {}, BYID = {};
 MAP.t.forEach(function (t) { LAND[t.id] = t; });
@@ -14,7 +16,7 @@ MAP.t.forEach(function (t) { LAND[t.id] = t; });
 /* ---------- состояние ---------- */
 function fresh() {
   var lands = {}; lands[MAP.home] = 1;
-  return { v: 2, res: { grain: 0, stone: 0, gold: 0, faith: 0 }, pop: 0, b: {}, u: {}, g: {}, xp: { grain: 0, stone: 0, gold: 0 },
+  return { v: 2, res: { grain: 0, stone: 0, gold: 0, faith: 0, copper: 0, cedar: 0, iron: 0, lapis: 0 }, story: { lvl: 1, seen: {} }, hero: { n: 1 }, imp: {}, pop: 0, b: {}, u: {}, g: {}, xp: { grain: 0, stone: 0, gold: 0 },
     work: 'grain', pyrs: {}, job: null, gar: {}, foe: null, foeNext: 0, auto: false,
     stat: { buys: 0, scarabs: 0, wins: 0, trades: 0, quests: 0 }, quest: null, ach: {}, car: null, flood: { next: 0, end: 0 }, lands: lands, dynasty: 1, raid: null, taps: 0, acts: 0, epoch: 0,
     log: ['Анубис привёл вас на берег Нила. Нажимайте на картинку, чтобы собрать первый урожай.'], t: Date.now() };
@@ -32,7 +34,11 @@ function migrate(raw) {
   }
   raw.lands[MAP.home] = 1;
   for (var s in f.stat) if (!isFinite(raw.stat[s])) raw.stat[s] = 0;
-  CUR.forEach(function (r) { if (!isFinite(raw.res[r])) raw.res[r] = 0; });
+  CUR.concat(IMP).forEach(function (r) { if (!isFinite(raw.res[r])) raw.res[r] = 0; });
+  if (!isObj(raw.story) || !(raw.story.lvl >= 1)) raw.story = f.story;
+  if (!isObj(raw.story.seen)) raw.story.seen = {};
+  if (!isObj(raw.hero) || !(raw.hero.n >= 1)) raw.hero = f.hero;
+  if (!isObj(raw.imp)) raw.imp = {};
   return raw;
 }
 var S = fresh();
@@ -86,7 +92,7 @@ function tapValue(r) {
 function popCap() { return 4 * eff(S.b, 'house'); }
 function army() { return UNITS.reduce(function (a, u) { return a + n(S.u, u.id); }, 0); }
 function armyMult() {
-  return (1 + 0.03 * eff(S.b, 'barracks')) * (1 + 0.2 * god('horus')) * (1 + 0.15 * god('montu')) * (1 + pyrBonus('army'));
+  return (1 + 0.04 * (S.hero.n - 1)) * (1 + 0.03 * eff(S.b, 'barracks')) * (1 + 0.2 * god('horus')) * (1 + 0.15 * god('montu')) * (1 + pyrBonus('army'));
 }
 /* сила отряда o = {вид: число}; вехи считаются по всем нанятым этого вида */
 function sumPow(o) {
@@ -114,7 +120,11 @@ function trimGar() {
 }
 function scale(cost, k) { var o = {}; for (var r in cost) o[r] = Math.ceil(cost[r] * k); return o; }
 function buildCost(b) { return scale(b.cost, Math.pow(1.19, n(S.b, b.id)) * Math.max(0.5, Math.pow(0.98, n(S.g, 'ptah')))); }
-function unitCost(u) { return scale(u.cost, Math.pow(1.13, n(S.u, u.id))); }
+function unitCost(u) {
+  var c = scale(u.cost, Math.pow(1.13, n(S.u, u.id))), need = ST.NEEDS[u.id];
+  IMPORTS.forEach(function (m) { if (need[m.id] && importOpen(m)) c[m.id] = Math.ceil(need[m.id] * Math.pow(1.03, n(S.u, u.id))); });
+  return c;
+}
 function godCost(g) { return { faith: Math.ceil(g.base * Math.pow(1.22, n(S.g, g.id))) }; }
 function can(c) { for (var r in c) if (S.res[r] < c[r]) return false; return true; }
 function pay(c) { for (var r in c) S.res[r] -= c[r]; }
@@ -229,6 +239,93 @@ function battle(now) {
   trimGar(); autoDefend(true); save();
 }
 
+/* ---------- кампания Нармера ---------- */
+var LEVELS = [null], LEVEL_OF = {};
+(function () {
+  var lands = MAP.t.filter(function (t) { return t.id !== MAP.home; }).sort(function (a, b) { return a.dist - b.dist || (+a.id.slice(1)) - (+b.id.slice(1)); });
+  var next = 0;
+  ST.CAMPS.forEach(function (c) {
+    var places = c.places.split('|'), P = places.length, k = 0;
+    for (var i = 0; i < PER; i++) {
+      if (Math.floor((i + 1) * P / PER) > Math.floor(i * P / PER)) LEVELS.push({ name: places[k++] });
+      else { var t = lands[next++]; LEVEL_OF[t.id] = LEVELS.length; LEVELS.push({ name: t.n, land: t.id }); }
+    }
+  });
+})();
+var LAST = LEVELS.length - 1;
+function levelAt(l) { return LEVELS[l] || { name: 'Поход вечности ' + (l - LAST) }; }
+function campOf(l) { return Math.min(ST.CAMPS.length - 1, Math.floor((l - 1) / PER)); }
+function passed() { return S.story.lvl - 1; }
+/* каждый уровень на 13% сильнее предыдущего, последний в кампании — ещё на треть */
+function storyPower(l) { return Math.round(8 * Math.pow(1.13, l - 1) * (l % PER ? 1 : 1.35)); }
+function storyTime(l) { return 15 + Math.min(l, LAST); }
+function storyLoot(l) {
+  var k = Math.pow(l, 1.5), o = { grain: 100 * k, gold: 25 * k, faith: 4 * l };
+  IMPORTS.forEach(function (m) { if (importOpen(m)) o[m.id] = 4 + Math.floor(l / 10); });
+  return o;
+}
+function importOpen(m) { return passed() >= m.open; }
+function importQty(m) { return Math.round(m.qty * (1 + eff(S.b, 'market') / 50)); }
+function heroMaxed() { return S.hero.n >= HERO_MAX; }
+function heroCost() {
+  var l = S.hero.n, k = Math.pow(1.28, l - 1), c = { grain: Math.ceil(200 * k), gold: Math.ceil(40 * k) };
+  if (l >= 8) c.copper = 10 + 3 * (l - 8);
+  if (l >= 15) c.cedar = 10 + 3 * (l - 15);
+  if (l >= 22) c.iron = 10 + 3 * (l - 22);
+  return c;
+}
+/* какой ввоз ещё не открыт из того, что просит цена */
+function closed(c) { return IMPORTS.filter(function (m) { return c[m.id] && !importOpen(m); })[0]; }
+var HERO_GATHER = 0.6;
+function importStep(dt, k) {
+  IMPORTS.forEach(function (m) {
+    var job = S.imp[m.id];
+    if (job && Date.now() >= job.end) {
+      delete S.imp[m.id]; S.res[m.id] += job.get;
+      say('Караван из дальних земель привёз: ' + m.name.toLowerCase() + ' ' + job.get + '.'); toast(m.name + ': +' + job.get); play('buy');
+    }
+    if (heroMaxed() && importOpen(m)) S.res[m.id] += HERO_GATHER * dt * (k || 1);
+  });
+}
+/* диалоги */
+var talks = [], talkAt = 0;
+function talk(key) {
+  if (!ST.SCENES[key] || S.story.seen[key] || talks.indexOf(key) >= 0) return;
+  talks.push(key); showTalk();
+}
+function showTalk() {
+  var el = $('#talk'); if (!el) return;
+  if (!talks.length) { el.hidden = true; el._h = null; return; }
+  var lines = ST.SCENES[talks[0]], line = lines[talkAt].split('|'), who = line[0];
+  put(el, '<div class="say" role="dialog" aria-modal="true"><img src="img/' + (who === 'anubis' ? 'anubis' : 'p_' + who) + '.png" alt=""><div><h3>' + ST.WHO[who] + '</h3><p>' + line[1] + '</p></div>' +
+    '<div class="row"><button class="plain" data-talk="skip">Пропустить</button><button data-talk="next">' + (talkAt < lines.length - 1 ? 'Дальше' : 'Закрыть') + ' · ' + (talkAt + 1) + '/' + lines.length + '</button></div></div>');
+  el.hidden = false;
+}
+function talkClick(how) {
+  if (!talks.length) return;
+  if (how === 'next' && talkAt < ST.SCENES[talks[0]].length - 1) talkAt++;
+  else { S.story.seen[talks.shift()] = 1; talkAt = 0; save(); }
+  play('click'); showTalk();
+}
+function finishStory(job) {
+  var l = job.lvl;
+  if (l !== S.story.lvl) return;
+  var lv = levelAt(l);
+  if (Math.random() * 100 >= job.chance) {
+    say('Уровень ' + l + ', ' + lv.name + ': отступление. Потеряно воинов: ' + lose(0.2, job.army) + '.'); trimGar(); toast('Поражение: ' + lv.name); play('error');
+    return;
+  }
+  var lost = lose(0.05, job.army), loot = storyLoot(l), got = [];
+  for (var r in loot) { var v = Math.round(loot[r] * (IMP.indexOf(r) < 0 ? lootMult() : 1)); S.res[r] += v; got.push(RES[r].toLowerCase() + ' ' + fmt(v)); }
+  if (lv.land) S.lands[lv.land] = 1;
+  S.story.lvl = l + 1; S.stat.wins++; trimGar(); autoDefend(true);
+  say('Уровень ' + l + ' пройден: ' + lv.name + '. Добыча: ' + got.join(', ') + '. Потеряно воинов: ' + lost + '.'); toast('Победа: ' + lv.name); play('win');
+  talk('a' + l);
+  var open = IMPORTS.filter(function (m) { return m.open === l; })[0];
+  if (open) modal('Открыт ввоз: ' + open.name, 'Заказывайте во вкладке «Войско». Теперь для обучения воинов нужен ' + open.name.toLowerCase() + '.', [['Понятно', null]]);
+  talk('b' + (l + 1));
+}
+
 /* ---------- звук ---------- */
 var AUDIO = { sfx: true, music: true }, started = false, track = null, trackNo = 1, pool = {};
 try { var a0 = JSON.parse(localStorage.getItem('anubis.audio')); if (a0) AUDIO = a0; } catch (e) {}
@@ -286,6 +383,7 @@ function tick(dt, k) {
   if (S.job && Date.now() >= S.job.end) finishJob();
   if (S.raid && Date.now() >= S.raid.end) finishRaid();
   if (S.car && Date.now() >= S.car.end) finishCar();
+  importStep(dt, k);
 }
 function finishJob() {
   var p = BYID.p[S.job.id]; S.job = null;
@@ -301,6 +399,7 @@ function lose(share, from) {
 }
 function finishRaid() {
   var job = S.raid; S.raid = null;
+  if (job.type === 'story') { finishStory(job); return; }
   var land = job.type === 'land' ? LAND[job.id] : null, raid = land ? null : BYID.r[job.id];
   if (!land && !raid) return;
   var name = land ? land.n : raid.name;
@@ -324,12 +423,12 @@ function catchUp() {
   if (S.foe) { S.foe.end = Date.now() + FOE_WARN * 1000; }
   if (S.foeNext) S.foeNext = Math.max(S.foeNext, Date.now() + 60000);
   var dt = Math.min(away, OFFLINE_CAP), k = 1 + 0.1 * god('osiris'), before = {};
-  CUR.forEach(function (r) { before[r] = S.res[r]; });
+  CUR.concat(IMP).forEach(function (r) { before[r] = S.res[r]; });
   away_ = true;
   for (var i = 0; i < 100; i++) tick(dt / 100, k);
   away_ = false;
   var got = [];
-  CUR.forEach(function (r) { var d = S.res[r] - before[r]; if (d >= 1) got.push('<span class="got"><img src="img/' + r + '.png" alt=""> ' + RES[r] + ': +' + fmt(d) + '</span>'); });
+  CUR.concat(IMP).forEach(function (r) { var d = S.res[r] - before[r]; if (d >= 1) got.push('<span class="got"><img src="img/' + r + '.png" alt=""> ' + RES[r] + ': +' + fmt(d) + '</span>'); });
   S.t = Date.now();
   if (got.length) modal('Пока вас не было', 'Прошло: ' + span(away) + '. Засчитано: ' + span(dt) + (away > OFFLINE_CAP ? ' (больше часа город не копит)' : '') + '.<br>' + got.join(''), [['Забрать', function () { play('buy'); }]], 'away');
 }
@@ -472,7 +571,7 @@ function toast(text) {
 }
 
 /* ---------- покупка уровней зажатием ---------- */
-var HOLD = { build: 'b', unit: 'u', god: 'g' }, hold = null, held = false;
+var HOLD = { build: 'b', unit: 'u', god: 'g', hero: 'hero' }, hold = null, held = false;
 function holdStart(e) {
   holdStop(); held = false;
   var b = e.target.closest && e.target.closest('button[data-act]');
@@ -611,7 +710,7 @@ function burst(e) {
 }
 
 /* ---------- интерфейс ---------- */
-var tab = 'city', picked = null, mapTab = 'war', topWait = 0;
+var tab = 'city', picked = null, mapTab = 'story', topWait = 0;
 function $(s) { return document.querySelector(s); }
 function fmt(v) {
   var u = ['', 'к', 'М', 'Б', 'Т', 'Кв'], i = 0;
@@ -639,8 +738,41 @@ function card(icon, title, desc, cost, act, id, label, off) {
 }
 function marching() {
   if (!S.raid) return '';
-  var name = S.raid.type === 'land' ? LAND[S.raid.id].n : BYID.r[S.raid.id].name, left = (S.raid.end - Date.now()) / 1000;
+  var name = S.raid.type === 'story' ? levelAt(S.raid.lvl).name : S.raid.type === 'land' ? LAND[S.raid.id].n : BYID.r[S.raid.id].name, left = (S.raid.end - Date.now()) / 1000;
   return '<div class="march">Отряд идёт: ' + name + ' · ' + clock(left) + bar(1 - left / S.raid.dur) + '</div>';
+}
+function importView() {
+  var open = IMPORTS.filter(importOpen), nxt = IMPORTS.filter(function (m) { return !importOpen(m); })[0];
+  var s = '<h2>Ввоз из дальних земель</h2>';
+  s += open.map(function (m) {
+    var job = S.imp[m.id], have = 'В казне: ' + fmt(Math.floor(S.res[m.id]));
+    if (heroMaxed()) return card(m.id, m.name, have + '<br><span class="ok">Нармер собирает сам: +' + String(HERO_GATHER).replace('.', ',') + '/с</span>', null);
+    if (job) { var left = (job.end - Date.now()) / 1000; return card(m.id, m.name, have + '<br>Караван в пути: ' + clock(left) + bar(1 - left / job.dur), null); }
+    return card(m.id, m.name, have + ' · ' + m.from + '<br>Привезут ' + importQty(m) + ' за ' + clock(m.time), m.cost, 'imp', m.id, 'Заказать', !can(m.cost));
+  }).join('');
+  if (nxt) s += '<p class="note">' + nxt.name + ': откроется после ' + nxt.open + '-го уровня кампании.</p>';
+  return s;
+}
+function storyView() {
+  var l = S.story.lvl, ci = campOf(l), c = ST.CAMPS[ci], lv = levelAt(l), need = storyPower(l), ch = chance(need), endless = l > LAST;
+  var h = S.hero.n, hc = heroMaxed() ? null : heroCost(), lock = hc && closed(hc);
+  var s = card('p_narmer', 'Нармер · ур. ' + h + ' из ' + HERO_MAX,
+    'Сила войска +' + (h - 1) * 4 + '%' + (heroMaxed() ? '<br><span class="ok">Сам собирает ввозные товары</span>' : '<br>На ' + HERO_MAX + ' уровне будет сам собирать товары вместо караванов') +
+    (lock ? '<br><span class="no">Дальше нужен ' + lock.name.toLowerCase() + ': пройдите ' + lock.open + '-й уровень</span>' : '') + bar((h - 1) / (HERO_MAX - 1)),
+    hc, hc ? 'hero' : null, 'n', 'Прокачать', hc && (!can(hc) || !!lock));
+  s += '<div class="camps">' + ST.CAMPS.map(function (x, i) {
+    var done = Math.max(0, Math.min(PER, passed() - i * PER));
+    return '<div class="' + (done === PER ? 'ok' : i === ci ? 'now' : '') + '"><b>' + (i + 1) + '. ' + x.name + '</b><small>' + done + ' / ' + PER + '</small></div>';
+  }).join('') + '</div>';
+  var loot = storyLoot(l), got = '';
+  for (var r in loot) got += '<span>' + img(r) + fmt(Math.round(loot[r] * (IMP.indexOf(r) < 0 ? lootMult() : 1))) + '</span>';
+  s += '<div class="card level"><img src="img/' + (endless ? 'anubis' : 'p_' + c.foe) + '.png" alt=""><div><h3>Уровень ' + l + ': ' + lv.name + '</h3><p>' + (endless ? 'Кампания пройдена, но враги не кончаются' : c.goal) +
+    '<br>Враг: ' + fmt(need) + ' · ваша сила дома: <span class="' + (ch >= 50 ? 'ok' : 'no') + '">' + fmt(freePower()) + '</span> · ' + clock(marchTime(storyTime(l))) + '</p><div class="cost">' + got + '</div></div>' +
+    '<button data-act="story" data-id=""' + (S.raid || ch < 20 ? ' disabled' : '') + '>В бой<small>' + ch + '%</small></button></div>';
+  if (!army()) s += '<p class="note">Нет войска: постройте казармы в «Городе» и наймите воинов во вкладке «Войско».</p>';
+  var seen = Object.keys(ST.SCENES).filter(function (k) { return S.story.seen[k]; });
+  if (seen.length) s += '<div class="row"><button class="plain" data-act="replay" data-id="' + seen[seen.length - 1] + '">Перечитать последний разговор</button></div>';
+  return s + '<p class="note">Шанс победы на кнопке, нужно не меньше 20%. Победа стоит 5% отряда, поражение 20%.<br>Сюжет вымышленный, по мотивам объединения Египта.</p>';
 }
 var VIEWS = {
   city: function () {
@@ -675,7 +807,7 @@ var VIEWS = {
   army: function () {
     var lvl = n(S.b, 'barracks');
     if (!lvl) return '<h2>Войско</h2><p class="note">Сначала постройте казармы во вкладке «Город».</p>';
-    var s = marching() + '<h2>Сила: ' + fmt(power()) + ' · воинов ' + army() + ' из ' + Math.floor(S.pop) + '</h2><p class="note">Дома свободно: сила ' + fmt(freePower()) + ' (с ней идут в поход)</p>';
+    var s = marching() + '<h2>Сила: ' + fmt(power()) + ' · воинов ' + army() + ' из ' + Math.floor(S.pop) + '</h2><p class="note">Дома свободно: сила ' + fmt(freePower()) + ' (с ней идут в поход)</p>' + importView();
     UNITS.forEach(function (u) {
       var k = n(S.u, u.id), c = unitCost(u), lock = unitLock(u), swap = full() && weaker(u), max = k >= MAX_LVL;
       s += card(u.id, u.name, (lock || 'Сила ' + u.power * mile(k)) + levelBar(k), max ? null : c, max ? null : 'unit', u.id, swap ? 'Заменить' : 'Нанять', lock || !can(c) || (full() && !swap) || !!S.raid);
@@ -689,9 +821,10 @@ var VIEWS = {
     return s + '<p class="note">Процент на кнопке — шанс победы. При поражении гибнет четверть отряда.<br>Когда мест нет, сильный воин заменяет слабого.</p>';
   },
   map: function () {
-    var s = '<div class="seg"><button data-act="mtab" data-id="war" class="' + (mapTab === 'war' ? 'on' : '') + '">Завоевание</button>' +
+    var s = '<div class="seg"><button data-act="mtab" data-id="story" class="' + (mapTab === 'story' ? 'on' : '') + '">Кампания</button>' +
+      '<button data-act="mtab" data-id="war" class="' + (mapTab === 'war' ? 'on' : '') + '">Карта</button>' +
       '<button data-act="mtab" data-id="def" class="' + (mapTab === 'def' ? 'on' : '') + (S.foe ? ' alert' : '') + '">Оборона' + (S.foe ? ' !' : '') + '</button></div>';
-    return s + marching() + (mapTab === 'war' ? warView() : defView());
+    return s + marching() + (mapTab === 'story' ? storyView() : mapTab === 'war' ? warView() : defView());
   },
   gods: function () {
     var s = '<h2>Милость богов</h2>' + (n(S.b, 'temple') || S.res.faith >= 1 ? '' : '<p class="note">Вера копится в храмах.</p>');
@@ -728,19 +861,23 @@ var VIEWS = {
     return s + '<div class="row"><button class="danger" data-act="reset" data-id="">Начать заново</button></div>';
   }
 };
+/* земля по сюжету берётся в своём уровне; потерянную после этого можно отвоевать */
+function isTarget(t) { return levelAt(S.story.lvl).land === t.id && !S.lands[t.id]; }
+function reconquest(t) { return LEVEL_OF[t.id] < S.story.lvl && attackable(t); }
+function foePower(t) { return isTarget(t) ? storyPower(S.story.lvl) : landPower(t); }
 /* почему сейчас нельзя напасть */
 function attackNo(t) {
-  if (!attackable(t)) return 'Нет общей границы с вашими землями';
+  if (!isTarget(t) && !reconquest(t)) return LEVEL_OF[t.id] >= S.story.lvl ? 'Откроется на уровне ' + LEVEL_OF[t.id] + ' кампании' : 'Нет общей границы с вашими землями';
   if (S.raid) return 'Войско уже в походе';
-  if (chance(landPower(t)) < 20) return 'Мало силы дома: наймите воинов или снимите гарнизоны';
+  if (chance(foePower(t)) < 20) return 'Мало силы дома: наймите воинов или снимите гарнизоны';
   return '';
 }
 function info(t) {
   var tr = tribute(t);
-  return 'Дань: ' + img(tr.r) + fmt(Math.round(tr.v * 10) / 10) + '/с' + (S.lands[t.id] ? '' : ' · нужна сила ' + fmt(landPower(t)) + ' · ' + clock(marchTime(landTime(t))));
+  return 'Дань: ' + img(tr.r) + fmt(Math.round(tr.v * 10) / 10) + '/с' + (S.lands[t.id] ? '' : ' · нужна сила ' + fmt(foePower(t)) + ' · ' + clock(marchTime(isTarget(t) ? storyTime(S.story.lvl) : landTime(t))));
 }
 function attackBtn(t) {
-  return '<button data-act="attack" data-id="' + t.id + '"' + (attackNo(t) ? ' disabled' : '') + '>Атаковать<small>' + chance(landPower(t)) + '%</small></button>';
+  return '<button data-act="' + (isTarget(t) ? 'story' : 'attack') + '" data-id="' + t.id + '"' + (attackNo(t) ? ' disabled' : '') + '>Атаковать<small>' + chance(foePower(t)) + '%</small></button>';
 }
 function landCard(t) {
   return '<div class="card">' + img('spear') + '<div data-act="land" data-id="' + t.id + '"><h3>' + t.n + '</h3><p>' + info(t) + '</p></div>' + attackBtn(t) + '</div>';
@@ -759,10 +896,10 @@ function popup(t) {
 function warView() {
   var t = picked && LAND[picked];
   var s = '<h2>Африка: ' + landCount() + ' из ' + (MAP.t.length - 1) + ' · сила дома ' + fmt(freePower()) + '</h2>' +
-    '<div id="mapbox"><div id="mapslot"></div>' + (t ? popup(t) : '') + '</div><h2>Соседние земли</h2>';
-  var near = MAP.t.filter(attackable).sort(function (a, b) { return landPower(a) - landPower(b); });
-  s += near.map(landCard).join('') || '<p class="note">Вся Африка покорена.</p>';
-  return s + '<p class="note">Нажмите на страну на карте. Напасть можно только на соседнюю. В поход уходят все воины, кроме гарнизонов.</p>';
+    '<div id="mapbox"><div id="mapslot"></div>' + (t ? popup(t) : '') + '</div><h2>Можно атаковать</h2>';
+  var near = MAP.t.filter(function (x) { return isTarget(x) || reconquest(x); }).sort(function (a, b) { return foePower(a) - foePower(b); });
+  s += near.map(landCard).join('') || '<p class="note">' + (S.story.lvl > LAST ? 'Вся Африка покорена.' : 'Сейчас цель кампании не на этой карте: смотрите вкладку «Кампания».') + '</p>';
+  return s + '<p class="note">Земли открываются по ходу кампании. Потерянную землю можно отвоевать. В поход уходят все воины, кроме гарнизонов.</p>';
 }
 function defView() {
   var lands = borderLands().sort(function (a, b) {
@@ -797,8 +934,8 @@ function mapNode() {
   var set = function (el, v) { if (el.getAttribute('class') !== v) el.setAttribute('class', v); };
   var paths = mapEl.querySelectorAll('path'), flags = mapEl.querySelectorAll('rect');
   MAP.t.forEach(function (t, i) {
-    var cls = S.lands[t.id] ? (t.id === MAP.home ? 'home' : 'mine') : attackable(t) ? 'near' : 'far';
-    if (S.raid && S.raid.type === 'land' && S.raid.id === t.id) cls += ' war';
+    var cls = S.lands[t.id] ? (t.id === MAP.home ? 'home' : 'mine') : isTarget(t) || reconquest(t) ? 'near' : 'far';
+    if (S.raid && (S.raid.type === 'land' && S.raid.id === t.id || S.raid.type === 'story' && levelAt(S.raid.lvl).land === t.id)) cls += ' war';
     if (S.foe && S.foe.id === t.id) cls += ' foe';
     if (picked === t.id) cls += ' sel';
     set(paths[i], cls);
@@ -834,7 +971,7 @@ function render() {
   $('#acctbox').hidden = tab !== 'more';
   $('#work').hidden = tab === 'map';
 }
-var TABS = [['city', 'Город', 'house'], ['pyr', 'Пирамиды', 't_pyr'], ['army', 'Войско', 'spear'], ['map', 'Карта', 't_map'],
+var TABS = [['city', 'Город', 'house'], ['pyr', 'Пирамиды', 't_pyr'], ['army', 'Войско', 'spear'], ['map', 'Поход', 't_map'],
   ['gods', 'Боги', 'faith'], ['deeds', 'Дела', 't_deeds'], ['skills', 'Умения', 't_skill'], ['more', 'Настройки', 't_gear']];
 function renderTabs() {
   put($('#tabs'), TABS.map(function (t) {
@@ -900,7 +1037,7 @@ function ahead(a, b) {
 var snapshot = {
   get: function () { return JSON.parse(JSON.stringify(S)); },
   merge: function (local, remote) { var r = migrate(remote); return r && ahead(r, local) ? r : local; },
-  apply: function (m) { var next = migrate(JSON.parse(JSON.stringify(m))); if (next) { S = next; picked = null; catchUp(); save(); say('Загружено сохранение из облака.'); render(); } },
+  apply: function (m) { var next = migrate(JSON.parse(JSON.stringify(m))); if (next) { S = next; picked = null; talks = []; talkAt = 0; showTalk(); talk('b' + S.story.lvl); catchUp(); save(); say('Загружено сохранение из облака.'); render(); } },
   key: function (s) { var c = {}; for (var k in s) if (k !== 't') c[k] = s[k]; return JSON.stringify(c); }
 };
 
@@ -937,9 +1074,29 @@ var ACT = {
     if (reinforce(id, Math.ceil(need * 1.2))) { S.acts++; play('buy'); }
   },
   unguard: function (id) { if (S.auto) { S.auto = false; toast('Авто-защита выключена'); } delete S.gar[id]; S.acts++; play('click'); },
+  story: function () {
+    var l = S.story.lvl, ch = chance(storyPower(l));
+    if (S.raid || ch < 20) return;
+    var d = marchTime(storyTime(l));
+    S.raid = { army: homeArmy(), type: 'story', lvl: l, end: Date.now() + d * 1000, dur: d, chance: ch }; S.acts++;
+    say('Нармер выступил: уровень ' + l + ', ' + levelAt(l).name + '.'); play('war');
+  },
+  hero: function () {
+    if (heroMaxed()) return;
+    var c = heroCost();
+    if (!can(c) || closed(c)) return;
+    pay(c); S.hero.n++; S.acts++; S.stat.buys++; play(heroMaxed() ? 'level' : 'buy');
+    if (heroMaxed()) { say('Нармер достиг вершины: ввозные товары теперь идут сами.'); talk('hero'); }
+  },
+  imp: function (id) {
+    var m = IMPORTS.filter(function (x) { return x.id === id; })[0];
+    if (!m || S.imp[id] || !importOpen(m) || heroMaxed() || !can(m.cost)) return;
+    pay(m.cost); S.imp[id] = { get: importQty(m), end: Date.now() + m.time * 1000, dur: m.time }; S.acts++; play('buy');
+  },
+  replay: function (key) { delete S.story.seen[key]; talk(key); },
   attack: function (id) {
     var t = LAND[id], ch = chance(landPower(t));
-    if (S.raid || !attackable(t) || ch < 20) return;
+    if (S.raid || !reconquest(t) || ch < 20) return;
     var d = marchTime(landTime(t));
     S.raid = { army: homeArmy(), type: 'land', id: id, end: Date.now() + d * 1000, dur: d, chance: ch }; S.acts++;
     say('Войско идёт на земли: ' + t.n + '.'); play('war');
@@ -976,19 +1133,19 @@ var ACT = {
   },
   check: function () { checkUpdate(true); },
   dynasty: function () {
-    modal('Новая династия?', 'Город, пирамиды, войско и земли начнутся заново. Боги и умения останутся, всё производство +50%.', [['Отмена', null], ['Основать', function () {
-      var keep = S, f = fresh(); f.g = keep.g; f.xp = keep.xp; f.dynasty = keep.dynasty + 1; f.taps = keep.taps; f.acts = keep.acts + 1; f.epoch = keep.epoch; f.stat = keep.stat; f.ach = keep.ach; f.log = ['Началась династия ' + f.dynasty + '.']; S = f; picked = null; save(); render();
+    modal('Новая династия?', 'Город, пирамиды, войско и земли начнутся заново. Боги, умения, Нармер и кампания останутся, всё производство +50%.', [['Отмена', null], ['Основать', function () {
+      var keep = S, f = fresh(); f.g = keep.g; f.xp = keep.xp; f.dynasty = keep.dynasty + 1; f.taps = keep.taps; f.acts = keep.acts + 1; f.epoch = keep.epoch; f.stat = keep.stat; f.ach = keep.ach; f.story = keep.story; f.hero = keep.hero; f.log = ['Началась династия ' + f.dynasty + '.']; S = f; picked = null; save(); render();
     }]]);
   },
   reset: function () {
-    modal('Начать заново?', 'Весь прогресс будет стёрт и здесь, и в облаке. Вернуть нельзя.', [['Отмена', null], ['Стереть', function () { S = fresh(); S.epoch = Date.now(); picked = null; save(); render(); if (window.MMAccount) MMAccount.changed(); }]]);
+    modal('Начать заново?', 'Весь прогресс будет стёрт и здесь, и в облаке. Вернуть нельзя.', [['Отмена', null], ['Стереть', function () { S = fresh(); S.epoch = Date.now(); picked = null; talks = []; talkAt = 0; showTalk(); talk('b1'); save(); render(); if (window.MMAccount) MMAccount.changed(); }]]);
   }
 };
 function saveAudio() { try { localStorage.setItem('anubis.audio', JSON.stringify(AUDIO)); } catch (e) {} }
 function whatsNew() {
   var seen = null; try { seen = localStorage.getItem('anubis.seen'); localStorage.setItem('anubis.seen', VERSION); } catch (e) {}
   if (seen === VERSION || (!seen && !S.taps)) return;
-  modal('Что нового в ' + VERSION, 'Карта: вкладки «Завоевание» и «Оборона», кнопка «Атаковать» прямо у выбранной страны.<br>Соседи пытаются отвоевать земли — оставляйте гарнизоны или включите «Авто-защиту».<br>Город рисуется плавно, нажатия отзываются сразу.<br>Три мелодии в египетском духе (⚙ Настройки).', [['Играть', null]], 'new');
+  modal('Что нового в ' + VERSION, 'Сюжетная кампания Нармера: вкладка «Поход». Четыре кампании по 25 уровней, персонажи и разговоры.<br>Медь, кедр, железо и лазурит открываются после 25, 50, 75 и 100 уровней: без ввоза воинов не обучить.<br>Нармера можно прокачивать, на 30 уровне он сам собирает товары.<br>Захваченные земли остались вашими.', [['Играть', null]], 'new');
 }
 
 function boot() {
@@ -1020,7 +1177,8 @@ function boot() {
     burst(e); shakeEnd = performance.now() + 160; play('tap');
     if (!topWait) topWait = requestAnimationFrame(function () { topWait = 0; renderTop(); });
   });
-  whatsNew(); catchUp(); save(); renderTabs(); render(); requestAnimationFrame(loop);
+  $('#talk').addEventListener('click', function (e) { var b = e.target.closest('[data-talk]'); if (b) talkClick(b.getAttribute('data-talk')); });
+  whatsNew(); catchUp(); talk('b' + S.story.lvl); save(); renderTabs(); render(); requestAnimationFrame(loop);
   var last = Date.now(), saved = last;
   setInterval(function () {
     if (document.hidden) return;
@@ -1042,7 +1200,7 @@ function boot() {
   setInterval(function () { checkUpdate(false); }, 30 * 60000);
 }
 /* для проверки баланса и для приложения */
-window.Anubis = { foeStep: foeStep, freePower: freePower, sumPow: sumPow, get state() { return S; }, set state(v) { S = v; }, version: VERSION, ACT: ACT, tick: tick, tap: tap, render: render, can: can, power: power, rate: rate,
+window.Anubis = { storyPower: storyPower, heroCost: heroCost, levels: LEVELS, talkClick: talkClick, foeStep: foeStep, freePower: freePower, sumPow: sumPow, get state() { return S; }, set state(v) { S = v; }, version: VERSION, ACT: ACT, tick: tick, tap: tap, render: render, can: can, power: power, rate: rate,
   buildCost: buildCost, unitCost: unitCost, godCost: godCost, tierCost: tierCost, tierLocks: tierLocks, godLock: godLock, unitLock: unitLock, attackable: attackable, landPower: landPower, chance: chance, migrate: migrate, snapshot: snapshot, onNative: onNative,
   spawnBug: spawnBug, flood: function () { S.flood.next = 1; floodStep(); }, pause: function () { if (track) track.pause(); }, resume: function () { music(); } };
 boot();

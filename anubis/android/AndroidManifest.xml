@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="kz.drakkkkon.anubis"
-    android:versionCode="10400" android:versionName="1.4.0">
+    android:versionCode="10500" android:versionName="1.5.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
     <uses-permission android:name="android.permission.INTERNET" />
     <application android:label="Анубис" android:icon="@mipmap/ic_launcher" android:theme="@style/App" android:allowBackup="true">
