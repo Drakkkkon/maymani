@@ -369,6 +369,11 @@ def tiles():
         im.save(n+'.png',optimize=True)
     im=Image.new('RGBA',(32,32),wall); d=ImageDraw.Draw(im); bricks(d,0,0,32,32,8,4); im.save('brick.png',optimize=True)
 
+def scarab():
+    p=P(18,18)
+    p.part(lambda d:[L(d,[(5,y),(1,y+dy)],gd) for y,dy in ((6,-3),(10,0),(13,3))]+[L(d,[(12,y),(16,y+dy)],gd) for y,dy in ((6,-3),(10,0),(13,3))])
+    p.part(lambda d:(E(d,5,2,8,5,gd),E(d,4,5,10,11,g),R(d,8,8,1,8,gd),R(d,5,8,8,1,gd),R(d,6,10,1,3,gh),R(d,7,3,2,1,gh),R(d,10,5,2,2,t)))
+    p.save('scarab')
 s_house(); s_granary(); s_market(); s_barracks(); s_temple(); s_altar(); s_farm(); s_stone()
 palm('palm',48,64,8); palm('palm2',48,48,-6); column()
 s_worker(); s_woman(); s_spear(); s_bow(); s_chariot(); s_elephant(); statue(); sphinx(); ground(); tiles()
@@ -382,3 +387,4 @@ for n,src in (('temple','s_temple'),('barracks','s_barracks')):
 Image.open('brick.png').save('brick2.png'); Image.open('ground.png').crop((0,40,32,72)).save('sand1.png')
 for n in ('sand2','sand5'): Image.open('sand1.png').save(n+'.png')
 for n,src in (('coins','gold'),('amphora','s_house')): Image.open(src+'.png').save(n+'.png')
+scarab()

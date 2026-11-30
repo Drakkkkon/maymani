@@ -1,7 +1,7 @@
-/* Анубис 1.2.0 — пиксельный кликер-градострой */
+/* Анубис 1.3.0 — пиксельный кликер-градострой */
 (function () {
 'use strict';
-var VERSION = '1.2.0', CODE = 10200, KEY = 'anubis.save', MAX_LVL = 100, OFFLINE_CAP = 3600;
+var VERSION = '1.3.0', CODE = 10300, KEY = 'anubis.save', MAX_LVL = 100, OFFLINE_CAP = 3600;
 var D = window.DATA, MAP = window.AFRICA;
 var BUILD = D.BUILD, UNITS = D.UNITS, RAIDS = D.RAIDS, GODS = D.GODS, PYRS = D.PYRS, PHASES = D.PHASES;
 var RES = { grain: 'Зерно', stone: 'Камень', gold: 'Золото', faith: 'Вера', pop: 'Люди' };
@@ -15,7 +15,8 @@ MAP.t.forEach(function (t) { LAND[t.id] = t; });
 function fresh() {
   var lands = {}; lands[MAP.home] = 1;
   return { v: 2, res: { grain: 0, stone: 0, gold: 0, faith: 0 }, pop: 0, b: {}, u: {}, g: {}, xp: { grain: 0, stone: 0, gold: 0 },
-    work: 'grain', pyrs: {}, job: null, lands: lands, dynasty: 1, raid: null, taps: 0, acts: 0, epoch: 0,
+    work: 'grain', pyrs: {}, job: null,
+    stat: { buys: 0, scarabs: 0, wins: 0, trades: 0, quests: 0 }, quest: null, ach: {}, car: null, flood: { next: 0, end: 0 }, lands: lands, dynasty: 1, raid: null, taps: 0, acts: 0, epoch: 0,
     log: ['Анубис привёл вас на берег Нила. Нажимайте на картинку, чтобы собрать первый урожай.'], t: Date.now() };
 }
 function isObj(x) { return !!x && typeof x === 'object'; }
@@ -30,6 +31,7 @@ function migrate(raw) {
     raw.raid = null; /* отряд, ушедший в старой версии, вернулся домой */
   }
   raw.lands[MAP.home] = 1;
+  for (var s in f.stat) if (!isFinite(raw.stat[s])) raw.stat[s] = 0;
   CUR.forEach(function (r) { if (!isFinite(raw.res[r])) raw.res[r] = 0; });
   return raw;
 }
@@ -57,7 +59,7 @@ function allTiers() { return PYRS.reduce(function (a, p) { return a + built(p.id
 function landCount() { return Object.keys(S.lands).length - 1; }
 function skillLvl(r) { return Math.floor(Math.pow(S.xp[r] / 25, 1 / 1.6)); }
 function skillXp(l) { return Math.ceil(25 * Math.pow(l, 1.6)); }
-function globalMult() { return (1 + pyrBonus('all') + 0.01 * landCount()) * (1 + 0.5 * (S.dynasty - 1)) * (1 + 0.1 * god('amun')); }
+function globalMult() { return (1 + pyrBonus('all') + 0.01 * landCount()) * (1 + 0.5 * (S.dynasty - 1)) * (1 + 0.1 * god('amun')) * (1 + 0.01 * achCount()); }
 function tribute(t) {
   var r = ['grain', 'stone', 'gold'][+t.id.slice(1) % 3], base = { grain: 0.8, stone: 0.5, gold: 0.25 }[r];
   return { r: r, v: base * t.dist * t.dist };
@@ -71,6 +73,7 @@ function rate(r) {
   v += tr * (1 + 0.15 * god('sobek'));
   v *= globalMult() * (1 + 0.001 * S.pop) * (1 + pyrBonus(r));
   if (S.xp[r] !== undefined) v *= 1 + 0.1 * skillLvl(r);
+  if (r === 'grain' && flooded()) v *= 3;
   if (r === 'grain') v *= (1 + 0.05 * eff(S.b, 'granary')) * (1 + 0.2 * god('hapi'));
   if (r === 'stone') v *= 1 + 0.2 * god('khnum');
   if (r === 'gold') v = v * (1 + 0.2 * god('hathor')) + 0.01 * S.pop * globalMult();
@@ -170,6 +173,7 @@ function tick(dt, k) {
   if (S.pop < cap) S.pop = Math.min(cap, S.pop + dt * 0.2 * (1 + 0.5 * god('bastet')) * (1 + cap / 200));
   if (S.job && Date.now() >= S.job.end) finishJob();
   if (S.raid && Date.now() >= S.raid.end) finishRaid();
+  if (S.car && Date.now() >= S.car.end) finishCar();
 }
 function finishJob() {
   var p = BYID.p[S.job.id]; S.job = null;
@@ -189,6 +193,7 @@ function finishRaid() {
   if (!land && !raid) return;
   var name = land ? land.n : raid.name;
   if (Math.random() * 100 < job.chance) {
+    S.stat.wins++;
     var got = [], loot = land ? { gold: 40 * land.dist * land.dist, grain: 120 * land.dist * land.dist, faith: 10 * land.dist } : raid.loot;
     for (var r in loot) { var v = Math.round(loot[r] * lootMult()); S.res[r] += v; got.push(RES[r].toLowerCase() + ' ' + fmt(v)); }
     if (land) {
@@ -206,7 +211,9 @@ function catchUp() {
   if (!(away > 60)) return;
   var dt = Math.min(away, OFFLINE_CAP), k = 1 + 0.1 * god('osiris'), before = {};
   CUR.forEach(function (r) { before[r] = S.res[r]; });
+  away_ = true;
   for (var i = 0; i < 100; i++) tick(dt / 100, k);
+  away_ = false;
   var got = [];
   CUR.forEach(function (r) { var d = S.res[r] - before[r]; if (d >= 1) got.push('<span class="got"><img src="img/' + r + '.png" alt=""> ' + RES[r] + ': +' + fmt(d) + '</span>'); });
   S.t = Date.now();
@@ -214,8 +221,173 @@ function catchUp() {
 }
 function span(s) { var m = Math.floor(s / 60); return m >= 60 ? (m >= 1440 ? Math.floor(m / 1440) + ' дн' : Math.floor(m / 60) + ' ч ' + m % 60 + ' мин') : m + ' мин'; }
 
+/* ---------- разлив Нила ---------- */
+var FLOOD_TIME = 60, FLOOD_EVERY = 480, away_ = false;
+function flooded() { return !away_ && Date.now() < S.flood.end; }
+function floodStep() {
+  var now = Date.now();
+  if (!S.flood.next) S.flood.next = now + 180000;
+  if (now >= S.flood.next && S.b.farm) {
+    S.flood = { next: now + FLOOD_EVERY * 1000, end: now + FLOOD_TIME * 1000 };
+    say('Нил разлился: зерно ×3 на минуту.'); play('level');
+  }
+}
+
+/* ---------- достижения: каждое даёт +1% ко всему ---------- */
+function best() { return BUILD.reduce(function (a, b) { return Math.max(a, n(S.b, b.id)); }, 0); }
+var ACH = [
+  ['tap1', 'Первые мозоли', '100 нажатий', function () { return S.taps; }, 100],
+  ['tap2', 'Неутомимый', '1000 нажатий', function () { return S.taps; }, 1000],
+  ['tap3', 'Рука фараона', '10 000 нажатий', function () { return S.taps; }, 10000],
+  ['b25', 'Зодчий', 'Постройка 25 уровня', best, 25],
+  ['b50', 'Главный зодчий', 'Постройка 50 уровня', best, 50],
+  ['b100', 'Имхотеп', 'Постройка 100 уровня', best, 100],
+  ['l5', 'Завоеватель', '5 захваченных земель', function () { return landCount(); }, 5],
+  ['l20', 'Владыка пустынь', '20 захваченных земель', function () { return landCount(); }, 20],
+  ['lall', 'Вся Африка', 'Захватить все земли', function () { return landCount(); }, MAP.t.length - 1],
+  ['p1', 'Первая пирамида', 'Достроить пирамиду Джосера', function () { return complete('djoser') ? 1 : 0; }, 1],
+  ['p4', 'Чудо света', 'Достроить пирамиду Хеопса', function () { return complete('kheops') ? 1 : 0; }, 1],
+  ['army', 'Грозное войско', 'Сила войска 500', function () { return power(); }, 500],
+  ['gods', 'Благочестие', 'Милость 5 богов', function () { return Object.keys(S.g).length; }, 5],
+  ['bug', 'Ловец скарабеев', '10 пойманных скарабеев', function () { return S.stat.scarabs; }, 10],
+  ['car', 'Купец', '10 вернувшихся караванов', function () { return S.stat.trades; }, 10],
+  ['q', 'Верный слуга', '10 поручений фараона', function () { return S.stat.quests; }, 10]
+];
+function achCount() { return ACH.reduce(function (a, x) { return a + (S.ach[x[0]] ? 1 : 0); }, 0); }
+function checkAch() {
+  ACH.forEach(function (a) {
+    if (!S.ach[a[0]] && a[3]() >= a[4]) { S.ach[a[0]] = 1; say('Достижение «' + a[1] + '»: +1% ко всему.'); toast('Достижение: ' + a[1]); play('level'); }
+  });
+}
+
+/* ---------- поручения фараона ---------- */
+var QUEST = { taps: 'Поработайте сами: нажмите на город', buys: 'Купите уровни построек, воинов или богов', scarabs: 'Поймайте золотого скарабея', trades: 'Дождитесь каравана с товаром', wins: 'Победите в походе или захватите землю' };
+function counter(k) { return k === 'taps' ? S.taps : S.stat[k]; }
+function newQuest() {
+  var q = S.stat.quests, k = ['taps', 'buys', 'scarabs', 'buys', 'trades', 'taps', 'wins'][q % 7];
+  if (k === 'trades' && !S.b.market) k = 'buys';
+  if (k === 'wins' && !army()) k = 'taps';
+  var goal = k === 'taps' ? Math.min(500, 40 + 15 * q) : k === 'buys' ? Math.min(30, 3 + q) : 1;
+  S.quest = { k: k, goal: goal, base: counter(k) };
+}
+function questDone() { return counter(S.quest.k) - S.quest.base >= S.quest.goal; }
+function questReward() {
+  var o = {}, q = S.stat.quests + 1;
+  o.grain = Math.round(rate('grain') * (flooded() ? 40 : 120) + 60 * q);
+  o.stone = Math.round(rate('stone') * 120 + 30 * q);
+  o.gold = Math.round(rate('gold') * 120 + 10 * q);
+  if (S.b.temple) o.faith = Math.round(rate('faith') * 120 + 2 * q);
+  return o;
+}
+function questCard() {
+  if (!S.quest) newQuest();
+  var q = S.quest, have = Math.min(q.goal, counter(q.k) - q.base), rw = questReward(), loot = '';
+  for (var r in rw) loot += '<span>' + img(r) + fmt(rw[r]) + '</span>';
+  return '<div class="card quest">' + img('pop') + '<div><h3>Поручение фараона № ' + (S.stat.quests + 1) + '</h3><p>' + QUEST[q.k] + '</p>' + bar(have / q.goal, have + ' / ' + q.goal) +
+    '<div class="cost">' + loot + '</div></div><button data-act="claim" data-id=""' + (questDone() ? '' : ' disabled') + '>Забрать</button></div>';
+}
+
+/* ---------- торговые караваны ---------- */
+var WORTH = { grain: 1, stone: 2, gold: 4, faith: 6 };
+var CARS = [
+  { id: 'byblos', name: 'Караван в Библ', from: 'grain', to: 'stone', need: 1, time: 60 },
+  { id: 'crete', name: 'Ладьи на Крит', from: 'stone', to: 'gold', need: 5, time: 120 },
+  { id: 'punt', name: 'Поход в Пунт', from: 'grain', to: 'faith', need: 10, time: 180 }
+];
+function carCost(c) { return Math.max(100, Math.floor(S.res[c.from] * 0.25)); }
+function carGain(c, cost) { return Math.round(cost * WORTH[c.from] / WORTH[c.to] * 1.5); }
+function finishCar() {
+  var job = S.car; S.car = null;
+  var c = CARS.filter(function (x) { return x.id === job.id; })[0];
+  if (!c) return;
+  S.res[c.to] += job.get; S.stat.trades++;
+  say(c.name + ' вернулся: ' + RES[c.to].toLowerCase() + ' ' + fmt(job.get) + '.'); toast('Караван вернулся: +' + fmt(job.get) + ' ' + RES[c.to].toLowerCase()); play('buy');
+}
+function caravans() {
+  var s = '<h2>Торговые караваны</h2>';
+  if (!S.b.market) return s + '<p class="note">Нужен рынок.</p>';
+  if (S.car) {
+    var c = CARS.filter(function (x) { return x.id === S.car.id; })[0], left = (S.car.end - Date.now()) / 1000;
+    s += '<div class="march">' + (c ? c.name : 'Караван') + ' в пути · ' + clock(left) + bar(1 - left / S.car.dur) + '</div>';
+  }
+  return s + CARS.map(function (c) {
+    var lock = n(S.b, 'market') < c.need, cost = carCost(c), o = {}; o[c.from] = cost;
+    return card(c.to, c.name, (lock ? '<span class="no">Нужен рынок ур. ' + c.need + '</span>' : 'Привезёт: ' + img(c.to) + fmt(carGain(c, cost))) + ' · ' + clock(c.time), o, 'caravan', c.id, 'Отправить', lock || !can(o) || !!S.car);
+  }).join('') + '<p class="note">Караван берёт четверть запаса (не меньше 100) и привозит в полтора раза дороже.</p>';
+}
+
+/* ---------- золотой скарабей ---------- */
+var bug = null, bugAt = Date.now() + 30000 + Math.random() * 45000;
+function removeBug() { if (bug) { bug.el.remove(); bug = null; } bugAt = Date.now() + 60000 + Math.random() * 90000; }
+function spawnBug() {
+  if (bug) removeBug();
+  var el = document.createElement('button');
+  el.id = 'scarab'; el.type = 'button'; el.setAttribute('aria-label', 'Золотой скарабей');
+  el.innerHTML = '<img src="img/scarab.png" alt="">';
+  el.style.left = (8 + Math.random() * 76) + '%'; el.style.top = (12 + Math.random() * 56) + '%';
+  el.addEventListener('pointerdown', function (e) { e.stopPropagation(); e.preventDefault(); unlockAudio(); catchBug(); });
+  el.addEventListener('click', function (e) { e.stopPropagation(); catchBug(); });
+  $('#scene').appendChild(el);
+  bug = { el: el, end: Date.now() + 12000 };
+}
+function catchBug() {
+  if (!bug) return;
+  var roll = Math.random(), r = S.b.temple && roll > 0.85 ? 'faith' : roll < 0.4 ? 'grain' : roll < 0.65 ? 'stone' : 'gold';
+  var v = Math.round(Math.max(rate(r) * 90, { grain: 60, stone: 40, gold: 15, faith: 10 }[r] * globalMult()));
+  S.res[r] += v; S.stat.scarabs++; S.acts++;
+  say('Золотой скарабей принёс: ' + RES[r].toLowerCase() + ' ' + fmt(v) + '.'); toast('Скарабей: +' + fmt(v) + ' ' + RES[r].toLowerCase()); play('win');
+  removeBug(); save(); render();
+}
+function eventStep() {
+  floodStep(); checkAch();
+  var now = Date.now();
+  if (bug && now >= bug.end) removeBug();
+  else if (!bug && now >= bugAt) spawnBug();
+  var el = $('#flood');
+  el.hidden = !flooded();
+  if (flooded()) el.textContent = 'Разлив Нила: зерно ×3 · ' + clock((S.flood.end - now) / 1000);
+}
+var toastTimer = 0;
+function toast(text) {
+  var el = $('#toast'); if (!el) return;
+  el.textContent = text; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.hidden = true; }, 2600);
+}
+
+/* ---------- покупка уровней зажатием ---------- */
+var HOLD = { build: 'b', unit: 'u', god: 'g' }, hold = null, held = false;
+function holdStart(e) {
+  holdStop(); held = false;
+  var b = e.target.closest && e.target.closest('button[data-act]');
+  if (!b || b.disabled || e.button > 0) return;
+  var act = b.getAttribute('data-act');
+  if (!HOLD[act]) return;
+  hold = { act: act, id: b.getAttribute('data-id'), btn: b, x: e.clientX, y: e.clientY, delay: 240 };
+  hold.timer = setTimeout(holdStep, 400);
+}
+function holdStep() {
+  if (!hold) return;
+  var key = HOLD[hold.act], before = n(S[key], hold.id);
+  ACT[hold.act](hold.id);
+  if (n(S[key], hold.id) === before) { holdEnd(); return; }
+  held = true; renderTop(); refreshCard();
+  hold.delay = Math.max(45, hold.delay * 0.84);
+  hold.timer = setTimeout(holdStep, hold.delay);
+}
+/* меняем только содержимое карточки: кнопка под пальцем остаётся той же */
+function refreshCard() {
+  var tmp = document.createElement('div'); tmp.innerHTML = VIEWS[tab]();
+  var next = tmp.querySelector('button[data-act="' + hold.act + '"][data-id="' + hold.id + '"]'), card_ = hold.btn.closest('.card');
+  $('#view')._h = null;
+  if (!next) return;
+  card_.children[1].innerHTML = next.closest('.card').children[1].innerHTML;
+  if (hold.btn.textContent !== next.textContent) hold.btn.textContent = next.textContent;
+  hold.btn.classList.add('holding');
+}
+function holdStop() { if (hold) { clearTimeout(hold.timer); hold.btn.classList.remove('holding'); hold = null; } }
+function holdEnd() { var was = held; holdStop(); if (was) setTimeout(function () { down = false; save(); render(); }, 80); }
+
 /* ---------- сцена ---------- */
-var cv, cx, frame = 0, shake = 0, IMG = {}, PAT = {};
+var cv, cx, layer, frame = 0, shake = 0, IMG = {}, PAT = {};
 var SPRITES = ['ground', 'water1', 'water2', 'brick', 'palm', 'palm2', 'column', 'altar', 'sphinx', 's_anubis', 's_house', 's_granary', 's_market', 's_barracks', 's_temple', 's_farm', 's_stone', 's_worker', 's_woman', 's_spear', 's_bow', 's_chariot', 's_elephant'];
 function loadSprites() { SPRITES.forEach(function (id) { var i = new Image(); i.src = 'img/' + id + '.png'; IMG[id] = i; }); }
 function pic(id, x, y) { var i = IMG[id]; if (i && i.complete && i.naturalWidth) cx.drawImage(i, Math.round(x), Math.round(y)); }
@@ -249,6 +421,8 @@ function draw() {
     [['#c8e4de', 16], ['#ffe9a0', 12], ['#fff6c8', 8]].forEach(function (s) { cx.fillStyle = s[0]; cx.beginPath(); cx.arc(316, 24, s[1], 0, 7); cx.fill(); });
     [[0, 18, 4], [190, 34, 6]].forEach(function (cl) { var cx0 = (cl[0] + frame / cl[2]) % 440 - 60; R(cx0, cl[1], 34, 4, '#eef7ee'); R(cx0 + 7, cl[1] - 4, 18, 4, '#eef7ee'); R(cx0 + 5, cl[1] + 4, 24, 2, '#b5d8da'); });
   }
+  var sky = cx;
+  cx = layer.getContext('2d'); cx.imageSmoothingEnabled = false; cx.clearRect(0, 0, W, H);
   [0, 1, 2, 5, 4, 3].forEach(function (k) { var p = PYRS[k], s = SPOTS[k]; if (built(p.id) || !k || complete(PYRS[k - 1].id)) pyramid(s[0], s[1], s[2], built(p.id) / tierTotal(p), k); });
   pic('ground', 0, 90);
   if (complete('khefren')) pic('sphinx', 262, 74);
@@ -273,8 +447,9 @@ function draw() {
   for (i = 0; i < c; i++) pic('s_farm', 4 + (i % 7) * 18, 152 + (i > 6 ? 19 : 0) + ((frame / 12 + i) % 4 < 1 ? 1 : 0));
   /* Нил */
   var off = Math.floor(frame / 2) % 32;
+  if (flooded()) for (x = -32; x < W; x += 32) pic((frame >> 3) % 2 ? 'water2' : 'water1', x + off, 184 + (frame >> 4) % 2);
   for (x = -32; x < W; x += 32) pic((frame >> 4) % 2 ? 'water1' : 'water2', x + off, 194);
-  for (x = 0; x < W; x += 5) { R(x, 193, 5, 1, '#7fae38'); R(x + (x % 3), 189 + (x % 4), 1, 5, '#4f8a30'); }
+  if (!flooded()) for (x = 0; x < W; x += 5) { R(x, 193, 5, 1, '#7fae38'); R(x + (x % 3), 189 + (x % 4), 1, 5, '#4f8a30'); }
   var bx = Math.floor(frame / 3) % 440 - 60;
   R(bx, 207, 6, 3, '#8a4f24'); R(bx + 4, 209, 40, 6, '#8a4f24'); R(bx + 10, 215, 28, 3, '#4d2d14'); R(bx + 42, 204, 5, 6, '#8a4f24'); R(bx + 8, 210, 32, 1, '#f2b82e');
   R(bx + 20, 184, 2, 25, '#4d2d14'); for (i = 0; i < 9; i++) R(bx + 22, 186 + i * 2, 6 + i * 2 - (i > 6 ? 4 : 0), 2, i === 5 ? '#b83c2a' : '#f6ecd0');
@@ -292,7 +467,9 @@ function draw() {
   ['spear', 'bow'].forEach(function (id) { for (var q = 0; q < Math.min(Math.ceil(n(S.u, id) / 8), 3); q++) { pic('s_' + id, gx, 163); gx -= 13; } });
   if (n(S.u, 'chariot')) pic('s_chariot', 206, 160);
   if (n(S.u, 'elephant')) pic('s_elephant', 112, 152);
-  if (night) { cx.fillStyle = '#10184a66'; cx.fillRect(0, 88, W, H - 88); [[150, 160], [210, 160], [232, 118], [348, 118]].forEach(function (f) { R(f[0], f[1], 2, 14, '#4d2d14'); R(f[0] - 1, f[1] - 4 - (frame >> 2) % 2, 4, 5, '#ff8a1e'); R(f[0], f[1] - 3, 2, 3, '#fff08a'); }); }
+  if (night) { cx.globalCompositeOperation = 'source-atop'; cx.fillStyle = '#10184a66'; cx.fillRect(0, 0, W, H); cx.globalCompositeOperation = 'source-over'; }
+  cx = sky; cx.drawImage(layer, 0, 0);
+  if (night) { [[150, 160], [210, 160], [232, 118], [348, 118]].forEach(function (f) { R(f[0], f[1], 2, 14, '#4d2d14'); R(f[0] - 1, f[1] - 4 - (frame >> 2) % 2, 4, 5, '#ff8a1e'); R(f[0], f[1] - 3, 2, 3, '#fff08a'); }); }
 }
 
 /* ---------- интерфейс ---------- */
@@ -329,10 +506,10 @@ function marching() {
 }
 var VIEWS = {
   city: function () {
-    return BUILD.map(function (b) {
+    return questCard() + BUILD.map(function (b) {
       var k = n(S.b, b.id), max = k >= MAX_LVL, c = max ? null : buildCost(b);
       return card(b.id, b.name, b.desc + levelBar(k), c, max ? null : 'build', b.id, k ? 'Улучшить' : 'Строить', !max && !can(c));
-    }).join('') + '<p class="note">На 25, 50 и 100 уровне польза удваивается.</p>';
+    }).join('') + '<p class="note">Держите кнопку, чтобы покупать уровни подряд, всё быстрее.<br>На 25, 50 и 100 уровне польза удваивается.</p>';
   },
   pyr: function () {
     var s = '';
@@ -399,16 +576,23 @@ var VIEWS = {
     });
     return s;
   },
-  more: function () {
-    var s = '<h2>Умения</h2>';
+  deeds: function () {
+    var s = questCard() + caravans() + '<h2>Достижения: ' + achCount() + ' из ' + ACH.length + ' · +' + achCount() + '% ко всему</h2><div class="achs">';
+    ACH.forEach(function (a) {
+      s += '<div class="ach' + (S.ach[a[0]] ? ' got_' : '') + '"><b>' + a[1] + '</b><small>' + a[2] + (S.ach[a[0]] ? ' ✓' : ' · ' + fmt(Math.min(a[4], Math.floor(a[3]()))) + '/' + fmt(a[4])) + '</small></div>';
+    });
+    s += '</div><h2>Умения</h2>';
     for (var r in WORK) {
       var l = skillLvl(r), a = skillXp(l), b = skillXp(l + 1);
       s += card(r, WORK[r].skill + ' · ур. ' + l, '+' + l * 10 + '%' + bar((S.xp[r] - a) / (b - a), Math.floor(S.xp[r] - a) + ' / ' + (b - a)), null);
     }
+    s += '<h2>Летопись</h2><ul id="log">' + S.log.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>';
+    return s + '<p class="note">Династия ' + S.dynasty + ' · нажатий ' + S.taps + ' · без вас город копит не дольше часа</p>';
+  },
+  more: function () {
+    var s = '<h2>Настройки</h2>';
     s += '<h2>Звук</h2><div class="row"><button data-act="sfx" data-id="">Звуки: ' + (AUDIO.sfx ? 'вкл' : 'выкл') + '</button><button data-act="music" data-id="">Музыка: ' + (AUDIO.music ? 'вкл' : 'выкл') + '</button></div>';
     s += '<h2>Обновление</h2><p class="note">Версия ' + VERSION + (updateText ? ' · ' + updateText : '') + '</p><div class="row"><button data-act="check" data-id="">Проверить обновление</button></div>';
-    s += '<h2>Летопись</h2><ul id="log">' + S.log.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>';
-    s += '<p class="note">Династия ' + S.dynasty + ' · нажатий ' + S.taps + ' · без вас город копит не дольше часа</p>';
     s += '<details><summary>Авторы картинок и звуков</summary><p>Картинки нарисованы для игры «Анубис». Музыка: Ninja Adventure, Pixel-boy и AAA (CC0). Звуки: Kenney, kenney.nl (CC0). Карта: Natural Earth (общественное достояние). Шрифт: Tiny5 (OFL).</p></details>';
     return s + '<div class="row"><button class="danger" data-act="reset" data-id="">Начать заново</button></div>';
   }
@@ -440,12 +624,12 @@ function render() {
   var open = !!$('#view details[open]');
   put($('#view'), VIEWS[tab]());
   if (open && $('#view details')) $('#view details').open = true;
-  $('#acct').hidden = tab !== 'more';
+  $('#acctbox').hidden = tab !== 'more';
   $('#work').hidden = tab === 'map';
 }
 function renderTabs() {
-  put($('#tabs'), [['city', 'Город'], ['pyr', 'Пирамиды'], ['army', 'Войско'], ['map', 'Карта'], ['gods', 'Боги'], ['more', 'Ещё']].map(function (t) {
-    return '<button class="' + (tab === t[0] ? 'on' : '') + '" data-act="tab" data-id="' + t[0] + '">' + t[1] + '</button>';
+  put($('#tabs'), [['city', 'Город'], ['pyr', 'Пирамиды'], ['army', 'Войско'], ['map', 'Карта'], ['gods', 'Боги'], ['deeds', 'Дела'], ['more', '⚙']].map(function (t) {
+    return '<button class="' + (tab === t[0] ? 'on' : '') + '" data-act="tab" data-id="' + t[0] + '"' + (t[0] === 'more' ? ' aria-label="Настройки" title="Настройки"' : '') + '>' + t[1] + '</button>';
   }).join(''));
 }
 /* окна показываются по очереди */
@@ -517,7 +701,7 @@ var ACT = {
   build: function (id) {
     var b = BYID.b[id], c = buildCost(b), k = n(S.b, id);
     if (!can(c) || k >= MAX_LVL) return;
-    pay(c); S.b[id] = k + 1; S.acts++;
+    pay(c); S.b[id] = k + 1; S.acts++; S.stat.buys++;
     if (!k) say('Построено: ' + b.name + '.');
     if (mile(k + 1) > mile(k)) { say(b.name + ': уровень ' + (k + 1) + ', польза удвоена.'); play('level'); } else play('buy');
   },
@@ -525,7 +709,7 @@ var ACT = {
     var u = BYID.u[id], c = unitCost(u), old = full() ? weaker(u) : null, k = n(S.u, id);
     if (!can(c) || (full() && !old) || unitLock(u) || S.raid || k >= MAX_LVL) return;
     if (old) S.u[old.id]--;
-    pay(c); S.u[id] = k + 1; S.acts++; play(mile(k + 1) > mile(k) ? 'level' : 'buy');
+    pay(c); S.u[id] = k + 1; S.acts++; S.stat.buys++; play(mile(k + 1) > mile(k) ? 'level' : 'buy');
   },
   raid: function (id) {
     var r = BYID.r[id], ch = chance(r.power);
@@ -545,7 +729,7 @@ var ACT = {
   god: function (id) {
     var g = BYID.g[id], c = godCost(g), k = n(S.g, id);
     if (!can(c) || godLock(g) || k >= MAX_LVL) return;
-    pay(c); S.g[id] = k + 1; S.acts++; if (!k) say(g.name + ' благоволит городу.');
+    pay(c); S.g[id] = k + 1; S.acts++; S.stat.buys++; if (!k) say(g.name + ' благоволит городу.');
     play(mile(k + 1) > mile(k) ? 'level' : 'buy');
   },
   tier: function (id) {
@@ -553,12 +737,24 @@ var ACT = {
     if (!c || S.job || !can(c) || tierLocks(p).length) return;
     pay(c); var d = tierTime(p); S.job = { id: id, end: Date.now() + d * 1000, dur: d }; S.acts++; play('buy');
   },
+  claim: function () {
+    if (!S.quest || !questDone()) return;
+    var rw = questReward(); for (var r in rw) S.res[r] += rw[r];
+    S.stat.quests++; S.acts++; say('Фараон доволен: поручение № ' + S.stat.quests + ' выполнено.'); play('win'); newQuest();
+  },
+  caravan: function (id) {
+    var c = CARS.filter(function (x) { return x.id === id; })[0];
+    if (!c || S.car || n(S.b, 'market') < c.need) return;
+    var cost = carCost(c), o = {}; o[c.from] = cost;
+    if (!can(o)) return;
+    pay(o); S.car = { id: id, get: carGain(c, cost), end: Date.now() + c.time * 1000, dur: c.time }; S.acts++; say(c.name + ' отправился в путь.'); play('buy');
+  },
   sfx: function () { AUDIO.sfx = !AUDIO.sfx; saveAudio(); play('click'); },
   music: function () { AUDIO.music = !AUDIO.music; saveAudio(); music(); },
   check: function () { checkUpdate(true); },
   dynasty: function () {
     modal('Новая династия?', 'Город, пирамиды, войско и земли начнутся заново. Боги и умения останутся, всё производство +50%.', [['Отмена', null], ['Основать', function () {
-      var keep = S, f = fresh(); f.g = keep.g; f.xp = keep.xp; f.dynasty = keep.dynasty + 1; f.taps = keep.taps; f.acts = keep.acts + 1; f.epoch = keep.epoch; f.log = ['Началась династия ' + f.dynasty + '.']; S = f; picked = null; save(); render();
+      var keep = S, f = fresh(); f.g = keep.g; f.xp = keep.xp; f.dynasty = keep.dynasty + 1; f.taps = keep.taps; f.acts = keep.acts + 1; f.epoch = keep.epoch; f.stat = keep.stat; f.ach = keep.ach; f.log = ['Началась династия ' + f.dynasty + '.']; S = f; picked = null; save(); render();
     }]]);
   },
   reset: function () {
@@ -569,16 +765,23 @@ function saveAudio() { try { localStorage.setItem('anubis.audio', JSON.stringify
 function whatsNew() {
   var seen = null; try { seen = localStorage.getItem('anubis.seen'); localStorage.setItem('anubis.seen', VERSION); } catch (e) {}
   if (seen === VERSION || (!seen && !S.taps)) return;
-  modal('Что нового в ' + VERSION, 'Вся графика нарисована заново: постройки, жители, войско, 17 богов, враги и значки · новая картина города с храмом, статуей Анубиса и ночью с факелами.', [['Играть', null]], 'new');
+  modal('Что нового в ' + VERSION, 'Золотой скарабей · разлив Нила · поручения фараона · торговые караваны · достижения (новая вкладка «Дела»).<br>Держите кнопку покупки — уровни берутся подряд.<br>Вход в аккаунт только в настройках (⚙). Ночь темнит всю картину.', [['Играть', null]], 'new');
 }
 
 function boot() {
   load(); loadSprites();
   cv = $('#cv'); cx = cv.getContext('2d'); cx.imageSmoothingEnabled = false;
+  layer = document.createElement('canvas'); layer.width = cv.width; layer.height = cv.height;
+  document.addEventListener('pointerdown', holdStart);
+  ['pointerup', 'pointercancel'].forEach(function (ev) { document.addEventListener(ev, holdEnd); });
+  document.addEventListener('pointermove', function (e) { if (hold && Math.abs(e.clientX - hold.x) + Math.abs(e.clientY - hold.y) > 18) holdEnd(); });
+  window.addEventListener('blur', holdEnd);
+  document.addEventListener('contextmenu', function (e) { if (e.target.closest('#app') && !e.target.closest('input')) e.preventDefault(); });
   document.addEventListener('pointerdown', function (e) { unlockAudio(); if (e.target.closest('#view,#work')) down = true; });
   ['pointerup', 'pointercancel'].forEach(function (ev) { document.addEventListener(ev, function () { setTimeout(function () { down = false; }, 60); }); });
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-act]');
+    if (held) { held = false; if (b && HOLD[b.getAttribute('data-act')] && e.detail) return; }
     if (!b || b.disabled || !ACT[b.getAttribute('data-act')]) return;
     ACT[b.getAttribute('data-act')](b.getAttribute('data-id'));
     down = false; save(); render();
@@ -595,13 +798,13 @@ function boot() {
   setInterval(function () {
     if (document.hidden) return;
     var now = Date.now(), dt = Math.min((now - last) / 1000, 60); last = now;
-    tick(dt); render();
+    tick(dt); eventStep(); if (!held || !hold) render(); else renderTop();
     if (now - saved > 5000) { save(); saved = now; }
   }, 250);
   setInterval(function () { if (!document.hidden) draw(); }, 60);
   var hidden = false;
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) { if (!hidden) save(); hidden = true; music(); }
+    if (document.hidden) { holdStop(); if (!hidden) save(); hidden = true; music(); }
     else { hidden = false; last = Date.now(); catchUp(); save(); render(); music(); checkUpdate(false); }
   });
   /* пока страница скрыта, время ухода не переписываем */
@@ -615,6 +818,6 @@ function boot() {
 /* для проверки баланса и для приложения */
 window.Anubis = { get state() { return S; }, set state(v) { S = v; }, version: VERSION, ACT: ACT, tick: tick, tap: tap, render: render, can: can, power: power, rate: rate,
   buildCost: buildCost, unitCost: unitCost, godCost: godCost, tierCost: tierCost, tierLocks: tierLocks, godLock: godLock, unitLock: unitLock, attackable: attackable, landPower: landPower, chance: chance, migrate: migrate, snapshot: snapshot, onNative: onNative,
-  pause: function () { if (track) track.pause(); }, resume: function () { music(); } };
+  spawnBug: spawnBug, flood: function () { S.flood.next = 1; floodStep(); }, pause: function () { if (track) track.pause(); }, resume: function () { music(); } };
 boot();
 })();
