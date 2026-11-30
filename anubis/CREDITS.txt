@@ -1,5 +1,4 @@
-Картинки (img/): Dungeon Crawl Stone Soup tiles, CC0 — https://github.com/crawl/tiles (список художников в ARTISTS.md там же).
-Музыка (audio/music*.ogg): Ninja Adventure, Pixel-boy и AAA, CC0 — https://pixel-boy.itch.io/ninja-adventure-asset-pack
+Картинки (img/): нарисованы кодом специально для этой игры, исходник — tools/art.py.
   (файлы взяты из https://github.com/pixel-boy/NinjaAdventure)
 Звуки (остальные audio/*.ogg): Kenney Interface Sounds, CC0 — https://kenney.nl (https://github.com/Calinou/kenney-interface-sounds)
 Карта (africa.js): Natural Earth, общественное достояние, через пакет world-atlas.

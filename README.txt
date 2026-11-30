@@ -57,7 +57,8 @@ icons/ (иконки), shots/ (скриншоты версий), .nojekyll, .git
 - updates/korovy.json — обновление приложения Android «Мое_коровы» (с 0.4.0): те же поля, что у memy.json, и size; APK в ветке archives, cows/.
   Исходники и сборка — репозиторий Moe_korovy, папка android-app. Ключ подписи на GitHub не хранится.
 
-Анубис 1.1.0 (anubis/)
+Анубис 1.2.0 (anubis/)
+- Все картинки рисуются скриптом: python3 anubis/tools/art.py (до release.py).
 - Обновление через интернет: поднять VERSION и CODE в game.js, ?v= в index.html, запустить python3 anubis/tools/release.py и отправить в main.
   Приложение само скачает новые файлы по update.json. Новый APK нужен, только если менялся Java-код (тогда поднять minShell и SHELL).
 - Сохранение в облаке: общий аккаунт (anubis/mm-account.js), ветка users/<uid>/apps/anubis.

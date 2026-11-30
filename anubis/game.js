@@ -1,7 +1,7 @@
-/* Анубис 1.1.0 — пиксельный кликер-градострой */
+/* Анубис 1.2.0 — пиксельный кликер-градострой */
 (function () {
 'use strict';
-var VERSION = '1.1.0', CODE = 10100, KEY = 'anubis.save', MAX_LVL = 100, OFFLINE_CAP = 3600;
+var VERSION = '1.2.0', CODE = 10200, KEY = 'anubis.save', MAX_LVL = 100, OFFLINE_CAP = 3600;
 var D = window.DATA, MAP = window.AFRICA;
 var BUILD = D.BUILD, UNITS = D.UNITS, RAIDS = D.RAIDS, GODS = D.GODS, PYRS = D.PYRS, PHASES = D.PHASES;
 var RES = { grain: 'Зерно', stone: 'Камень', gold: 'Золото', faith: 'Вера', pop: 'Люди' };
@@ -216,9 +216,9 @@ function span(s) { var m = Math.floor(s / 60); return m >= 60 ? (m >= 1440 ? Mat
 
 /* ---------- сцена ---------- */
 var cv, cx, frame = 0, shake = 0, IMG = {}, PAT = {};
-var SPRITES = ['sand1', 'sand2', 'sand5', 'water1', 'water2', 'brick', 'brick2', 'palm', 'palm2', 'column', 'anubis', 'worker', 'woman', 'spear', 'bow', 'chariot', 'elephant', 'sphinx', 'coins', 'farm', 'stone', 'granary', 'barracks', 'altar', 'jackal'];
+var SPRITES = ['ground', 'water1', 'water2', 'brick', 'palm', 'palm2', 'column', 'altar', 'sphinx', 's_anubis', 's_house', 's_granary', 's_market', 's_barracks', 's_temple', 's_farm', 's_stone', 's_worker', 's_woman', 's_spear', 's_bow', 's_chariot', 's_elephant'];
 function loadSprites() { SPRITES.forEach(function (id) { var i = new Image(); i.src = 'img/' + id + '.png'; IMG[id] = i; }); }
-function pic(id, x, y, s) { var i = IMG[id]; if (i && i.complete && i.naturalWidth) cx.drawImage(i, Math.round(x), Math.round(y), s || 32, s || 32); }
+function pic(id, x, y) { var i = IMG[id]; if (i && i.complete && i.naturalWidth) cx.drawImage(i, Math.round(x), Math.round(y)); }
 function R(x, y, w, h, c) { cx.fillStyle = c; cx.fillRect(Math.round(x), Math.round(y), w, h); }
 function pat(id) { var i = IMG[id]; if (!PAT[id] && i.complete && i.naturalWidth) PAT[id] = cx.createPattern(i, 'repeat'); return PAT[id] || '#d9b36a'; }
 function pyramid(mx, base, h, part, i) {
@@ -238,48 +238,61 @@ function draw() {
   if (!cx) return;
   frame++;
   var W = 360, H = 224, i, x, y, c;
-  var day = (Math.sin(frame / 600) + 1) / 2;
-  var g = cx.createLinearGradient(0, 0, 0, 100);
-  g.addColorStop(0, day > 0.2 ? '#4f9fd6' : '#232c58'); g.addColorStop(1, day > 0.2 ? '#f4dca0' : '#c9704f');
-  cx.fillStyle = g; cx.fillRect(0, 0, W, 100);
-  R(304, 14, 20, 24, '#ffe08a'); R(300, 18, 28, 16, '#ffe08a');
-  R((frame / 4) % 440 - 60, 22, 34, 5, '#ffffff77'); R((frame / 4) % 440 - 52, 18, 18, 4, '#ffffff77');
+  var night = (Math.sin(frame / 600) + 1) / 2 <= 0.2;
+  var gr = cx.createLinearGradient(0, 0, 0, 110);
+  gr.addColorStop(0, night ? '#0a0f2c' : '#3f8fd0'); gr.addColorStop(0.6, night ? '#232f63' : '#8fc8dc'); gr.addColorStop(1, night ? '#5a4a78' : '#f6dca4');
+  cx.fillStyle = gr; cx.fillRect(0, 0, W, 130);
+  if (night) {
+    for (i = 0; i < 60; i++) if ((i + (frame >> 3)) % 17) R((i * 97 + 13) % W, (i * 41 + 7) % 74, 1, 1, i % 3 ? '#9fb0ee' : '#fff6cf');
+    R(308, 12, 10, 4, '#fbf2c4'); R(304, 16, 8, 16, '#fbf2c4'); R(308, 32, 10, 4, '#fbf2c4'); R(312, 14, 6, 2, '#fbf2c4'); R(312, 32, 8, 2, '#fbf2c4');
+  } else {
+    [['#c8e4de', 16], ['#ffe9a0', 12], ['#fff6c8', 8]].forEach(function (s) { cx.fillStyle = s[0]; cx.beginPath(); cx.arc(316, 24, s[1], 0, 7); cx.fill(); });
+    [[0, 18, 4], [190, 34, 6]].forEach(function (cl) { var cx0 = (cl[0] + frame / cl[2]) % 440 - 60; R(cx0, cl[1], 34, 4, '#eef7ee'); R(cx0 + 7, cl[1] - 4, 18, 4, '#eef7ee'); R(cx0 + 5, cl[1] + 4, 24, 2, '#b5d8da'); });
+  }
   [0, 1, 2, 5, 4, 3].forEach(function (k) { var p = PYRS[k], s = SPOTS[k]; if (built(p.id) || !k || complete(PYRS[k - 1].id)) pyramid(s[0], s[1], s[2], built(p.id) / tierTotal(p), k); });
-  var sand = ['sand1', 'sand2', 'sand1', 'sand5'];
-  for (y = 100; y < H; y += 32) for (x = 0; x < W; x += 32) pic(sand[(x / 32 * 3 + y) % 4 | 0], x, y);
-  if (complete('khefren')) pic('sphinx', 270, 82, 48);
-  /* храм */
-  c = Math.min(n(S.b, 'temple'), 4);
-  if (c) { for (i = 0; i <= c; i++) pic('column', 244 + i * 16, 108); R(250, 106, c * 16 + 20, 5, '#c28b2c'); R(250, 111, c * 16 + 20, 2, '#2455a4'); if (n(S.b, 'temple') > 9) pic('altar', 252 + c * 6, 112, 24); }
+  pic('ground', 0, 90);
+  if (complete('khefren')) pic('sphinx', 262, 74);
+  pic('palm', -12, 72); pic('palm2', 122, 80); pic('palm', 190, 66); pic('palm2', 330, 82);
+  /* амбары и храм */
+  c = Math.min(Math.ceil(n(S.b, 'granary') / 4), 3);
+  for (i = 0; i < c; i++) pic('s_granary', 132 + i * 22, 96);
+  if (n(S.b, 'temple')) {
+    pic('s_temple', 238, 66);
+    if (n(S.b, 'temple') > 9) { pic('altar', 226, 118 - (frame >> 3) % 2); pic('altar', 342, 118 - ((frame >> 3) + 1) % 2); }
+  }
   /* дома */
   c = Math.min(Math.ceil(n(S.b, 'house') / 2), 8);
-  for (i = 0; i < c; i++) { x = 8 + (i % 4) * 28 + (i > 3 ? 12 : 0); y = 106 + (i > 3 ? 24 : 0); cx.fillStyle = pat('brick2'); cx.fillRect(x, y, 22, 18); R(x - 2, y - 3, 26, 4, '#7a4a24'); R(x + 8, y + 8, 7, 10, '#3a2210'); R(x + 3, y + 4, 4, 4, '#2455a4'); }
-  c = Math.min(Math.ceil(n(S.b, 'granary') / 4), 3);
-  for (i = 0; i < c; i++) { x = 128 + i * 20; R(x, 118, 18, 20, '#c9904c'); R(x + 3, 112, 12, 6, '#c9904c'); R(x + 6, 128, 6, 10, '#3a2210'); }
+  for (i = 0; i < c; i++) pic('s_house', 2 + (i % 4) * 31 + (i > 3 ? 14 : 0), 98 + (i > 3 ? 22 : 0));
+  /* рынок, казармы, камень, поля */
   c = Math.min(Math.ceil(n(S.b, 'market') / 5), 3);
-  for (i = 0; i < c; i++) { x = 200 + i * 34; for (var k = 0; k < 6; k++) R(x + k * 5, 136, 5, 7, k % 2 ? '#f6efd9' : '#a63a28'); R(x, 143, 2, 14, '#4d2d14'); R(x + 28, 143, 2, 14, '#4d2d14'); pic('coins', x + 4, 138, 22); R(x, 154, 30, 5, '#7a4a24'); }
-  if (n(S.b, 'barracks')) { cx.fillStyle = pat('brick2'); cx.fillRect(300, 138, 56, 22); for (i = 0; i < 6; i++) cx.fillRect(300 + i * 10, 132, 6, 7); R(322, 146, 12, 14, '#3a2210'); pic('barracks', 346, 150, 24); }
+  for (i = 0; i < c; i++) pic('s_market', 204 + i * 31, 136);
+  if (n(S.b, 'barracks')) pic('s_barracks', 299, 130);
   c = Math.min(Math.ceil(n(S.b, 'quarry') / 4), 5);
-  for (i = 0; i < c; i++) pic('stone', 300 + (i % 3) * 18, 170 - (i > 2 ? 10 : 0), 24);
+  for (i = 0; i < c; i++) pic('s_stone', 296 + (i < 3 ? i * 21 : (i - 3) * 21 + 10), i < 3 ? 177 : 166);
   c = Math.min(n(S.b, 'farm'), 14);
-  for (i = 0; i < c; i++) { x = 6 + (i % 7) * 18; y = 168 + (i > 6 ? 14 : 0); R(x, y + 10, 16, 4, '#6b3f1c'); for (var j = 0; j < 4; j++) { var sway = (frame / 12 + i + j) % 2 < 1 ? 0 : 1; R(x + 2 + j * 4 + sway, y + 1, 2, 4, '#ffe08a'); R(x + 2 + j * 4, y + 5, 2, 5, '#3f7d35'); } }
+  for (i = 0; i < c; i++) pic('s_farm', 4 + (i % 7) * 18, 152 + (i > 6 ? 19 : 0) + ((frame / 12 + i) % 4 < 1 ? 1 : 0));
   /* Нил */
-  var off = (frame / 2) % 32;
+  var off = Math.floor(frame / 2) % 32;
   for (x = -32; x < W; x += 32) pic((frame >> 4) % 2 ? 'water1' : 'water2', x + off, 194);
-  var bx = (frame / 3) % 440 - 50; R(bx, 208, 36, 5, '#7a4a24'); R(bx + 4, 213, 28, 3, '#4d2d14'); R(bx + 16, 186, 2, 22, '#4d2d14'); R(bx + 18, 188, 14, 14, '#f6efd9');
-  pic('palm', 112, 168, 40); pic('palm2', 244, 166, 40); pic('palm', -8, 88, 36);
-  /* жители и войско */
-  var folk = Math.min(Math.floor(S.pop), 14);
-  for (i = 0; i < folk; i++) {
-    var sp = 300, t = (frame / (2 + i % 3) + i * 73) % (sp * 2), px = 20 + (t < sp ? t : sp * 2 - t);
-    pic(i % 3 === 2 ? 'woman' : 'worker', px, 142 + (i % 3) * 8 + (((frame >> 3) + i) % 2), 24);
-  }
-  var guards = ['spear', 'bow', 'chariot'], gx = 292;
-  guards.forEach(function (id) { for (var q = 0; q < Math.min(Math.ceil(n(S.u, id) / 8), 3); q++) { pic(id, gx, 158, 24); gx -= 14; } });
-  if (n(S.u, 'elephant')) pic('elephant', 236, 156, 40);
+  for (x = 0; x < W; x += 5) { R(x, 193, 5, 1, '#7fae38'); R(x + (x % 3), 189 + (x % 4), 1, 5, '#4f8a30'); }
+  var bx = Math.floor(frame / 3) % 440 - 60;
+  R(bx, 207, 6, 3, '#8a4f24'); R(bx + 4, 209, 40, 6, '#8a4f24'); R(bx + 10, 215, 28, 3, '#4d2d14'); R(bx + 42, 204, 5, 6, '#8a4f24'); R(bx + 8, 210, 32, 1, '#f2b82e');
+  R(bx + 20, 184, 2, 25, '#4d2d14'); for (i = 0; i < 9; i++) R(bx + 22, 186 + i * 2, 6 + i * 2 - (i > 6 ? 4 : 0), 2, i === 5 ? '#b83c2a' : '#f6ecd0');
+  pic('palm2', 118, 150); pic('palm', -16, 134);
   var sy = shake > 0 ? 2 : 0; if (shake > 0) shake--;
-  R(150, 172, 60, 12, '#b9741f'); R(156, 166, 48, 6, '#f0d08a');
-  pic('anubis', 148, 104 + sy, 64);
+  R(154, 170, 52, 9, '#2a1608'); R(155, 171, 50, 7, '#dcaa69'); R(155, 171, 50, 2, '#f7da9e'); R(160, 175, 40, 1, '#1f8f90');
+  pic('s_anubis', 154, 105 + sy);
+  /* жители и войско */
+  var folk = Math.min(Math.floor(S.pop), 9);
+  for (i = 0; i < folk; i++) {
+    var sp = 270, t = (frame / (2 + i % 3) + i * 73) % (sp * 2), px = 10 + (t < sp ? t : sp * 2 - t);
+    pic(i % 3 === 2 ? 's_woman' : 's_worker', px, 138 + (i % 3) * 9 + (((frame >> 3) + i) % 2));
+  }
+  var gx = 270;
+  ['spear', 'bow'].forEach(function (id) { for (var q = 0; q < Math.min(Math.ceil(n(S.u, id) / 8), 3); q++) { pic('s_' + id, gx, 163); gx -= 13; } });
+  if (n(S.u, 'chariot')) pic('s_chariot', 206, 160);
+  if (n(S.u, 'elephant')) pic('s_elephant', 112, 152);
+  if (night) { cx.fillStyle = '#10184a66'; cx.fillRect(0, 88, W, H - 88); [[150, 160], [210, 160], [232, 118], [348, 118]].forEach(function (f) { R(f[0], f[1], 2, 14, '#4d2d14'); R(f[0] - 1, f[1] - 4 - (frame >> 2) % 2, 4, 5, '#ff8a1e'); R(f[0], f[1] - 3, 2, 3, '#fff08a'); }); }
 }
 
 /* ---------- интерфейс ---------- */
@@ -396,7 +409,7 @@ var VIEWS = {
     s += '<h2>Обновление</h2><p class="note">Версия ' + VERSION + (updateText ? ' · ' + updateText : '') + '</p><div class="row"><button data-act="check" data-id="">Проверить обновление</button></div>';
     s += '<h2>Летопись</h2><ul id="log">' + S.log.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>';
     s += '<p class="note">Династия ' + S.dynasty + ' · нажатий ' + S.taps + ' · без вас город копит не дольше часа</p>';
-    s += '<details><summary>Авторы картинок и звуков</summary><p>Картинки: художники Dungeon Crawl Stone Soup (CC0). Музыка: Ninja Adventure, Pixel-boy и AAA (CC0). Звуки: Kenney, kenney.nl (CC0). Карта: Natural Earth (общественное достояние). Шрифт: Tiny5 (OFL).</p></details>';
+    s += '<details><summary>Авторы картинок и звуков</summary><p>Картинки нарисованы для игры «Анубис». Музыка: Ninja Adventure, Pixel-boy и AAA (CC0). Звуки: Kenney, kenney.nl (CC0). Карта: Natural Earth (общественное достояние). Шрифт: Tiny5 (OFL).</p></details>';
     return s + '<div class="row"><button class="danger" data-act="reset" data-id="">Начать заново</button></div>';
   }
 };
@@ -556,7 +569,7 @@ function saveAudio() { try { localStorage.setItem('anubis.audio', JSON.stringify
 function whatsNew() {
   var seen = null; try { seen = localStorage.getItem('anubis.seen'); localStorage.setItem('anubis.seen', VERSION); } catch (e) {}
   if (seen === VERSION || (!seen && !S.taps)) return;
-  modal('Что нового в ' + VERSION, 'Полоски уровней 25 / 50 / 100 · шесть пирамид по этапам · 17 богов · карта завоевания Африки · новые картинки, звуки и музыка · сохранение в облаке («Ещё») · обновление через интернет.', [['Играть', null]], 'new');
+  modal('Что нового в ' + VERSION, 'Вся графика нарисована заново: постройки, жители, войско, 17 богов, враги и значки · новая картина города с храмом, статуей Анубиса и ночью с факелами.', [['Играть', null]], 'new');
 }
 
 function boot() {
