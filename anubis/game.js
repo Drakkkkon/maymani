@@ -1,7 +1,7 @@
-/* Анубис 1.3.1 — пиксельный кликер-градострой */
+/* Анубис 1.4.0 — пиксельный кликер-градострой */
 (function () {
 'use strict';
-var VERSION = '1.3.1', CODE = 10301, KEY = 'anubis.save', MAX_LVL = 100, OFFLINE_CAP = 3600;
+var VERSION = '1.4.0', CODE = 10400, KEY = 'anubis.save', MAX_LVL = 100, OFFLINE_CAP = 3600;
 var D = window.DATA, MAP = window.AFRICA;
 var BUILD = D.BUILD, UNITS = D.UNITS, RAIDS = D.RAIDS, GODS = D.GODS, PYRS = D.PYRS, PHASES = D.PHASES;
 var RES = { grain: 'Зерно', stone: 'Камень', gold: 'Золото', faith: 'Вера', pop: 'Люди' };
@@ -15,7 +15,7 @@ MAP.t.forEach(function (t) { LAND[t.id] = t; });
 function fresh() {
   var lands = {}; lands[MAP.home] = 1;
   return { v: 2, res: { grain: 0, stone: 0, gold: 0, faith: 0 }, pop: 0, b: {}, u: {}, g: {}, xp: { grain: 0, stone: 0, gold: 0 },
-    work: 'grain', pyrs: {}, job: null,
+    work: 'grain', pyrs: {}, job: null, gar: {}, foe: null, foeNext: 0, auto: false,
     stat: { buys: 0, scarabs: 0, wins: 0, trades: 0, quests: 0 }, quest: null, ach: {}, car: null, flood: { next: 0, end: 0 }, lands: lands, dynasty: 1, raid: null, taps: 0, acts: 0, epoch: 0,
     log: ['Анубис привёл вас на берег Нила. Нажимайте на картинку, чтобы собрать первый урожай.'], t: Date.now() };
 }
@@ -85,9 +85,32 @@ function tapValue(r) {
 }
 function popCap() { return 4 * eff(S.b, 'house'); }
 function army() { return UNITS.reduce(function (a, u) { return a + n(S.u, u.id); }, 0); }
-function power() {
-  var p = UNITS.reduce(function (a, u) { return a + u.power * eff(S.u, u.id); }, 0);
-  return Math.floor(p * (1 + 0.03 * eff(S.b, 'barracks')) * (1 + 0.2 * god('horus')) * (1 + 0.15 * god('montu')) * (1 + pyrBonus('army')));
+function armyMult() {
+  return (1 + 0.03 * eff(S.b, 'barracks')) * (1 + 0.2 * god('horus')) * (1 + 0.15 * god('montu')) * (1 + pyrBonus('army'));
+}
+/* сила отряда o = {вид: число}; вехи считаются по всем нанятым этого вида */
+function sumPow(o) {
+  var p = UNITS.reduce(function (a, u) { return a + u.power * mile(n(S.u, u.id)) * n(o || {}, u.id); }, 0);
+  return Math.floor(p * armyMult());
+}
+function power() { return sumPow(S.u); }
+function garN(id) { return Object.keys(S.gar).reduce(function (a, l) { return a + n(S.gar[l], id); }, 0); }
+function awayN(id) { return S.raid && S.raid.army ? n(S.raid.army, id) : 0; }
+function homeArmy() {
+  var o = {}; UNITS.forEach(function (u) { o[u.id] = Math.max(0, n(S.u, u.id) - garN(u.id) - awayN(u.id)); }); return o;
+}
+function freePower() { return sumPow(homeArmy()); }
+/* после потерь и замен в гарнизонах не может быть больше воинов, чем есть */
+function trimGar() {
+  UNITS.forEach(function (u) {
+    var extra = garN(u.id) - n(S.u, u.id);
+    Object.keys(S.gar).forEach(function (l) {
+      var take = Math.min(Math.max(0, extra), n(S.gar[l], u.id));
+      if (take) { S.gar[l][u.id] -= take; extra -= take; }
+    });
+    if (S.raid && S.raid.army) S.raid.army[u.id] = Math.max(0, Math.min(n(S.raid.army, u.id), n(S.u, u.id) - garN(u.id)));
+  });
+  Object.keys(S.gar).forEach(function (l) { if (!S.lands[l] || !sumPow(S.gar[l])) delete S.gar[l]; });
 }
 function scale(cost, k) { var o = {}; for (var r in cost) o[r] = Math.ceil(cost[r] * k); return o; }
 function buildCost(b) { return scale(b.cost, Math.pow(1.19, n(S.b, b.id)) * Math.max(0.5, Math.pow(0.98, n(S.g, 'ptah')))); }
@@ -133,31 +156,120 @@ function tierLocks(p) {
 function landPower(t) { return Math.round(8 * Math.pow(1.17, landCount()) * Math.pow(1.6, t.dist - 1)); }
 function landTime(t) { return 30 + 15 * t.dist + 6 * landCount(); }
 function attackable(t) { return !S.lands[t.id] && t.nb.some(function (id) { return S.lands[id]; }); }
-function chance(need) { return Math.min(95, Math.round(70 * power() / need)); }
+function chance(need) { return Math.min(95, Math.round(70 * freePower() / need)); }
 function marchTime(s) { return Math.round(s * Math.max(0.4, Math.pow(0.98, n(S.g, 'sekhmet')))); }
 function lootMult() { return globalMult() * (1 + 0.2 * god('set')); }
+
+/* ---------- оборона земель ---------- */
+var FOE_WARN = 90, FOE_FIRST = 150, FOE_EVERY = 240, FOE_SPREAD = 180, RESERVE = 0.4;
+function enemyNb(t) { return t.nb.filter(function (id) { return !S.lands[id] && LAND[id]; }); }
+function borderLands() {
+  return Object.keys(S.lands).map(function (id) { return LAND[id]; }).filter(function (t) { return t && t.id !== MAP.home && enemyNb(t).length; });
+}
+/* какой силы враг обычно приходит на эту землю */
+function threat(t) { return Math.max(Math.round(6 * Math.pow(1.15, landCount()) * Math.pow(1.5, t.dist - 1)), Math.round(power() * 0.15)); }
+/* добавляет в гарнизон свободных воинов, пока сила не достигнет target */
+function reinforce(id, target) {
+  var home = homeArmy(), g_ = S.gar[id] || {}, moved = 0;
+  for (var guard = 0; guard < 12; guard++) {
+    var need = target - sumPow(g_); if (need <= 0) break;
+    var list = UNITS.filter(function (u) { return home[u.id] > 0; });
+    if (!list.length) break;
+    var one = function (u) { var o = {}; o[u.id] = 100; return sumPow(o) / 100; };
+    var u = list.filter(function (x) { return one(x) >= need; })[0] || list[list.length - 1];
+    var k = Math.min(home[u.id], Math.max(1, Math.ceil(need / one(u))));
+    g_[u.id] = n(g_, u.id) + k; home[u.id] -= k; moved += k;
+  }
+  if (moved) S.gar[id] = g_;
+  return moved;
+}
+/* авто: часть войска стоит на границе, а при нападении подмога идёт сама */
+function autoDefend(reset) {
+  if (!S.auto) return;
+  var lands = borderLands(), ids = lands.map(function (t) { return t.id; });
+  if (reset) S.gar = {};
+  Object.keys(S.gar).forEach(function (id) { if (ids.indexOf(id) < 0) delete S.gar[id]; });
+  if (S.foe && S.lands[S.foe.id]) {
+    var need = Math.ceil(S.foe.power * 1.05);
+    reinforce(S.foe.id, need);
+    if (sumPow(S.gar[S.foe.id]) < need) {
+      Object.keys(S.gar).forEach(function (id) { if (id !== S.foe.id) delete S.gar[id]; });
+      reinforce(S.foe.id, need);
+    }
+    return;
+  }
+  var share = power() * RESERVE / (lands.length || 1);
+  lands.sort(function (a, b) { return b.dist - a.dist; }).forEach(function (t) { reinforce(t.id, Math.min(threat(t), share)); });
+}
+function foeStep(now) {
+  var lands = borderLands();
+  if (S.foe && !S.lands[S.foe.id]) S.foe = null;
+  if (S.foe) { autoDefend(); if (now >= S.foe.end) battle(now); return; }
+  autoDefend();
+  if (!lands.length || !army()) { S.foeNext = 0; return; }
+  if (!S.foeNext) { S.foeNext = now + FOE_FIRST * 1000; return; }
+  if (now < S.foeNext) return;
+  var t = lands[Math.floor(Math.random() * lands.length)], nb = enemyNb(t);
+  S.foe = { id: t.id, from: nb[Math.floor(Math.random() * nb.length)], power: Math.ceil(threat(t) * (0.8 + Math.random() * 0.4)), end: now + FOE_WARN * 1000, dur: FOE_WARN };
+  say(LAND[S.foe.from].n + ' идёт отвоёвывать земли: ' + t.n + '.'); toast('Нападение: ' + t.n); play('war');
+  autoDefend();
+}
+function battle(now) {
+  var f = S.foe, t = LAND[f.id], g_ = S.gar[f.id] || {}, def = sumPow(g_), won = def >= f.power, lost = 0;
+  S.foe = null; S.foeNext = now + (FOE_EVERY + Math.random() * FOE_SPREAD) * 1000;
+  UNITS.forEach(function (u) {
+    var l = Math.floor(n(g_, u.id) * (won ? 0.05 : 0.5));
+    if (l) { S.u[u.id] -= l; g_[u.id] -= l; lost += l; }
+  });
+  if (won) { S.stat.wins++; say(t.n + ': нападение отбито. Потеряно воинов: ' + lost + '.'); toast(t.n + ' отстояна'); play('win'); }
+  else {
+    delete S.lands[f.id]; delete S.gar[f.id];
+    say(t.n + ' потеряна. Потеряно воинов: ' + lost + '.'); toast('Земля потеряна: ' + t.n); play('error');
+  }
+  trimGar(); autoDefend(true); save();
+}
 
 /* ---------- звук ---------- */
 var AUDIO = { sfx: true, music: true }, started = false, track = null, trackNo = 1, pool = {};
 try { var a0 = JSON.parse(localStorage.getItem('anubis.audio')); if (a0) AUDIO = a0; } catch (e) {}
+var AC = null, BUF = {}, SFX = ['tap', 'click', 'buy', 'level', 'win', 'war', 'error', 'open'];
+function loadSfx() {
+  var C = window.AudioContext || window.webkitAudioContext;
+  if (!C || AC || !/^https?:/.test(location.protocol)) return;
+  AC = new C({ latencyHint: 'interactive' });
+  SFX.forEach(function (name) {
+    fetch('audio/' + name + '.ogg').then(function (r) { return r.arrayBuffer(); })
+      .then(function (a) { AC.decodeAudioData(a, function (b) { BUF[name] = b; }, function () {}); }).catch(function () {});
+  });
+}
 function play(name) {
   if (!AUDIO.sfx || !started) return;
   try {
+    var vol = name === 'tap' ? 0.35 : 0.55;
+    if (BUF[name]) {
+      if (AC.state === 'suspended') AC.resume();
+      var src = AC.createBufferSource(), gn = AC.createGain();
+      src.buffer = BUF[name]; gn.gain.value = vol; src.connect(gn); gn.connect(AC.destination); src.start();
+      return;
+    }
     var list = pool[name] || (pool[name] = []);
     var a = list.filter(function (x) { return x.paused || x.ended; })[0];
-    if (!a) { if (list.length >= 4) return; a = new Audio('audio/' + name + '.ogg'); a.volume = name === 'tap' ? 0.35 : 0.55; list.push(a); }
+    if (!a) { if (list.length >= 4) return; a = new Audio('audio/' + name + '.ogg'); a.volume = vol; list.push(a); }
     a.currentTime = 0; var p = a.play(); if (p) p.catch(function () {});
   } catch (e) {}
 }
+var TRACKS = [['egypt1', 'Рассвет над Нилом'], ['egypt2', 'Базар в Фивах'], ['egypt3', 'Тайна гробницы'], ['music1', 'Прежняя 1'], ['music2', 'Прежняя 2']];
+/* «по очереди» играет только египетские мелодии */
+function nextTrack() { if (AUDIO.track) return AUDIO.track; trackNo = trackNo % 3 + 1; return 'egypt' + trackNo; }
 function music() {
   if (!AUDIO.music || !started || document.hidden) { if (track) track.pause(); return; }
   if (!track) {
-    track = new Audio('audio/music' + trackNo + '.ogg'); track.volume = 0.25;
-    track.addEventListener('ended', function () { trackNo = 3 - trackNo; track.src = 'audio/music' + trackNo + '.ogg'; music(); });
+    track = new Audio('audio/' + (AUDIO.track || 'egypt1') + '.ogg'); track.volume = 0.3;
+    track.addEventListener('ended', function () { track.src = 'audio/' + nextTrack() + '.ogg'; music(); });
   }
   if (track.paused) { var p = track.play(); if (p) p.catch(function () {}); }
 }
-function unlockAudio() { if (!started) { started = true; } music(); }
+function unlockAudio() { if (!started) { started = true; loadSfx(); } music(); }
 
 /* ---------- действия ---------- */
 function say(text) { S.log.unshift(text); S.log.length = Math.min(S.log.length, 40); }
@@ -182,9 +294,9 @@ function finishJob() {
   say(p.name + ': готов ярус ' + built(p.id) + ' из ' + tierTotal(p) + '.'); play('level');
   if (complete(p.id)) { say(p.name + ' достроена!'); modal(p.name + ' достроена', 'Награда навсегда в этой династии: ' + p.doneText + '.', [['Славно', null]]); }
 }
-function lose(share) {
+function lose(share, from) {
   var lost = 0;
-  UNITS.forEach(function (u) { var l = Math.floor(n(S.u, u.id) * share); S.u[u.id] = n(S.u, u.id) - l; lost += l; });
+  UNITS.forEach(function (u) { var l = Math.floor(n(from || S.u, u.id) * share); S.u[u.id] = Math.max(0, n(S.u, u.id) - l); lost += l; });
   return lost;
 }
 function finishRaid() {
@@ -197,18 +309,20 @@ function finishRaid() {
     var got = [], loot = land ? { gold: 40 * land.dist * land.dist, grain: 120 * land.dist * land.dist, faith: 10 * land.dist } : raid.loot;
     for (var r in loot) { var v = Math.round(loot[r] * lootMult()); S.res[r] += v; got.push(RES[r].toLowerCase() + ' ' + fmt(v)); }
     if (land) {
-      S.lands[land.id] = 1; say(land.n + ' теперь ваша. Добыча: ' + got.join(', ') + '.');
+      S.lands[land.id] = 1; autoDefend(true); say(land.n + ' теперь ваша. Добыча: ' + got.join(', ') + '.');
       if (landCount() === MAP.t.length - 1) modal('Вся Африка ваша', 'От Нила до Южного мыса все земли платят вам дань.', [['Я — фараон', null]]);
     } else say('Победа: ' + name + '. Добыча: ' + got.join(', ') + '.');
     play('win');
   } else {
-    say('Поражение: ' + name + '. Потеряно воинов: ' + lose(0.25) + '.'); play('error');
+    say('Поражение: ' + name + '. Потеряно воинов: ' + lose(0.25, job.army) + '.'); trimGar(); play('error');
   }
 }
 /* доход без игрока: не больше часа */
 function catchUp() {
   var away = (Date.now() - S.t) / 1000;
   if (!(away > 60)) return;
+  if (S.foe) { S.foe.end = Date.now() + FOE_WARN * 1000; }
+  if (S.foeNext) S.foeNext = Math.max(S.foeNext, Date.now() + 60000);
   var dt = Math.min(away, OFFLINE_CAP), k = 1 + 0.1 * god('osiris'), before = {};
   CUR.forEach(function (r) { before[r] = S.res[r]; });
   away_ = true;
@@ -341,6 +455,10 @@ function catchBug() {
 function eventStep() {
   floodStep(); checkAch();
   var now = Date.now();
+  foeStep(now);
+  var al = $('#alarm');
+  al.hidden = !S.foe;
+  if (S.foe) al.textContent = 'Нападение: ' + LAND[S.foe.id].n + ' · ' + clock((S.foe.end - now) / 1000);
   if (bug && now >= bug.end) removeBug();
   else if (!bug && now >= bugAt) spawnBug();
   var el = $('#flood');
@@ -387,11 +505,12 @@ function holdStop() { if (hold) { clearTimeout(hold.timer); hold.btn.classList.r
 function holdEnd() { var was = held; holdStop(); if (was) setTimeout(function () { down = false; save(); render(); }, 80); }
 
 /* ---------- сцена ---------- */
-var cv, cx, layer, frame = 0, shake = 0, IMG = {}, PAT = {};
+var cv, cx, layer, shakeEnd = 0, born = 0, SCALE = 2, sparks = [], IMG = {}, PAT = {};
 var SPRITES = ['ground', 'water1', 'water2', 'brick', 'palm', 'palm2', 'column', 'altar', 'sphinx', 's_anubis', 's_house', 's_granary', 's_market', 's_barracks', 's_temple', 's_farm', 's_stone', 's_worker', 's_woman', 's_spear', 's_bow', 's_chariot', 's_elephant'];
 function loadSprites() { SPRITES.forEach(function (id) { var i = new Image(); i.src = 'img/' + id + '.png'; IMG[id] = i; }); }
-function pic(id, x, y) { var i = IMG[id]; if (i && i.complete && i.naturalWidth) cx.drawImage(i, Math.round(x), Math.round(y)); }
-function R(x, y, w, h, c) { cx.fillStyle = c; cx.fillRect(Math.round(x), Math.round(y), w, h); }
+function pic(id, x, y) { var i = IMG[id]; if (i && i.complete && i.naturalWidth) cx.drawImage(i, snap(x), snap(y)); }
+function snap(v) { return Math.round(v * SCALE) / SCALE; }
+function R(x, y, w, h, c) { cx.fillStyle = c; cx.fillRect(snap(x), snap(y), w, h); }
 function pat(id) { var i = IMG[id]; if (!PAT[id] && i.complete && i.naturalWidth) PAT[id] = cx.createPattern(i, 'repeat'); return PAT[id] || '#d9b36a'; }
 function pyramid(mx, base, h, part, i) {
   var y, w, done = Math.round(h * part), fill = pat('brick');
@@ -408,8 +527,10 @@ function pyramid(mx, base, h, part, i) {
 var SPOTS = [[44, 98, 40], [108, 94, 30], [250, 94, 36], [180, 100, 62], [300, 100, 40], [340, 96, 24]];
 function draw() {
   if (!cx) return;
-  frame++;
+  /* t — время в прежних «кадрах» по 60 мс (дробное, для плавного движения), frame — целое, для мигания */
+  var now = performance.now(), t0 = (now - born) / 60, frame = Math.floor(t0);
   var W = 360, H = 224, i, x, y, c;
+  cx.setTransform(SCALE, 0, 0, SCALE, 0, 0); cx.imageSmoothingEnabled = false;
   var night = (Math.sin(frame / 600) + 1) / 2 <= 0.2;
   var gr = cx.createLinearGradient(0, 0, 0, 110);
   gr.addColorStop(0, night ? '#0a0f2c' : '#3f8fd0'); gr.addColorStop(0.6, night ? '#232f63' : '#8fc8dc'); gr.addColorStop(1, night ? '#5a4a78' : '#f6dca4');
@@ -419,10 +540,10 @@ function draw() {
     R(308, 12, 10, 4, '#fbf2c4'); R(304, 16, 8, 16, '#fbf2c4'); R(308, 32, 10, 4, '#fbf2c4'); R(312, 14, 6, 2, '#fbf2c4'); R(312, 32, 8, 2, '#fbf2c4');
   } else {
     [['#c8e4de', 16], ['#ffe9a0', 12], ['#fff6c8', 8]].forEach(function (s) { cx.fillStyle = s[0]; cx.beginPath(); cx.arc(316, 24, s[1], 0, 7); cx.fill(); });
-    [[0, 18, 4], [190, 34, 6]].forEach(function (cl) { var cx0 = (cl[0] + frame / cl[2]) % 440 - 60; R(cx0, cl[1], 34, 4, '#eef7ee'); R(cx0 + 7, cl[1] - 4, 18, 4, '#eef7ee'); R(cx0 + 5, cl[1] + 4, 24, 2, '#b5d8da'); });
+    [[0, 18, 4], [190, 34, 6]].forEach(function (cl) { var cx0 = (cl[0] + t0 / cl[2]) % 440 - 60; R(cx0, cl[1], 34, 4, '#eef7ee'); R(cx0 + 7, cl[1] - 4, 18, 4, '#eef7ee'); R(cx0 + 5, cl[1] + 4, 24, 2, '#b5d8da'); });
   }
   var sky = cx;
-  cx = layer.getContext('2d'); cx.imageSmoothingEnabled = false; cx.clearRect(0, 0, W, H);
+  cx = layer.getContext('2d'); cx.setTransform(SCALE, 0, 0, SCALE, 0, 0); cx.imageSmoothingEnabled = false; cx.clearRect(0, 0, W, H);
   [0, 1, 2, 5, 4, 3].forEach(function (k) { var p = PYRS[k], s = SPOTS[k]; if (built(p.id) || !k || complete(PYRS[k - 1].id)) pyramid(s[0], s[1], s[2], built(p.id) / tierTotal(p), k); });
   pic('ground', 0, 90);
   if (complete('khefren')) pic('sphinx', 262, 74);
@@ -446,21 +567,21 @@ function draw() {
   c = Math.min(n(S.b, 'farm'), 14);
   for (i = 0; i < c; i++) pic('s_farm', 4 + (i % 7) * 18, 152 + (i > 6 ? 19 : 0) + ((frame / 12 + i) % 4 < 1 ? 1 : 0));
   /* Нил */
-  var off = Math.floor(frame / 2) % 32;
+  var off = (t0 / 2) % 32;
   if (flooded()) for (x = -32; x < W; x += 32) pic((frame >> 3) % 2 ? 'water2' : 'water1', x + off, 184 + (frame >> 4) % 2);
   for (x = -32; x < W; x += 32) pic((frame >> 4) % 2 ? 'water1' : 'water2', x + off, 194);
   if (!flooded()) for (x = 0; x < W; x += 5) { R(x, 193, 5, 1, '#7fae38'); R(x + (x % 3), 189 + (x % 4), 1, 5, '#4f8a30'); }
-  var bx = Math.floor(frame / 3) % 440 - 60;
+  var bx = (t0 / 3) % 440 - 60;
   R(bx, 207, 6, 3, '#8a4f24'); R(bx + 4, 209, 40, 6, '#8a4f24'); R(bx + 10, 215, 28, 3, '#4d2d14'); R(bx + 42, 204, 5, 6, '#8a4f24'); R(bx + 8, 210, 32, 1, '#f2b82e');
   R(bx + 20, 184, 2, 25, '#4d2d14'); for (i = 0; i < 9; i++) R(bx + 22, 186 + i * 2, 6 + i * 2 - (i > 6 ? 4 : 0), 2, i === 5 ? '#b83c2a' : '#f6ecd0');
   pic('palm2', 118, 150); pic('palm', -16, 134);
-  var sy = shake > 0 ? 2 : 0; if (shake > 0) shake--;
+  var sy = now < shakeEnd ? 2 : 0;
   R(154, 170, 52, 9, '#2a1608'); R(155, 171, 50, 7, '#dcaa69'); R(155, 171, 50, 2, '#f7da9e'); R(160, 175, 40, 1, '#1f8f90');
   pic('s_anubis', 154, 105 + sy);
   /* жители и войско */
   var folk = Math.min(Math.floor(S.pop), 9);
   for (i = 0; i < folk; i++) {
-    var sp = 270, t = (frame / (2 + i % 3) + i * 73) % (sp * 2), px = 10 + (t < sp ? t : sp * 2 - t);
+    var sp = 270, t = (t0 / (2 + i % 3) + i * 73) % (sp * 2), px = 10 + (t < sp ? t : sp * 2 - t);
     pic(i % 3 === 2 ? 's_woman' : 's_worker', px, 138 + (i % 3) * 9 + (((frame >> 3) + i) % 2));
   }
   var gx = 270;
@@ -468,12 +589,29 @@ function draw() {
   if (n(S.u, 'chariot')) pic('s_chariot', 206, 160);
   if (n(S.u, 'elephant')) pic('s_elephant', 112, 152);
   if (night) { cx.globalCompositeOperation = 'source-atop'; cx.fillStyle = '#10184a66'; cx.fillRect(0, 0, W, H); cx.globalCompositeOperation = 'source-over'; }
-  cx = sky; cx.drawImage(layer, 0, 0);
+  cx = sky; cx.drawImage(layer, 0, 0, W, H);
   if (night) { [[150, 160], [210, 160], [232, 118], [348, 118]].forEach(function (f) { R(f[0], f[1], 2, 14, '#4d2d14'); R(f[0] - 1, f[1] - 4 - (frame >> 2) % 2, 4, 5, '#ff8a1e'); R(f[0], f[1] - 3, 2, 3, '#fff08a'); }); }
+  /* искры от нажатия */
+  sparks = sparks.filter(function (p) { return now - p.born < 450; });
+  sparks.forEach(function (p) { var a = (now - p.born) / 1000; R(p.x + p.vx * a, p.y + p.vy * a + 160 * a * a, 3, 3, p.c); });
+}
+var drawn = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (now - drawn < 15) return; /* не чаще 60 кадров и на экранах 90–120 Гц */
+  drawn = now; draw();
+}
+/* где на картине нажали: картинка может быть обрезана сверху (object-fit: cover, снизу) */
+function burst(e) {
+  var b = cv.getBoundingClientRect(), k = Math.max(b.width / 360, b.height / 224);
+  var x = (e.clientX - b.left - (b.width - 360 * k) / 2) / k, y = 224 - (b.bottom - e.clientY) / k;
+  var c = { grain: '#ffd84a', stone: '#e8e0d0', gold: '#fff08a' }[S.work];
+  for (var i = 0; i < 7; i++) sparks.push({ x: x, y: y, vx: (Math.random() - 0.5) * 120, vy: -40 - Math.random() * 70, c: c, born: performance.now() });
+  if (sparks.length > 70) sparks.splice(0, sparks.length - 70);
 }
 
 /* ---------- интерфейс ---------- */
-var tab = 'city', picked = null;
+var tab = 'city', picked = null, mapTab = 'war', topWait = 0;
 function $(s) { return document.querySelector(s); }
 function fmt(v) {
   var u = ['', 'к', 'М', 'Б', 'Т', 'Кв'], i = 0;
@@ -537,7 +675,7 @@ var VIEWS = {
   army: function () {
     var lvl = n(S.b, 'barracks');
     if (!lvl) return '<h2>Войско</h2><p class="note">Сначала постройте казармы во вкладке «Город».</p>';
-    var s = marching() + '<h2>Сила: ' + fmt(power()) + ' · воинов ' + army() + ' из ' + Math.floor(S.pop) + '</h2>';
+    var s = marching() + '<h2>Сила: ' + fmt(power()) + ' · воинов ' + army() + ' из ' + Math.floor(S.pop) + '</h2><p class="note">Дома свободно: сила ' + fmt(freePower()) + ' (с ней идут в поход)</p>';
     UNITS.forEach(function (u) {
       var k = n(S.u, u.id), c = unitCost(u), lock = unitLock(u), swap = full() && weaker(u), max = k >= MAX_LVL;
       s += card(u.id, u.name, (lock || 'Сила ' + u.power * mile(k)) + levelBar(k), max ? null : c, max ? null : 'unit', u.id, swap ? 'Заменить' : 'Нанять', lock || !can(c) || (full() && !swap) || !!S.raid);
@@ -551,22 +689,9 @@ var VIEWS = {
     return s + '<p class="note">Процент на кнопке — шанс победы. При поражении гибнет четверть отряда.<br>Когда мест нет, сильный воин заменяет слабого.</p>';
   },
   map: function () {
-    var paths = '', marks = '';
-    MAP.t.forEach(function (t) {
-      var cls = S.lands[t.id] ? (t.id === MAP.home ? 'home' : 'mine') : attackable(t) ? 'near' : 'far';
-      if (S.raid && S.raid.type === 'land' && S.raid.id === t.id) cls += ' war';
-      if (picked === t.id) cls += ' sel';
-      paths += '<path class="' + cls + '" d="' + t.d + '" data-act="land" data-id="' + t.id + '"><title>' + t.n + '</title></path>';
-      if (S.lands[t.id]) marks += '<rect class="flag" x="' + (t.c[0] - 3) + '" y="' + (t.c[1] - 3) + '" width="6" height="6"/>';
-    });
-    var s = marching() + '<h2>Африка: ' + landCount() + ' из ' + (MAP.t.length - 1) + ' земель · сила ' + fmt(power()) + '</h2>' +
-      '<svg id="map" viewBox="0 0 ' + MAP.w + ' ' + MAP.h + '" role="img" aria-label="Карта Африки">' + paths + marks + '</svg>';
-    var t = picked && LAND[picked];
-    if (t) s += landCard(t);
-    s += '<h2>Соседние земли</h2>';
-    var near = MAP.t.filter(attackable).sort(function (a, b) { return landPower(a) - landPower(b); });
-    s += near.map(landCard).join('') || '<p class="note">Вся Африка покорена.</p>';
-    return s + '<p class="note">Каждая земля платит дань и даёт +1% ко всему. Напасть можно только на соседнюю.</p>';
+    var s = '<div class="seg"><button data-act="mtab" data-id="war" class="' + (mapTab === 'war' ? 'on' : '') + '">Завоевание</button>' +
+      '<button data-act="mtab" data-id="def" class="' + (mapTab === 'def' ? 'on' : '') + (S.foe ? ' alert' : '') + '">Оборона' + (S.foe ? ' !' : '') + '</button></div>';
+    return s + marching() + (mapTab === 'war' ? warView() : defView());
   },
   gods: function () {
     var s = '<h2>Милость богов</h2>' + (n(S.b, 'temple') || S.res.faith >= 1 ? '' : '<p class="note">Вера копится в храмах.</p>');
@@ -595,15 +720,91 @@ var VIEWS = {
   more: function () {
     var s = '<h2>Настройки</h2>';
     s += '<h2>Звук</h2><div class="row"><button data-act="sfx" data-id="">Звуки: ' + (AUDIO.sfx ? 'вкл' : 'выкл') + '</button><button data-act="music" data-id="">Музыка: ' + (AUDIO.music ? 'вкл' : 'выкл') + '</button></div>';
+    s += '<div class="tracks">' + [['', 'Египетские по очереди']].concat(TRACKS).map(function (t) {
+      return '<button data-act="song" data-id="' + t[0] + '" class="' + ((AUDIO.track || '') === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
+    }).join('') + '</div>';
     s += '<h2>Обновление</h2><p class="note">Версия ' + VERSION + (updateText ? ' · ' + updateText : '') + '</p><div class="row"><button data-act="check" data-id="">Проверить обновление</button></div>';
-    s += '<details><summary>Авторы картинок и звуков</summary><p>Картинки нарисованы для игры «Анубис». Музыка: Ninja Adventure, Pixel-boy и AAA (CC0). Звуки: Kenney, kenney.nl (CC0). Карта: Natural Earth (общественное достояние). Шрифт: Tiny5 (OFL).</p></details>';
+    s += '<details><summary>Авторы картинок и звуков</summary><p>Картинки нарисованы для игры «Анубис». Египетские мелодии написаны для игры «Анубис». Прежняя музыка: Ninja Adventure, Pixel-boy и AAA (CC0). Звуки: Kenney, kenney.nl (CC0). Карта: Natural Earth (общественное достояние). Шрифт: Tiny5 (OFL).</p></details>';
     return s + '<div class="row"><button class="danger" data-act="reset" data-id="">Начать заново</button></div>';
   }
 };
+/* почему сейчас нельзя напасть */
+function attackNo(t) {
+  if (!attackable(t)) return 'Нет общей границы с вашими землями';
+  if (S.raid) return 'Войско уже в походе';
+  if (chance(landPower(t)) < 20) return 'Мало силы дома: наймите воинов или снимите гарнизоны';
+  return '';
+}
+function info(t) {
+  var tr = tribute(t);
+  return 'Дань: ' + img(tr.r) + fmt(Math.round(tr.v * 10) / 10) + '/с' + (S.lands[t.id] ? '' : ' · нужна сила ' + fmt(landPower(t)) + ' · ' + clock(marchTime(landTime(t))));
+}
+function attackBtn(t) {
+  return '<button data-act="attack" data-id="' + t.id + '"' + (attackNo(t) ? ' disabled' : '') + '>Атаковать<small>' + chance(landPower(t)) + '%</small></button>';
+}
 function landCard(t) {
-  var mine = !!S.lands[t.id], tr = tribute(t), near = attackable(t), need = landPower(t), ch = chance(need);
-  var d = t.id === MAP.home ? 'Ваша столица' : 'Дань: ' + img(tr.r) + fmt(Math.round(tr.v * 10) / 10) + '/с' + (mine ? ' · ваша' : ' · нужна сила ' + fmt(need) + ' · ' + clock(marchTime(landTime(t))) + (near ? '' : '<br><span class="no">Нет общей границы</span>'));
-  return card(mine ? 'barracks' : 'spear', t.n, d, null, !mine && near ? 'attack' : null, t.id, ch + '%', !!S.raid || ch < 20);
+  return '<div class="card">' + img('spear') + '<div data-act="land" data-id="' + t.id + '"><h3>' + t.n + '</h3><p>' + info(t) + '</p></div>' + attackBtn(t) + '</div>';
+}
+/* окошко выбранной страны прямо на карте */
+function popup(t) {
+  var mine = !!S.lands[t.id], head = '<button class="x" data-act="unpick" data-id="" aria-label="Закрыть">×</button><h3>' + t.n + '</h3>', body;
+  if (t.id === MAP.home) body = '<p>Ваша столица. На неё не нападают.</p>';
+  else if (mine) body = '<p>' + info(t) + ' · ваша<br>Гарнизон: сила ' + fmt(sumPow(S.gar[t.id])) + '</p><div class="row"><button data-act="mtab" data-id="def">К обороне</button></div>';
+  else {
+    var why = attackNo(t);
+    body = '<p>' + info(t) + (why ? '<br><span class="no">' + why + '</span>' : '') + '</p><div class="row">' + attackBtn(t) + '</div>';
+  }
+  return '<div class="pop' + (t.c[1] > MAP.h * 0.55 ? ' top' : '') + '">' + head + body + '</div>';
+}
+function warView() {
+  var t = picked && LAND[picked];
+  var s = '<h2>Африка: ' + landCount() + ' из ' + (MAP.t.length - 1) + ' · сила дома ' + fmt(freePower()) + '</h2>' +
+    '<div id="mapbox"><div id="mapslot"></div>' + (t ? popup(t) : '') + '</div><h2>Соседние земли</h2>';
+  var near = MAP.t.filter(attackable).sort(function (a, b) { return landPower(a) - landPower(b); });
+  s += near.map(landCard).join('') || '<p class="note">Вся Африка покорена.</p>';
+  return s + '<p class="note">Нажмите на страну на карте. Напасть можно только на соседнюю. В поход уходят все воины, кроме гарнизонов.</p>';
+}
+function defView() {
+  var lands = borderLands().sort(function (a, b) {
+    return (S.foe && S.foe.id === b.id) - (S.foe && S.foe.id === a.id) || b.dist - a.dist;
+  });
+  var s = '<button class="auto' + (S.auto ? ' on' : '') + '" data-act="auto" data-id="">Авто-защита: ' + (S.auto ? 'включена' : 'выключена') + '</button>';
+  s += '<h2>Сила: дома ' + fmt(freePower()) + ' · в гарнизонах ' + fmt(Object.keys(S.gar).reduce(function (a, id) { return a + sumPow(S.gar[id]); }, 0)) + '</h2>';
+  if (S.foe) {
+    var left = (S.foe.end - Date.now()) / 1000, def = sumPow(S.gar[S.foe.id]);
+    s += '<div class="march foe">' + LAND[S.foe.from].n + ' нападает на ' + LAND[S.foe.id].n + ' · ' + clock(left) + '<br>Враг: ' + fmt(S.foe.power) + ' · защита: ' + fmt(def) +
+      (def >= S.foe.power ? ' · отобьёмся' : ' · <b>не хватает!</b>') + bar(1 - left / S.foe.dur) + '</div>';
+  }
+  s += lands.map(function (t) {
+    var def = sumPow(S.gar[t.id]), hot = S.foe && S.foe.id === t.id, need = hot ? S.foe.power : threat(t);
+    var who = UNITS.filter(function (u) { return n(S.gar[t.id] || {}, u.id); }).map(function (u) { return img(u.id) + n(S.gar[t.id], u.id); }).join(' ');
+    return '<div class="card land' + (hot ? ' hot' : '') + '">' + img('barracks') + '<div><h3>' + t.n + '</h3><p><span class="' + (def >= need ? 'ok' : 'no') + '">Защита ' + fmt(def) + '</span> · враг ' + (hot ? '' : '≈ ') + fmt(need) + (who ? '<br>' + who : '') + '</p></div>' +
+      '<div class="two"><button data-act="guard" data-id="' + t.id + '"' + (def >= need * 1.2 || !freePower() ? ' disabled' : '') + '>Защитить</button>' +
+      '<button class="plain" data-act="unguard" data-id="' + t.id + '"' + (def ? '' : ' disabled') + '>Снять</button></div></div>';
+  }).join('') || '<p class="note">Пока защищать нечего: захватите первую землю.</p>';
+  return s + '<p class="note">Соседи нападают только пока игра открыта и предупреждают за полторы минуты. Если защита не меньше силы врага, земля устоит.<br>«Авто» держит на границах до 40% войска и сама посылает подмогу. Воины в походе помочь не могут.</p>';
+}
+/* карта создаётся один раз и дальше только перекрашивается — так меньше рывков */
+var mapEl = null;
+function mapNode() {
+  if (!mapEl) {
+    var box = document.createElement('div');
+    box.innerHTML = '<svg id="map" viewBox="0 0 ' + MAP.w + ' ' + MAP.h + '" role="img" aria-label="Карта Африки">' +
+      MAP.t.map(function (t) { return '<path d="' + t.d + '" data-act="land" data-id="' + t.id + '"><title>' + t.n + '</title></path>'; }).join('') +
+      MAP.t.map(function (t) { return '<rect class="flag" data-f="' + t.id + '" x="' + (t.c[0] - 4) + '" y="' + (t.c[1] - 4) + '" width="8" height="8"/>'; }).join('') + '</svg>';
+    mapEl = box.firstChild;
+  }
+  var set = function (el, v) { if (el.getAttribute('class') !== v) el.setAttribute('class', v); };
+  var paths = mapEl.querySelectorAll('path'), flags = mapEl.querySelectorAll('rect');
+  MAP.t.forEach(function (t, i) {
+    var cls = S.lands[t.id] ? (t.id === MAP.home ? 'home' : 'mine') : attackable(t) ? 'near' : 'far';
+    if (S.raid && S.raid.type === 'land' && S.raid.id === t.id) cls += ' war';
+    if (S.foe && S.foe.id === t.id) cls += ' foe';
+    if (picked === t.id) cls += ' sel';
+    set(paths[i], cls);
+    set(flags[i], 'flag' + (!S.lands[t.id] ? ' none' : sumPow(S.gar[t.id]) ? ' held' : ''));
+  });
+  return mapEl;
 }
 function renderTop() {
   put($('#res'), ['grain', 'stone', 'gold', 'faith', 'pop'].map(function (r) {
@@ -626,6 +827,9 @@ function render() {
   renderWork();
   var open = !!$('#view details[open]');
   put($('#view'), VIEWS[tab]());
+  var slot = $('#mapslot');
+  if (slot) { var m = mapNode(); if (m.parentNode !== slot) slot.appendChild(m); }
+  renderTabs();
   if (open && $('#view details')) $('#view details').open = true;
   $('#acctbox').hidden = tab !== 'more';
   $('#work').hidden = tab === 'map';
@@ -634,7 +838,7 @@ var TABS = [['city', 'Город', 'house'], ['pyr', 'Пирамиды', 't_pyr'
   ['gods', 'Боги', 'faith'], ['deeds', 'Дела', 't_deeds'], ['skills', 'Умения', 't_skill'], ['more', 'Настройки', 't_gear']];
 function renderTabs() {
   put($('#tabs'), TABS.map(function (t) {
-    return '<button class="' + (tab === t[0] ? 'on' : '') + '" data-act="tab" data-id="' + t[0] + '">' + img(t[2]) + '<span>' + t[1] + '</span></button>';
+    return '<button class="' + (tab === t[0] ? 'on' : '') + (t[0] === 'map' && S.foe ? ' alert' : '') + '" data-act="tab" data-id="' + t[0] + '">' + img(t[2]) + '<span>' + t[1] + '</span></button>';
   }).join(''));
 }
 /* окна показываются по очереди */
@@ -713,22 +917,31 @@ var ACT = {
   unit: function (id) {
     var u = BYID.u[id], c = unitCost(u), old = full() ? weaker(u) : null, k = n(S.u, id);
     if (!can(c) || (full() && !old) || unitLock(u) || S.raid || k >= MAX_LVL) return;
-    if (old) S.u[old.id]--;
+    if (old) { S.u[old.id]--; trimGar(); }
     pay(c); S.u[id] = k + 1; S.acts++; S.stat.buys++; play(mile(k + 1) > mile(k) ? 'level' : 'buy');
   },
   raid: function (id) {
     var r = BYID.r[id], ch = chance(r.power);
     if (S.raid || ch < 20) return;
     var d = marchTime(r.time);
-    S.raid = { type: 'raid', id: id, end: Date.now() + d * 1000, dur: d, chance: ch }; S.acts++;
+    S.raid = { army: homeArmy(), type: 'raid', id: id, end: Date.now() + d * 1000, dur: d, chance: ch }; S.acts++;
     say('Отряд выступил: ' + r.name + '.'); play('war');
   },
-  land: function (id) { picked = id; play('click'); },
+  land: function (id) { picked = id; $('#panel').scrollTop = 0; play('click'); },
+  unpick: function () { picked = null; play('click'); },
+  mtab: function (id) { mapTab = id; $('#panel').scrollTop = 0; play('click'); },
+  auto: function () { S.auto = !S.auto; S.acts++; autoDefend(true); play('click'); },
+  guard: function (id) {
+    var t = LAND[id]; if (!S.lands[id] || !t) return;
+    var need = S.foe && S.foe.id === id ? S.foe.power : threat(t);
+    if (reinforce(id, Math.ceil(need * 1.2))) { S.acts++; play('buy'); }
+  },
+  unguard: function (id) { if (S.auto) { S.auto = false; toast('Авто-защита выключена'); } delete S.gar[id]; S.acts++; play('click'); },
   attack: function (id) {
     var t = LAND[id], ch = chance(landPower(t));
     if (S.raid || !attackable(t) || ch < 20) return;
     var d = marchTime(landTime(t));
-    S.raid = { type: 'land', id: id, end: Date.now() + d * 1000, dur: d, chance: ch }; S.acts++;
+    S.raid = { army: homeArmy(), type: 'land', id: id, end: Date.now() + d * 1000, dur: d, chance: ch }; S.acts++;
     say('Войско идёт на земли: ' + t.n + '.'); play('war');
   },
   god: function (id) {
@@ -756,6 +969,11 @@ var ACT = {
   },
   sfx: function () { AUDIO.sfx = !AUDIO.sfx; saveAudio(); play('click'); },
   music: function () { AUDIO.music = !AUDIO.music; saveAudio(); music(); },
+  song: function (id) {
+    AUDIO.track = id; AUDIO.music = true; saveAudio();
+    if (track) { track.src = 'audio/' + (id || 'egypt' + trackNo) + '.ogg'; }
+    music();
+  },
   check: function () { checkUpdate(true); },
   dynasty: function () {
     modal('Новая династия?', 'Город, пирамиды, войско и земли начнутся заново. Боги и умения останутся, всё производство +50%.', [['Отмена', null], ['Основать', function () {
@@ -770,12 +988,12 @@ function saveAudio() { try { localStorage.setItem('anubis.audio', JSON.stringify
 function whatsNew() {
   var seen = null; try { seen = localStorage.getItem('anubis.seen'); localStorage.setItem('anubis.seen', VERSION); } catch (e) {}
   if (seen === VERSION || (!seen && !S.taps)) return;
-  modal('Что нового в ' + VERSION, 'Золотой скарабей · разлив Нила · поручения фараона · торговые караваны · достижения (новая вкладка «Дела»).<br>Держите кнопку покупки — уровни берутся подряд.<br>Вход в аккаунт только в настройках (⚙). Ночь темнит всю картину.<br>Меню внизу — с иконками, в два ряда.', [['Играть', null]], 'new');
+  modal('Что нового в ' + VERSION, 'Карта: вкладки «Завоевание» и «Оборона», кнопка «Атаковать» прямо у выбранной страны.<br>Соседи пытаются отвоевать земли — оставляйте гарнизоны или включите «Авто-защиту».<br>Город рисуется плавно, нажатия отзываются сразу.<br>Три мелодии в египетском духе (⚙ Настройки).', [['Играть', null]], 'new');
 }
 
 function boot() {
   load(); loadSprites();
-  cv = $('#cv'); cx = cv.getContext('2d'); cx.imageSmoothingEnabled = false;
+  cv = $('#cv'); cv.width = 360 * SCALE; cv.height = 224 * SCALE; cx = cv.getContext('2d'); born = performance.now();
   layer = document.createElement('canvas'); layer.width = cv.width; layer.height = cv.height;
   document.addEventListener('pointerdown', holdStart);
   ['pointerup', 'pointercancel'].forEach(function (ev) { document.addEventListener(ev, holdEnd); });
@@ -791,14 +1009,18 @@ function boot() {
     ACT[b.getAttribute('data-act')](b.getAttribute('data-id'));
     down = false; save(); render();
   });
+  $('#alarm').addEventListener('pointerdown', function (e) { e.stopPropagation(); e.preventDefault(); });
+  $('#alarm').addEventListener('click', function (e) { e.stopPropagation(); mapTab = 'def'; ACT.tab('map'); render(); });
   $('#scene').addEventListener('pointerdown', function (e) {
     var v = tap(), box = this.getBoundingClientRect(), f = document.createElement('div');
     f.className = 'float'; f.textContent = '+' + fmt(Math.round(v * 10) / 10) + ' ' + RES[S.work].toLowerCase();
     f.style.left = Math.max(40, Math.min(box.width - 40, e.clientX - box.left)) + 'px'; f.style.top = Math.max(30, e.clientY - box.top) + 'px';
-    $('#fx').appendChild(f); setTimeout(function () { f.remove(); }, 800);
-    shake = 3; play('tap'); renderTop();
+    var fx = $('#fx'); fx.appendChild(f); if (fx.children.length > 12) fx.firstChild.remove();
+    setTimeout(function () { f.remove(); }, 700);
+    burst(e); shakeEnd = performance.now() + 160; play('tap');
+    if (!topWait) topWait = requestAnimationFrame(function () { topWait = 0; renderTop(); });
   });
-  whatsNew(); catchUp(); save(); renderTabs(); render(); draw();
+  whatsNew(); catchUp(); save(); renderTabs(); render(); requestAnimationFrame(loop);
   var last = Date.now(), saved = last;
   setInterval(function () {
     if (document.hidden) return;
@@ -806,7 +1028,6 @@ function boot() {
     tick(dt); eventStep(); if (!held || !hold) render(); else renderTop();
     if (now - saved > 5000) { save(); saved = now; }
   }, 250);
-  setInterval(function () { if (!document.hidden) draw(); }, 60);
   var hidden = false;
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) { holdStop(); if (!hidden) save(); hidden = true; music(); }
@@ -821,7 +1042,7 @@ function boot() {
   setInterval(function () { checkUpdate(false); }, 30 * 60000);
 }
 /* для проверки баланса и для приложения */
-window.Anubis = { get state() { return S; }, set state(v) { S = v; }, version: VERSION, ACT: ACT, tick: tick, tap: tap, render: render, can: can, power: power, rate: rate,
+window.Anubis = { foeStep: foeStep, freePower: freePower, sumPow: sumPow, get state() { return S; }, set state(v) { S = v; }, version: VERSION, ACT: ACT, tick: tick, tap: tap, render: render, can: can, power: power, rate: rate,
   buildCost: buildCost, unitCost: unitCost, godCost: godCost, tierCost: tierCost, tierLocks: tierLocks, godLock: godLock, unitLock: unitLock, attackable: attackable, landPower: landPower, chance: chance, migrate: migrate, snapshot: snapshot, onNative: onNative,
   spawnBug: spawnBug, flood: function () { S.flood.next = 1; floodStep(); }, pause: function () { if (track) track.pause(); }, resume: function () { music(); } };
 boot();

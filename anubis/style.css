@@ -12,8 +12,8 @@ html,body{height:100%;background:var(--bg);color:var(--ink);font:400 16px/1.25 P
 #scene{position:relative;flex:none;border-bottom:4px solid #000;overflow:hidden;cursor:pointer;touch-action:manipulation}
 #cv{display:block;width:100%;height:auto;max-height:38vh;object-fit:cover;object-position:bottom;image-rendering:pixelated}
 #fx{position:absolute;inset:0;pointer-events:none}
-.float{position:absolute;transform:translate(-50%,-100%);font-size:18px;color:#fff;text-shadow:2px 2px 0 #000;animation:up .8s steps(8) forwards;white-space:nowrap}
-@keyframes up{to{opacity:0;margin-top:-46px}}
+.float{position:absolute;transform:translate(-50%,-100%);font-size:18px;color:#fff;text-shadow:2px 2px 0 #000;animation:up .7s ease-out forwards;white-space:nowrap;will-change:transform,opacity}
+@keyframes up{from{transform:translate3d(-50%,-100%,0)}60%{opacity:1}to{opacity:0;transform:translate3d(-50%,calc(-100% - 46px),0)}}
 #work{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:5px;background:var(--panel)}
 h2,h3,b{font-weight:400}
 button{font:inherit;color:var(--ink);background:var(--panel2);border:3px solid #000;box-shadow:inset 2px 2px 0 #ffffff26,inset -2px -2px 0 #00000070;padding:7px 8px;cursor:pointer;touch-action:manipulation}
@@ -98,3 +98,35 @@ button.holding{transform:translateY(2px);background:var(--lapis2)}
 .ach small{font-size:11px;color:var(--dim)}
 .ach.got_{opacity:1;box-shadow:inset 0 0 0 2px var(--green)}
 @media (max-height:640px){#tabs{grid-auto-rows:38px}#tabs img{width:18px;height:18px}#cv{max-height:24vh}}
+
+/* 1.4.0 */
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:6px;position:sticky;top:-8px;z-index:3;background:var(--bg);padding:2px 0}
+.seg button.on,.tracks button.on{background:var(--gold);color:#241505}
+.seg button.alert:not(.on),#tabs button.alert:not(.on){background:var(--red)}
+#mapbox{position:relative;margin-bottom:7px}
+#map{height:clamp(240px,calc(100vh - 500px),460px);margin:0}
+#map path.foe{animation:foe .6s steps(2) infinite}
+@keyframes foe{50%{fill:#e02a18}}
+#map .flag.held{fill:#4fb83a}
+#map .flag.none{display:none}
+.pop{position:absolute;left:6px;right:6px;bottom:6px;background:var(--panel);border:3px solid #000;box-shadow:inset 0 0 0 2px var(--gold);padding:8px;text-align:center}
+.pop.top{top:6px;bottom:auto}
+.pop h3{color:var(--sand);padding:0 28px}
+.pop p{font-size:13px;color:var(--dim)}
+.pop .row{margin:6px 0 0}
+.pop .row button{min-width:150px;background:var(--lapis)}
+.pop .row button[data-act="attack"]{background:var(--red)}
+.pop .x{position:absolute;right:4px;top:4px;padding:0 9px;font-size:18px}
+button small{display:block;font-size:11px}
+.card [data-act="land"]{cursor:pointer}
+.auto{width:100%;margin-bottom:8px;padding:10px}
+.auto.on{background:#2f6b25}
+.march.foe{background:var(--red)}
+.card.land.hot{box-shadow:inset 0 0 0 2px #ff5a40}
+.two{display:flex;flex-direction:column;gap:4px}
+.card .two button.plain{background:var(--panel2)}
+#alarm{position:absolute;left:50%;top:26px;transform:translateX(-50%);white-space:nowrap;max-width:96%;overflow:hidden;font-size:13px;padding:5px 10px;background:var(--red);z-index:2}
+#alarm[hidden]{display:none}
+.tracks{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:8px}
+.tracks button:first-child{grid-column:1/-1}
+@media (max-height:640px){#map{height:220px}}

@@ -3,3 +3,4 @@
 Звуки (остальные audio/*.ogg): Kenney Interface Sounds, CC0 — https://kenney.nl (https://github.com/Calinou/kenney-interface-sounds)
 Карта (africa.js): Natural Earth, общественное достояние, через пакет world-atlas.
 Шрифт: Tiny5, SIL OFL.
+Музыка audio/egypt1-3.ogg: написана и синтезирована для этой игры, исходник — tools/music.py.
