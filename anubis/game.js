@@ -1,7 +1,7 @@
-/* Анубис 1.3.0 — пиксельный кликер-градострой */
+/* Анубис 1.3.1 — пиксельный кликер-градострой */
 (function () {
 'use strict';
-var VERSION = '1.3.0', CODE = 10300, KEY = 'anubis.save', MAX_LVL = 100, OFFLINE_CAP = 3600;
+var VERSION = '1.3.1', CODE = 10301, KEY = 'anubis.save', MAX_LVL = 100, OFFLINE_CAP = 3600;
 var D = window.DATA, MAP = window.AFRICA;
 var BUILD = D.BUILD, UNITS = D.UNITS, RAIDS = D.RAIDS, GODS = D.GODS, PYRS = D.PYRS, PHASES = D.PHASES;
 var RES = { grain: 'Зерно', stone: 'Камень', gold: 'Золото', faith: 'Вера', pop: 'Люди' };
@@ -581,7 +581,10 @@ var VIEWS = {
     ACH.forEach(function (a) {
       s += '<div class="ach' + (S.ach[a[0]] ? ' got_' : '') + '"><b>' + a[1] + '</b><small>' + a[2] + (S.ach[a[0]] ? ' ✓' : ' · ' + fmt(Math.min(a[4], Math.floor(a[3]()))) + '/' + fmt(a[4])) + '</small></div>';
     });
-    s += '</div><h2>Умения</h2>';
+    return s + '</div>';
+  },
+  skills: function () {
+    var s = '<h2>Умения</h2>';
     for (var r in WORK) {
       var l = skillLvl(r), a = skillXp(l), b = skillXp(l + 1);
       s += card(r, WORK[r].skill + ' · ур. ' + l, '+' + l * 10 + '%' + bar((S.xp[r] - a) / (b - a), Math.floor(S.xp[r] - a) + ' / ' + (b - a)), null);
@@ -627,9 +630,11 @@ function render() {
   $('#acctbox').hidden = tab !== 'more';
   $('#work').hidden = tab === 'map';
 }
+var TABS = [['city', 'Город', 'house'], ['pyr', 'Пирамиды', 't_pyr'], ['army', 'Войско', 'spear'], ['map', 'Карта', 't_map'],
+  ['gods', 'Боги', 'faith'], ['deeds', 'Дела', 't_deeds'], ['skills', 'Умения', 't_skill'], ['more', 'Настройки', 't_gear']];
 function renderTabs() {
-  put($('#tabs'), [['city', 'Город'], ['pyr', 'Пирамиды'], ['army', 'Войско'], ['map', 'Карта'], ['gods', 'Боги'], ['deeds', 'Дела'], ['more', '⚙']].map(function (t) {
-    return '<button class="' + (tab === t[0] ? 'on' : '') + '" data-act="tab" data-id="' + t[0] + '"' + (t[0] === 'more' ? ' aria-label="Настройки" title="Настройки"' : '') + '>' + t[1] + '</button>';
+  put($('#tabs'), TABS.map(function (t) {
+    return '<button class="' + (tab === t[0] ? 'on' : '') + '" data-act="tab" data-id="' + t[0] + '">' + img(t[2]) + '<span>' + t[1] + '</span></button>';
   }).join(''));
 }
 /* окна показываются по очереди */
@@ -765,7 +770,7 @@ function saveAudio() { try { localStorage.setItem('anubis.audio', JSON.stringify
 function whatsNew() {
   var seen = null; try { seen = localStorage.getItem('anubis.seen'); localStorage.setItem('anubis.seen', VERSION); } catch (e) {}
   if (seen === VERSION || (!seen && !S.taps)) return;
-  modal('Что нового в ' + VERSION, 'Золотой скарабей · разлив Нила · поручения фараона · торговые караваны · достижения (новая вкладка «Дела»).<br>Держите кнопку покупки — уровни берутся подряд.<br>Вход в аккаунт только в настройках (⚙). Ночь темнит всю картину.', [['Играть', null]], 'new');
+  modal('Что нового в ' + VERSION, 'Золотой скарабей · разлив Нила · поручения фараона · торговые караваны · достижения (новая вкладка «Дела»).<br>Держите кнопку покупки — уровни берутся подряд.<br>Вход в аккаунт только в настройках (⚙). Ночь темнит всю картину.<br>Меню внизу — с иконками, в два ряда.', [['Играть', null]], 'new');
 }
 
 function boot() {

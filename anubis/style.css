@@ -40,8 +40,9 @@ h2{font-size:16px;color:var(--gold);margin:4px 0 8px;text-align:center}
 #log li{list-style:none;font-size:13px;padding:5px 0;border-bottom:2px dotted #6b4a22}
 .row{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:8px 0}
 .danger{background:var(--red)}
-#tabs{display:grid;grid-template-columns:repeat(7,auto);gap:3px;padding:4px;background:#000;padding-bottom:calc(4px + env(safe-area-inset-bottom))}
-#tabs button{padding:10px 0;font-size:12px;min-width:0;overflow:hidden}
+#tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:46px;gap:3px;padding:4px;background:#000;padding-bottom:calc(4px + env(safe-area-inset-bottom))}
+#tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:2px 0;font-size:12px;line-height:1;min-width:0;overflow:hidden}
+#tabs img{width:24px;height:24px;image-rendering:pixelated}
 #tabs button.on{background:var(--gold);color:#241505}
 #modal{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;padding:18px;z-index:9}
 #modal[hidden]{display:none}
@@ -96,4 +97,4 @@ button.holding{transform:translateY(2px);background:var(--lapis2)}
 .ach b{display:block;font-size:13px;color:var(--sand)}
 .ach small{font-size:11px;color:var(--dim)}
 .ach.got_{opacity:1;box-shadow:inset 0 0 0 2px var(--green)}
-#tabs button[data-id=more]{font-size:20px;line-height:12px;min-width:38px}
+@media (max-height:640px){#tabs{grid-auto-rows:38px}#tabs img{width:18px;height:18px}#cv{max-height:24vh}}
