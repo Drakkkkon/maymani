@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://drakkkkon.github.io">
+<title>Мое_Сайты</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><img src="../assets/icons/hub.png" alt="">Мое_Сайты</div>
+  <div class="search"><input id="q" type="search" placeholder="Найти программу или версию" aria-label="Поиск"></div>
+</header>
+<div class="body">
+  <nav id="nav"></nav>
+  <main id="main">
+    <div id="page"></div>
+    <div id="sitebar" hidden>
+      <button type="button" data-site="close">← Все сайты</button>
+      <button type="button" data-site="back" aria-label="Назад по сайту">‹</button>
+      <button type="button" data-site="reload" aria-label="Обновить">⟳</button>
+      <b id="sitename"></b><span id="siteinfo"></span>
+      <button type="button" data-site="browser">Открыть в браузере ↗</button>
+    </div>
+    <div id="sitearea" hidden></div>
+  </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
