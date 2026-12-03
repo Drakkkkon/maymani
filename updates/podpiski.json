@@ -1,7 +1,7 @@
 {
- "version": "1.0.0",
- "versionCode": 10000,
- "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/podpiski/Podpiski_v1.0.0.apk",
- "sha256": "2bf72542f4f03349fe0a616561f913fa60cbaf54f8ee81002d0afe9007037932",
- "notes": "Первая версия приложения."
+ "version": "1.1.0",
+ "versionCode": 10100,
+ "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/podpiski/Podpiski_v1.1.0.apk",
+ "sha256": "c34501406a81cef7beae19db673eedb82f771c52009837ed9051688c0d264128",
+ "notes": "Новое приложение с картинками и анимациями. Перед установкой удалите 1.0.0 (сначала войдите в аккаунт)."
 }
