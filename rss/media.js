@@ -6,6 +6,7 @@ const isGNews = i => /^https:\/\/news\.google\.com\//.test(i.link);
 function coverHtml(i, yt, f) {
   const box = (cls, inner, extra = '') => `<button class="cover ${cls}" data-act="open" tabindex="-1" aria-hidden="true"${extra}>${inner}</button>`;
   const img = u => `<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer">`;
+  if (FeedLite.isGame(i.feed) && !i.img) return '';
   const src = i.img || (yt ? `https://i.ytimg.com/vi/${yt[1]}/hqdefault.jpg` : '') || i.og;
   if (src) return box(yt ? 'video' : f?.cat === 'Комиксы' ? 'comic' : '', img(src.replace(/^http:/, 'https:')));
   // Google Новости не отдают фото статьи: показываем значок издания

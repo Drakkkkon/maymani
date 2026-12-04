@@ -17,17 +17,18 @@ async function syncNotify() {
   const old = await box.match('config').then(r => r ? r.json() : null);
   const seen = {};
   for (const f of feeds) {
+    if (FeedLite.isGame(f.url)) { if (f.current) seen[f.url] = f.current; continue; }
     const ids = [...new Set([...items.filter(i => i.feed === f.url).map(i => i.id), ...(old?.seen?.[f.url] || [])])].slice(0, 150);
     if (ids.length) seen[f.url] = ids;
   }
-  window.MLApp?.notifyConfig?.(JSON.stringify({on: ntf.mode === 'app', words: set.words, stop: set.stop, feeds: feeds.map(f => ({url: f.url, title: f.title || ''})), seen}));
-  await box.put('config', new Response(JSON.stringify({mode: ntf.mode, words: set.words, stop: set.stop, feeds: feeds.map(f => ({url: f.url, title: f.title})), seen})));
+  window.MLApp?.notifyConfig?.(JSON.stringify({on: ntf.mode === 'app', words: set.words, stop: set.stop, itad: set.itad, feeds: feeds.map(f => ({url: f.url, title: f.title || '', itad: f.itad || ''})), seen}));
+  await box.put('config', new Response(JSON.stringify({mode: ntf.mode, words: set.words, stop: set.stop, itad: set.itad, feeds: feeds.map(f => ({url: f.url, title: f.title, itad: f.itad || ''})), seen})));
 }
 // Пока сайт открыт, но свёрнут, новые записи показываем сразу.
 async function notifyFresh(fresh) {
   if (ntf.mode === 'simple' && document.hidden && Notification.permission === 'granted') {
     const reg = await navigator.serviceWorker.ready;
-    for (const i of fresh.filter(i => FeedLite.matches({title: i.title, text: plain(i.html)}, set.words) && !isStopped(i)).slice(0, 5))
+    for (const i of fresh.filter(i => gameNews(i) || (FeedLite.matches({title: i.title, text: plain(i.html)}, set.words) && !isStopped(i))).slice(0, 5))
       await reg.showNotification(feeds.find(f => f.url === i.feed)?.title || 'Мое_лента', {body: i.title, icon: 'icon-192.png', data: {url: i.link}, tag: i.link || i.title});
   }
   await syncNotify();
@@ -62,7 +63,7 @@ async function startPush() {
   save('notify', ntf); await syncNotify();
   ntfStatus = 'Телефон готов. Теперь скопируйте настройки и вставьте их в GitHub (инструкция ниже).';
 }
-const pushConfig = () => JSON.stringify({publicKey: ntf.publicKey, privateKey: ntf.privateKey, sub: ntf.sub, words: set.words, stop: set.stop, feeds: feeds.map(f => ({url: f.url, title: f.title || ''}))});
+const pushConfig = () => JSON.stringify({publicKey: ntf.publicKey, privateKey: ntf.privateKey, sub: ntf.sub, words: set.words, stop: set.stop, itad: set.itad, feeds: feeds.map(f => ({url: f.url, title: f.title || '', itad: f.itad || ''}))});
 
 function updateBlock() {
   if (!window.MLApp) return '';

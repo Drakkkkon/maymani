@@ -148,7 +148,7 @@ function snapshot() {
     const old = state[id];
     if (old && !old.d && (id[0] === 'v' || stable(old.v) === stable(v))) continue;
     // нетронутые настройки нового устройства и стандартная подписка не должны затирать облачные
-    const untouched = !old && (DEFAULTS[id] === stable(v) || id === 'f:' + HUB_FEED);
+    const untouched = !old && (DEFAULTS[id] === stable(v) || id === 'f:' + HUB_FEED || id === 'f:epic:free');
     state[id] = {v, t: untouched ? 0 : time};
   }
   for (const id of Object.keys(state)) if (!(id in now) && !state[id].d) state[id] = {d: 1, t: time};
@@ -165,7 +165,7 @@ function applySnapshot(state) {
   const subs = new Map(live.filter(([id]) => id.startsWith('f:')).map(([id, e]) => [id.slice(2), e.v]));
   feeds = feeds.filter(f => subs.has(f.url));
   for (const [url, v] of subs) {
-    if (url !== HUB_FEED && !safeUrl(url)) continue;
+    if (!isSpecial(url) && !safeUrl(url)) continue;
     const f = feeds.find(x => x.url === url), data = {title: String(v.title || ''), cat: CATS.includes(v.cat) ? v.cat : 'Другое'};
     f ? Object.assign(f, data) : feeds.push({url, ...data});
   }

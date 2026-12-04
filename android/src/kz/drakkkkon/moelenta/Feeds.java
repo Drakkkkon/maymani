@@ -29,6 +29,7 @@ final class Feeds {
     }
 
     static List<Item> parse(byte[] body, String url) throws Exception {
+        if (Games.is(url)) return Games.parse(new String(body, StandardCharsets.UTF_8), url);
         List<Item> out = new ArrayList<>();
         if (url.equals(HUB)) {
             String s = new String(body, StandardCharsets.UTF_8);
@@ -110,6 +111,16 @@ final class Feeds {
             if (hay.contains(w)) return true;
         }
         return !any && ifEmpty;
+    }
+
+    /** У игр помнится только нынешнее состояние, слова и стоп-слова не учитываются. */
+    static List<Item> pickGame(Set<String> seen, boolean first, List<Item> list) {
+        List<Item> fresh = new ArrayList<>();
+        for (Item i : list)
+            if (!first && !seen.contains(i.id) && !i.id.endsWith("none")) fresh.add(i);
+        seen.clear();
+        for (Item i : list) seen.add(i.id);
+        return fresh;
     }
 
     /**

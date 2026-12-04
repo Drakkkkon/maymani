@@ -1,7 +1,7 @@
 {
- "versionCode": 10402,
- "version": "1.4.2",
- "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/rss/Moe_lenta_v1.4.2.apk",
- "sha256": "36b451549737d53bb0405418354a3a9dd4bf7d7ad360a96c0c043b837e69f626",
- "notes": "Приложение обновляется само."
+ "versionCode": 10500,
+ "version": "1.5.0",
+ "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/rss/Moe_lenta_v1.5.0.apk",
+ "sha256": "b88fd21d715a9b50bc944a3ac941cb70a114915a34b519c9aebf32e8116e141e",
+ "notes": "Отслеживание игр в Steam и Epic Games, бесплатные раздачи Epic."
 }

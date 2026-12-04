@@ -2,7 +2,7 @@
 /* С 1.4.0: чтение статьи целиком, перевод, стоп-слова, повторы, «Главное», размер шрифта, свайпы. */
 
 /* ---------- стоп-слова ---------- */
-const isStopped = i => !!set.stop && FeedLite.stopped({title: i.title, text: plain(i.html)}, set.stop);
+const isStopped = i => !!set.stop && !FeedLite.isGame(i.feed || '') && FeedLite.stopped({title: i.title, text: plain(i.html)}, set.stop);
 
 /* ---------- повторы ---------- */
 const keyWords = new WeakMap();
@@ -56,7 +56,7 @@ function topStories(list) {
   const day = Date.now() - 24 * 3600000;
   const score = i => (isHit(i) ? 100 : 0) + (dups.get(i)?.length || 0) * 20 + (i.date - day) / 3600000;
   const perFeed = {};
-  return list.filter(i => i.date > day && (!i.read || open.has(i)) && i.feed !== HUB_FEED)
+  return list.filter(i => i.date > day && (!i.read || open.has(i)) && !isSpecial(i.feed))
     .sort((a, b) => score(b) - score(a))
     .filter(i => (perFeed[i.feed] = (perFeed[i.feed] || 0) + 1) <= 3).slice(0, 15);
 }

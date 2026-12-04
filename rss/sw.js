@@ -1,7 +1,7 @@
 // Оболочка сайта открывается без интернета; сначала всегда пробуем свежую версию.
 importScripts('feedlite.js');
-const CACHE = 'moe-lenta-1.4.2';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'extra.js', 'media.js', 'more.js', 'android.js', 'readability.js', 'notify.js', 'feedlite.js', 'mm-account.js', 'icon.svg', 'icon-192.png', 'manifest.webmanifest'];
+const CACHE = 'moe-lenta-1.5.0';
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'extra.js', 'media.js', 'more.js', 'games.js', 'android.js', 'readability.js', 'notify.js', 'feedlite.js', 'mm-account.js', 'icon.svg', 'icon-192.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('moe-lenta-') && n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
@@ -17,7 +17,14 @@ async function readConfig() {
   const r = await (await caches.open('ml-notify')).match('config');
   return r ? r.json() : null;
 }
-async function load(url) {
+async function load(url, opts) {
+  const req = FeedLite.request(url, opts);
+  if (req.post) {
+    const r = await fetch(req.url, {method: 'POST', headers: {'content-type': 'application/json'}, body: req.post, signal: AbortSignal.timeout(15000)});
+    if (!r.ok) throw new Error('не загрузилось');
+    return r.text();
+  }
+  url = req.url;
   if (url === 'hub:sites') url = new URL('../js/data.js?t=' + Date.now(), location.href).href;
   const e = encodeURIComponent(url);
   const tries = url.startsWith('https://api.github.com/') ? [url] : [url, 'https://api.allorigins.win/raw?url=' + e, 'https://api.codetabs.com/v1/proxy/?quest=' + e];
@@ -44,8 +51,8 @@ async function check() {
     while (queue.length) {
       const f = queue.shift();
       try {
-        const list = FeedLite.parse(await load(f.url), f.url);
-        fresh.push(...FeedLite.pick(c.seen, f.url, list, c.words, c.stop).map(i => ({...i, feed: f.title})));
+        const list = FeedLite.parse(await load(f.url, {key: c.itad, id: f.itad}), f.url);
+        fresh.push(...FeedLite.pick(c.seen, f.url, list, c.words, c.stop, FeedLite.isGame(f.url)).map(i => ({...i, feed: f.title})));
       } catch { /* эту ленту проверим в другой раз */ }
     }
   };

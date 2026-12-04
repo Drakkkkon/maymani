@@ -7,8 +7,11 @@ const FeedLite = require('../../rss/feedlite.js');
 const STATE = process.env.STATE_FILE || 'lenta-state.json';
 const hash = s => crypto.createHash('sha256').update(s).digest('hex').slice(0, 20);
 
-async function load(url) {
-  const r = await fetch(url, {signal: AbortSignal.timeout(20000), headers: {'user-agent': 'Mozilla/5.0 (compatible; MoeLenta/1.2)'}});
+async function load(url, opts) {
+  const req = FeedLite.request(url, opts);
+  const headers = {'user-agent': 'Mozilla/5.0 (compatible; MoeLenta/1.5)'};
+  if (req.post) headers['content-type'] = 'application/json';
+  const r = await fetch(req.url, {signal: AbortSignal.timeout(20000), headers, method: req.post ? 'POST' : 'GET', body: req.post});
   if (!r.ok) throw new Error('HTTP');
   return r.text();
 }
@@ -19,12 +22,12 @@ async function run(config, send, test) {
   const fresh = [];
   let failed = 0;
   for (const f of config.feeds) {
-    if (f.url !== 'hub:sites' && !/^https?:\/\//i.test(f.url)) continue;
+    if (f.url !== 'hub:sites' && !FeedLite.isGame(f.url) && !/^https?:\/\//i.test(f.url)) continue;
     try {
-      const body = f.url === 'hub:sites' ? fs.readFileSync(__dirname + '/../../js/data.js', 'utf8') : await load(f.url);
+      const body = f.url === 'hub:sites' ? fs.readFileSync(__dirname + '/../../js/data.js', 'utf8') : await load(f.url, {key: config.itad, id: f.itad});
       // в сохраняемом состоянии только отпечатки, без адресов и заголовков
       const list = FeedLite.parse(body, f.url).map(i => ({...i, id: hash(i.id)}));
-      fresh.push(...FeedLite.pick(seen, hash(f.url), list, config.words, config.stop).map(i => ({...i, feed: f.title})));
+      fresh.push(...FeedLite.pick(seen, hash(f.url), list, config.words, config.stop, FeedLite.isGame(f.url)).map(i => ({...i, feed: f.title})));
     } catch { failed++; }
   }
   const messages = fresh.slice(0, 5).map(i => ({title: String(i.feed || 'Мое_лента').slice(0, 100), body: i.title.slice(0, 300), url: String(i.link || '').slice(0, 1000)}));

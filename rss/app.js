@@ -1,11 +1,11 @@
 'use strict';
-const VERSION = '1.4.2';
+const VERSION = '1.5.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const gnews = q => 'https://news.google.com/rss/search?q=' + encodeURIComponent(q) + '&hl=ru&gl=KZ&ceid=KZ:ru';
 const gh = r => 'https://api.github.com/repos/' + r + '/releases?per_page=20';
 
-const CATS = ['Новости','Блоги','YouTube','Подкасты','Программы','Комиксы','Скидки','Бизнес','Мои сайты','Другое'];
+const CATS = ['Новости','Блоги','YouTube','Подкасты','Программы','Комиксы','Скидки','Бизнес','Мои сайты','Игры','Другое'];
 const PRESETS = [
  ['Новости','Новости Казахстана',gnews('Казахстан')],['Новости','Новости Алматы',gnews('Алматы')],
  ['Новости','Tengrinews (с фото)','https://tengrinews.kz/news.rss'],['Новости','NUR.KZ (с фото)','https://www.nur.kz/rss/all.rss'],
@@ -21,7 +21,7 @@ const PRESETS = [
 function load(k, d) { try { return JSON.parse(localStorage.getItem('ml_' + k)) ?? d; } catch { return d; } }
 function save(k, v) { if (['feeds','set','mine'].includes(k)) window.MMAccount?.changed(); try { localStorage.setItem('ml_' + k, JSON.stringify(v)); return true; } catch { toast('Память браузера заполнена'); return false; } }
 let feeds = load('feeds', []), items = load('items', []), mine = load('mine', {title:'',link:'',desc:'',entries:[]});
-let set = Object.assign({theme:'auto',words:'',proxy:'',every:30,tgToken:'',tgChat:'',tgOn:false,stop:'',font:1,dedup:true,swipe:true}, load('set', {}));
+let set = Object.assign({itad:'',theme:'auto',words:'',proxy:'',every:30,tgToken:'',tgChat:'',tgOn:false,stop:'',font:1,dedup:true,swipe:true}, load('set', {}));
 let page = 'feed', cat = 'Все', mode = 'all', query = '', limit = 50, busy = false;
 const open = new Set();
 // до 1.3.0 пустая картинка или звук подменялись адресом самой ленты
@@ -140,8 +140,10 @@ const isHit = it => { const t = (it.title + ' ' + plain(it.html)).toLowerCase();
 async function loadFeed(f) {
   try {
     const data = f.url === HUB_FEED ? await hubFeed()
+      : FeedLite.isGame(f.url) ? await gameFeed(f)
       : parseFeed(await fetchText(f.url, f.url.startsWith('https://api.github.com/') ? t => t.trim().startsWith('[') : looksFeed), f.url);
     if (!feeds.includes(f)) return [];
+    if (FeedLite.isGame(f.url)) applyGame(f, data.items);
     const known = new Map(items.filter(i => i.feed === f.url).map(i => [i.id, i]));
     const fresh = [];
     for (const n of data.items) {
@@ -173,10 +175,11 @@ async function refresh(list = feeds) {
   const failed = list.filter(f => f.error).length;
   if (failed) toast('Не загрузились ленты: ' + failed + '. Подробности в «Подписках».');
   else if (fresh.length) toast('Новых записей: ' + fresh.length);
-  if (set.tgOn) for (const it of fresh.filter(i => !isStopped(i) && (!words().length || isHit(i))).slice(0, 10)) await sendTg(it.title + '\n' + it.link);
+  if (set.tgOn) for (const it of fresh.filter(i => gameNews(i) || (!isStopped(i) && (!words().length || isHit(i)))).slice(0, 10)) await sendTg(it.title + '\n' + it.link);
   await window.notifyFresh?.(fresh)?.catch(() => {});
   // пока шла загрузка, могли добавить новые подписки
   const waiting = feeds.filter(f => !f.loaded && !f.error);
+  if (page === 'games') render();
   if (waiting.length) refresh(waiting);
 }
 async function sendTg(text) {
@@ -233,7 +236,7 @@ function pageFeed() {
   const chip = (key, val, cur, label) => `<button data-${key}="${val}" class="${val === cur ? 'on' : ''}">${label}</button>`;
   let h = '<div class="chips">' + chip('mode','all',mode,'Все') + chip('mode','top',mode,'⭐ Главное') + chip('mode','new',mode,'Непрочитанные') + chip('mode','fav',mode,'★ Избранное') + chip('mode','hit',mode,'🔔 Мои слова') + '</div>';
   h += '<div class="chips">' + ['Все', ...CATS.filter(c => feeds.some(f => f.cat === c))].map(c => chip('cat', c, cat, c)).join('') + '</div>';
-  if (!feeds.some(f => f.url !== HUB_FEED) && cat === 'Все' && mode !== 'fav') h += '<div class="card"><b>Лента пока пустая.</b><p>Добавьте свои сайты или начните с готового набора.</p><div class="row"><button class="main" data-act="starter">Добавить стартовый набор</button><button data-page="subs">Выбрать самому</button></div></div>';
+  if (!feeds.some(f => !isSpecial(f.url)) && cat === 'Все' && mode !== 'fav') h += '<div class="card"><b>Лента пока пустая.</b><p>Добавьте свои сайты или начните с готового набора.</p><div class="row"><button class="main" data-act="starter">Добавить стартовый набор</button><button data-page="subs">Выбрать самому</button></div></div>';
   if (shown.length) h += '<div class="row acts"><button data-act="readall">✓ Прочитать всё показанное</button><button data-act="speakall">🔊 Озвучить подряд</button></div>';
   h += shown.slice(0, limit).map((i, n) => {
     const f = byUrl.get(i.feed), isOpen = open.has(i), yt = i.link.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([\w-]{11})/);
@@ -243,8 +246,8 @@ function pageFeed() {
 ${cover}<button class="title" data-act="open" aria-expanded="${isOpen}">${mark(i.title)}</button>
 ${isOpen ? `<div class="body">${i.img && !/<img/i.test(i.html) ? `<img src="${esc(i.img)}" alt="" referrerpolicy="no-referrer">` : ''}${clean(i.html, i.link || i.feed)}${translations.has(i) ? trHtml(translations.get(i)) : ''}</div>` : ''}
 <div class="row acts">${i.audio ? '<button class="main" data-act="play">▶ Слушать</button>' : ''}
-${i.link && i.feed !== HUB_FEED && !yt && !i.audio ? '<button class="main" data-act="read">📖 Читать</button>' : ''}
-${isForeign(i.title) && !translations.has(i) ? '<button data-act="translate">🌐 Перевести</button>' : ''}
+${i.link && !isSpecial(i.feed) && !yt && !i.audio ? '<button class="main" data-act="read">📖 Читать</button>' : ''}
+${!FeedLite.isGame(i.feed) && isForeign(i.title) && !translations.has(i) ? '<button data-act="translate">🌐 Перевести</button>' : ''}
 ${i.link ? `<a class="btn" data-act="visit" href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">${yt ? 'Смотреть' : 'Открыть'} ↗</a>` : ''}
 <button data-act="speak">🔊 Озвучить</button><button data-act="fav" aria-label="В избранное">${i.fav ? '★' : '☆'}</button><button data-act="share">Поделиться</button></div>${dupsHtml(i)}</article>`;
   }).join('');
@@ -257,7 +260,7 @@ function pageSubs() {
   return searchBlock() + `<h2>Добавить по ссылке</h2><form id="add"><label for="url">Адрес сайта, ленты, канала YouTube, репозитория GitHub или слова для поиска новостей</label><input id="url" required>
 <div class="row"><select id="acat" aria-label="Раздел">${options('Блоги')}</select><button class="main">Подписаться</button></div></form>
 <h2>Мои подписки (${feeds.length})</h2>` +
-  (feeds.map((f, n) => `<div class="card" data-f="${n}"><b>${esc(f.title || f.url)}</b><div class="meta">${esc(f.url)}</div>${f.error ? `<div class="err">Ошибка: ${esc(f.error)}</div>` : ''}
+  (feeds.map((f, n) => `<div class="card" data-f="${n}"><b>${esc(f.title || f.url)}</b><div class="meta">${esc(FeedLite.isGame(f.url) ? gameLabel(f.url) : f.url)}</div>${f.error ? `<div class="err">Ошибка: ${esc(f.error)}</div>` : ''}
 <div class="row acts"><select data-chg="cat" aria-label="Раздел">${options(f.cat)}</select><button data-act="retry">↻</button><button data-act="del">Удалить</button></div></div>`).join('') || '<p class="meta">Подписок пока нет.</p>') +
   '<h2>Готовые источники</h2>' + PRESETS.map((p, n) => feeds.some(f => f.url === p[2]) ? '' : `<div class="row"><span style="flex:1">${esc(p[1])} <span class="meta">· ${p[0]}</span></span><button data-preset="${n}">+</button></div>`).join('') +
   '<h2>Перенос подписок (OPML)</h2><div class="row"><button data-act="opmlout">Сохранить OPML</button><label class="btn">Загрузить OPML<input type="file" id="opml" accept=".opml,.xml,text/xml" hidden></label></div>';
@@ -286,14 +289,16 @@ ${notifyBlock()}
 <label><select data-set="tgOn"><option value="false">Не отправлять</option><option value="true">Отправлять новые записи (с «моими словами», если они заданы)</option></select></label>
 <div class="row"><button data-act="tgtest">Проверить</button><a href="#help-tg" data-act="help">Инструкция</a></div>
 <p class="meta">Работает, только пока сайт открыт.</p>
+<h2>Цены Epic Games</h2>${inp('itad','Ключ IsThereAnyDeal (необязательно)','password','autocomplete="off"')}<a href="#help-itad" data-act="help">Инструкция</a>
 <h2>Свой посредник</h2>${inp('proxy','Необязательно: адрес с {url}')}<a href="#help-proxy" data-act="help">Инструкция</a>
 <h2>Резервная копия</h2><div class="row"><button data-act="backup">Сохранить</button><label class="btn">Восстановить<input type="file" id="restore" accept=".json" hidden></label></div>
 <h2>Инструкции</h2>
 <details><summary>Как пользоваться: подсказки</summary><ol>
-<li><b>Читать целиком:</b> «📖 Читать» открывает статью внутри приложения; получается не на всех сайтах.</li><li><b>Главное:</b> до 15 непрочитанных за сутки, сначала с «моими словами» и те, о которых пишут несколько источников.</li><li><b>Стоп-слова и повторы:</b> настраиваются выше.</li><li><b>Перевод:</b> «🌐 Перевести» у записей на английском. Текст уходит в Google Переводчик или MyMemory.</li><li><b>Свайпы:</b> вправо — в избранное, влево — прочитано.</li><li><b>Личная газета:</b> «Лента» — всё по времени, разделы сверху.</li><li><b>Блоги:</b> вставьте адрес сайта в «Подписках».</li><li><b>YouTube:</b> вставьте ссылку на канал.</li><li><b>Подкасты:</b> кнопка «Слушать», место прослушивания запоминается.</li><li><b>Программы:</b> вставьте ссылку на репозиторий GitHub.</li><li><b>Комиксы:</b> раздел «Комиксы» показывает картинки сразу.</li><li><b>Озвучка:</b> «🔊 Озвучить» под записью или «Озвучить подряд» сверху.</li><li><b>Скидки:</b> впишите «мои слова».</li><li><b>Бизнес:</b> введите слова вместо адреса — получится лента новостей по запросу.</li><li><b>Автоматизация:</b> отправка в Telegram.</li><li><b>Своя лента:</b> вкладка «Своя RSS».</li></ol>
+<li><b>Читать целиком:</b> «📖 Читать» открывает статью внутри приложения; получается не на всех сайтах.</li><li><b>Главное:</b> до 15 непрочитанных за сутки, сначала с «моими словами» и те, о которых пишут несколько источников.</li><li><b>Стоп-слова и повторы:</b> настраиваются выше.</li><li><b>Перевод:</b> «🌐 Перевести» у записей на английском. Текст уходит в Google Переводчик или MyMemory.</li><li><b>Свайпы:</b> вправо — в избранное, влево — прочитано.</li><li><b>Личная газета:</b> «Лента» — всё по времени, разделы сверху.</li><li><b>Блоги:</b> вставьте адрес сайта в «Подписках».</li><li><b>YouTube:</b> вставьте ссылку на канал.</li><li><b>Подкасты:</b> кнопка «Слушать», место прослушивания запоминается.</li><li><b>Программы:</b> вставьте ссылку на репозиторий GitHub.</li><li><b>Комиксы:</b> раздел «Комиксы» показывает картинки сразу.</li><li><b>Озвучка:</b> «🔊 Озвучить» под записью или «Озвучить подряд» сверху.</li><li><b>Скидки:</b> впишите «мои слова».</li><li><b>Бизнес:</b> введите слова вместо адреса — получится лента новостей по запросу.</li><li><b>Автоматизация:</b> отправка в Telegram.</li><li><b>Своя лента:</b> вкладка «Своя RSS».</li><li><b>Игры:</b> вкладка «Игры»: найдите игру и нажмите «Следить в Steam» или «Следить в Epic». Там же бесплатные раздачи Epic.</li></ol>
 <p><b>Поиск источников:</b> «Подписки» → «Найти источник». <b>Мои сайты:</b> версии и список изменений на отдельной вкладке. <b>Аккаунт:</b> вверху «Настроек», переносит подписки и избранное между устройствами.</p>
 <p>На телефоне: меню браузера → «Добавить на главный экран».</p></details>
 <details id="help-tg"><summary>Telegram: где взять токен и ID чата</summary><ol><li>Откройте <a href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a>, отправьте /newbot и скопируйте токен.</li><li>Напишите своему новому боту любое сообщение.</li><li>Откройте <a href="https://t.me/userinfobot" target="_blank" rel="noopener">@userinfobot</a> — он покажет ваш ID.</li></ol><p>Токен хранится только в этом браузере и не попадает в резервную копию.</p></details>
+<details id="help-itad"><summary>Игры: где взять ключ IsThereAnyDeal</summary><ol><li>Откройте <a href="https://isthereanydeal.com/apps/my/" target="_blank" rel="noopener">isthereanydeal.com/apps</a>, зарегистрируйтесь и подтвердите почту.</li><li>Создайте приложение (название любое) и скопируйте API Key.</li><li>Вставьте ключ выше, в «Цены Epic Games», и нажмите ↻ вверху.</li></ol><p>Без ключа Epic сообщает только о своих раздачах и акциях. Ключ хранится на этом устройстве и в резервную копию не попадает. Если вы включили push через GitHub, ключ входит в настройки для секрета.</p></details>
 <details id="help-tts"><summary>Если не слышно озвучку</summary><ol><li>Прибавьте громкость мультимедиа.</li><li>Откройте сайт в Chrome, а не во встроенном браузере мессенджера.</li><li>В настройках Android найдите «Синтез речи», выберите «Речевые службы Google» и скачайте русский голос.</li></ol><p>Читается заголовок и тот текст, который есть в ленте. У Google Новостей — только заголовок.</p></details>
 <details><summary>Приложение для Android</summary><ol><li><a href="https://drakkkkon.github.io/maymani/lenta.html" target="_blank" rel="noopener">Откройте страницу «Мое_лента»</a> и скачайте архив с пометкой Android.</li><li>Распакуйте и откройте файл .apk, разрешите установку из этого источника.</li></ol><p>Подписки переносятся через общий аккаунт. Уведомления в приложении включаются в «Настройках» → «Уведомления на телефоне». Новые версии приложение скачивает само и предлагает установить (с 1.4.2).</p></details>
 <details id="help-proxy"><summary>Если ленты не загружаются</summary><p>Многие сайты не дают браузеру читать ленту напрямую, поэтому сайт использует бесплатных посредников (r.jina.ai, allorigins, codetabs). Они видят адреса ваших лент и иногда не работают. Не добавляйте сюда личные ссылки с ключами.</p><p>Надёжнее свой посредник, например на <a href="https://workers.cloudflare.com/" target="_blank" rel="noopener">Cloudflare Workers</a>. Впишите его адрес в виде https://…workers.dev/?url={url}</p></details>
@@ -301,7 +306,7 @@ ${notifyBlock()}
 }
 function render() {
   const y = scrollY;
-  $('#main').innerHTML = {feed: pageFeed, subs: pageSubs, sites: pageSites, mine: pageMine, settings: pageSettings}[page]();
+  $('#main').innerHTML = {feed: pageFeed, subs: pageSubs, games: pageGames, sites: pageSites, mine: pageMine, settings: pageSettings}[page]();
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.page === page));
   document.querySelectorAll('select[data-set]').forEach(s => s.value = String(set[s.dataset.set]));
   if (page === 'settings') window.MMAccount?.mount('#account');
@@ -325,7 +330,7 @@ function buildRss() {
 }
 function buildOpml() {
   return '<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0"><head><title>Мое_лента</title></head><body>\n' +
-    feeds.filter(f => f.url !== HUB_FEED).map(f => `<outline type="rss" text="${xml(f.title || f.url)}" category="${xml(f.cat)}" xmlUrl="${xml(f.url)}"/>\n`).join('') + '</body></opml>\n';
+    feeds.filter(f => !isSpecial(f.url)).map(f => `<outline type="rss" text="${xml(f.title || f.url)}" category="${xml(f.cat)}" xmlUrl="${xml(f.url)}"/>\n`).join('') + '</body></opml>\n';
 }
 
 /* ---------- события ---------- */
@@ -369,7 +374,7 @@ document.addEventListener('click', async e => {
     case 'xml': if (!mine.title || !safeUrl(mine.link)) toast('Заполните название и адрес сайта'); else download('feed.xml', buildRss(), 'application/rss+xml'); break;
     case 'tgtest': toast(await sendTg('Мое_лента: проверка связи ✅') ? 'Отправлено' : 'Не получилось: проверьте токен и ID чата'); break;
     case 'help': { e.preventDefault(); const el = $(t.getAttribute('href')); el.open = true; el.scrollIntoView(); break; }
-    case 'backup': download('moe_lenta_backup.json', JSON.stringify({feeds, mine, set: {...set, tgToken: ''}, fav: items.filter(i => i.fav)}), 'application/json'); break;
+    case 'backup': download('moe_lenta_backup.json', JSON.stringify({feeds, mine, set: {...set, tgToken: '', itad: ''}, fav: items.filter(i => i.fav)}), 'application/json'); break;
   }
 });
 document.addEventListener('submit', async e => {
@@ -415,11 +420,11 @@ document.addEventListener('change', async e => {
     if (t.id === 'restore') {
       const b = JSON.parse(text);
       if (!Array.isArray(b.feeds)) throw new Error('не тот файл');
-      feeds = b.feeds.filter(f => f.url === HUB_FEED || safeUrl(f.url)).map(f => ({url: f.url, title: String(f.title || ''), cat: CATS.includes(f.cat) ? f.cat : 'Другое'}));
+      feeds = b.feeds.filter(f => isSpecial(f.url) || safeUrl(f.url)).map(f => ({url: f.url, title: String(f.title || ''), cat: CATS.includes(f.cat) ? f.cat : 'Другое'}));
       mine = b.mine && Array.isArray(b.mine.entries) ? b.mine : mine;
       // токен, чат, посредник и отправку из файла не берём: они остаются как были
       for (const k of ['theme', 'words', 'every', 'stop', 'font', 'dedup', 'swipe']) if (b.set && k in b.set) set[k] = b.set[k];
-      items = (b.fav || []).filter(i => i.feed === HUB_FEED || safeUrl(i.feed)).map(i => ({...i, link: safeUrl(i.link), img: safeUrl(i.img), audio: safeUrl(i.audio), title: String(i.title), html: String(i.html || ''), date: +i.date || 0, fav: true}));
+      items = (b.fav || []).filter(i => isSpecial(i.feed) || safeUrl(i.feed)).map(i => ({...i, link: safeUrl(i.link), img: safeUrl(i.img), audio: safeUrl(i.audio), title: String(i.title), html: String(i.html || ''), date: +i.date || 0, fav: true}));
       store(); save('mine', mine); save('set', set); theme(); applyFont(); toast('Восстановлено'); render(); refresh();
     }
   } catch (err) { toast('Не удалось прочитать файл: ' + err.message); }

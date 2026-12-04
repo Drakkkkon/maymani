@@ -51,7 +51,8 @@ final class Notify {
                 for (java.util.Iterator<String> it = seen.keys(); it.hasNext(); ) {
                     String url = it.next();
                     Set<String> ids = set(seen.optJSONArray(url));
-                    for (String id : set(all.optJSONArray(url))) {
+                    // у игр верно то, что страница видит сейчас
+                    for (String id : set(Games.is(url) ? null : all.optJSONArray(url))) {
                         if (ids.size() >= 200) break;
                         ids.add(id);
                     }
@@ -95,15 +96,28 @@ final class Notify {
         return out;
     }
 
-    private static byte[] download(String address) throws Exception {
+    private static byte[] download(String address, String key, String id) throws Exception {
+        String post = null;
+        if (Games.is(address)) {
+            String[] request = Games.request(address, key, id);
+            address = request[0];
+            post = request[1];
+        }
         if (address.equals(Feeds.HUB)) address = "https://drakkkkon.github.io/maymani/js/data.js";
         if (address.startsWith("http://")) address = "https://" + address.substring(7);
         if (!address.startsWith("https://")) throw new Exception("не тот адрес");
         HttpURLConnection h = (HttpURLConnection) new URL(address).openConnection();
         h.setConnectTimeout(10000);
         h.setReadTimeout(15000);
-        h.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) MoeLenta/1.4.1");
+        h.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) MoeLenta/1.5.0");
         try {
+            if (post != null) {
+                h.setDoOutput(true);
+                h.setRequestProperty("Content-Type", "application/json");
+                try (java.io.OutputStream out = h.getOutputStream()) {
+                    out.write(post.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                }
+            }
             if (h.getResponseCode() != 200) throw new Exception("HTTP " + h.getResponseCode());
             try (InputStream in = h.getInputStream()) {
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -139,12 +153,13 @@ final class Notify {
                 String url = feed.getString("url");
                 total++;
                 try {
-                    List<Feeds.Item> list = Feeds.parse(download(url), url);
+                    List<Feeds.Item> list = Feeds.parse(download(url, config.optString("itad"), feed.optString("itad")), url);
                     synchronized (Notify.class) {
                         JSONObject seen = new JSONObject(p.getString("seen", "{}"));
                         JSONObject checked = new JSONObject(p.getString("checked", "{}"));
                         Set<String> ids = set(seen.optJSONArray(url));
-                        for (Feeds.Item i : Feeds.pick(ids, !checked.has(url), list, config.optString("words"), config.optString("stop")))
+                        for (Feeds.Item i : Games.is(url) ? Feeds.pickGame(ids, !checked.has(url), list)
+                                : Feeds.pick(ids, !checked.has(url), list, config.optString("words"), config.optString("stop")))
                             fresh.add(new String[]{feed.optString("title", "Мое_лента"), i.title, i.link});
                         seen.put(url, new JSONArray(ids));
                         checked.put(url, true);

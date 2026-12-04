@@ -1,7 +1,7 @@
 // Данные сайта «Мое_Сайты»: программы, версии, журналы. Архивы лежат в ветке archives этого же репозитория (кнопки «Скачать» ведут туда).
 window.HUB = {
  "title": "Мое_Сайты",
- "version": "2.38.0",
+ "version": "2.39.0",
  "date": "2026-12-04",
  "driveFolder": {
   "name": "МайМани",
@@ -101,28 +101,28 @@ window.HUB = {
      "sha256": "59ecf50d22090713e535d6971f71ce43d850cdd861d4c2be3407533542ec7e7a"
     },
     {
-      "v": "4.25.0",
-      "date": "2026-11-29",
-      "time": "00:10",
-      "group": "site",
-      "kind": "web",
-      "items": [
-       "Три новые темы в папке «Новый вид»: «Windows 95: без лишнего», «Android: неделя», «Чековая лента»",
-       "Прежние темы не изменились",
-       "В новых темах сверху — сколько можно потратить сегодня, а «Подписки» открываются списком",
-       "Приложение Android получает эти изменения с сайта, новый APK не нужен"
-      ],
-      "file": "Money_v4.25.0_Site.zip",
-      "shots": [
-       {
-        "src": "shots/money-4.25.0-1.jpg",
-        "cap": "Три новые темы"
-       }
-      ],
-      "path": "money/Money_v4.25.0_Site.zip",
-      "size": 3049426,
-      "sha256": "2b3c8f87cf3158f795d803cd3a4a5fefb4d7fb3e352b9a5490b4f7065de4e430"
-     },
+     "v": "4.25.0",
+     "date": "2026-11-29",
+     "time": "00:10",
+     "group": "site",
+     "kind": "web",
+     "items": [
+      "Три новые темы в папке «Новый вид»: «Windows 95: без лишнего», «Android: неделя», «Чековая лента»",
+      "Прежние темы не изменились",
+      "В новых темах сверху — сколько можно потратить сегодня, а «Подписки» открываются списком",
+      "Приложение Android получает эти изменения с сайта, новый APK не нужен"
+     ],
+     "file": "Money_v4.25.0_Site.zip",
+     "shots": [
+      {
+       "src": "shots/money-4.25.0-1.jpg",
+       "cap": "Три новые темы"
+      }
+     ],
+     "path": "money/Money_v4.25.0_Site.zip",
+     "size": 3049426,
+     "sha256": "2b3c8f87cf3158f795d803cd3a4a5fefb4d7fb3e352b9a5490b4f7065de4e430"
+    },
     {
      "v": "4.24.0",
      "date": "2026-11-27",
@@ -1362,7 +1362,12 @@ window.HUB = {
       "Ключ подписи и пароль из этого архива убраны (репозиторий публичный); полный оригинал My_money_2.11.zip — на Google Диске, в папке «МайМани»."
      ],
      "shots": [],
-     "apk": {"file": "My_money_2.11.apk", "path": "money/My_money_2.11.apk", "size": 1022353, "sha256": "8f56061a9b2e08b4bd9f5a029e8609f7bb8777a03e6c070da522a8fbca9f890d"},
+     "apk": {
+      "file": "My_money_2.11.apk",
+      "path": "money/My_money_2.11.apk",
+      "size": 1022353,
+      "sha256": "8f56061a9b2e08b4bd9f5a029e8609f7bb8777a03e6c070da522a8fbca9f890d"
+     },
      "file": "My_money_2.11_APK.zip",
      "size": 2156765,
      "sha256": "94050ff74ee590ec5460157381d4bb22da0edf5558da3b9c286cb87b66b7cd7f",
@@ -1416,7 +1421,12 @@ window.HUB = {
       "Ключ подписи и пароль из этого архива убраны (репозиторий публичный); полный оригинал My_money_2.10.zip — на Google Диске, в папке «МайМани»."
      ],
      "shots": [],
-     "apk": {"file": "My_money_2.10.apk", "path": "money/My_money_2.10.apk", "size": 1011397, "sha256": "56c08295be671f06855b069105f1392ea1609b09e4a6208ffb19509659bf25f5"},
+     "apk": {
+      "file": "My_money_2.10.apk",
+      "path": "money/My_money_2.10.apk",
+      "size": 1011397,
+      "sha256": "56c08295be671f06855b069105f1392ea1609b09e4a6208ffb19509659bf25f5"
+     },
      "file": "My_money_2.10_APK.zip",
      "size": 2134375,
      "sha256": "290e78a1dca156265e82a8e3354dfbb3ae323bb77aa1d913ad1f51c489f203c0",
@@ -1451,7 +1461,12 @@ window.HUB = {
       "Ключ подписи и пароль из этого архива убраны (репозиторий публичный); полный оригинал My_money_2.9.zip — на Google Диске, в папке «МайМани»."
      ],
      "shots": [],
-     "apk": {"file": "My_money_2.9.apk", "path": "money/My_money_2.9.apk", "size": 1009873, "sha256": "a09d1c9d4e0e1ce4ac84517e4d387d614440ae7968c9adbee734e18fa05e54e4"},
+     "apk": {
+      "file": "My_money_2.9.apk",
+      "path": "money/My_money_2.9.apk",
+      "size": 1009873,
+      "sha256": "a09d1c9d4e0e1ce4ac84517e4d387d614440ae7968c9adbee734e18fa05e54e4"
+     },
      "file": "My_money_2.9_APK.zip",
      "size": 2130649,
      "sha256": "f366a9ec7c98cc140d6bf464a6c725b92fc5407971931bd226b3f0ed369103b2",
@@ -1488,7 +1503,12 @@ window.HUB = {
       "Ключ подписи и пароль из этого архива убраны (репозиторий публичный); полный оригинал My_money_2.8.zip — на Google Диске, в папке «МайМани»."
      ],
      "shots": [],
-     "apk": {"file": "My_money_2.8.apk", "path": "money/My_money_2.8.apk", "size": 1021046, "sha256": "c116826b0a59fff539df6ce23d02a909bcd3d1668e8a240829d82af7eba36293"},
+     "apk": {
+      "file": "My_money_2.8.apk",
+      "path": "money/My_money_2.8.apk",
+      "size": 1021046,
+      "sha256": "c116826b0a59fff539df6ce23d02a909bcd3d1668e8a240829d82af7eba36293"
+     },
      "file": "My_money_2.8_APK.zip",
      "size": 2152643,
      "sha256": "192eaa864849e66df7d2838e12828f995cbd0f2ece367a72b9deb29bfe5736dc",
@@ -1544,7 +1564,12 @@ window.HUB = {
       "Ключ подписи виджета (SAVE-KEY-first-run.zip: ключ в base64, пароль, SHA1) на GitHub не выкладывается — он только на Google Диске, в папке «МайМани»."
      ],
      "shots": [],
-     "apk": {"file": "MyMoneyWidget-3.apk", "path": "money/MyMoneyWidget-3.apk", "size": 2706910, "sha256": "ec0f6e7084034eccc85a943513feb1838c0b94fce5ca62854351552ae05c65c5"},
+     "apk": {
+      "file": "MyMoneyWidget-3.apk",
+      "path": "money/MyMoneyWidget-3.apk",
+      "size": 2706910,
+      "sha256": "ec0f6e7084034eccc85a943513feb1838c0b94fce5ca62854351552ae05c65c5"
+     },
      "file": "MyMoneyWidget-apk.zip",
      "size": 2526255,
      "sha256": "bdc3c99413ef801e61ae480b1b1c0ce869a89b107a037b48225175b98343bcd4",
@@ -1741,7 +1766,12 @@ window.HUB = {
       "Ключ подписи и пароль из этого архива убраны (репозиторий публичный); полный оригинал My_money_2.7.zip — на Google Диске, в папке «МайМани»."
      ],
      "shots": [],
-     "apk": {"file": "My_money_2.7.apk", "path": "money/My_money_2.7.apk", "size": 1004578, "sha256": "e62875de85d636f1fd3c5e6096c2109ec4f81167f5f0461f029f07a2ab3cfd45"},
+     "apk": {
+      "file": "My_money_2.7.apk",
+      "path": "money/My_money_2.7.apk",
+      "size": 1004578,
+      "sha256": "e62875de85d636f1fd3c5e6096c2109ec4f81167f5f0461f029f07a2ab3cfd45"
+     },
      "file": "My_money_2.7_APK.zip",
      "size": 2120115,
      "sha256": "e9953c7bb5fe0635c72d68f2d72867797780130358db04eb8760023149729a9f",
@@ -1954,7 +1984,12 @@ window.HUB = {
       "Ключ подписи и пароль из этого архива убраны (репозиторий публичный); полный оригинал My_money_2.6.zip — на Google Диске, в папке «МайМани»."
      ],
      "shots": [],
-     "apk": {"file": "My_money_2.6.apk", "path": "money/My_money_2.6.apk", "size": 998090, "sha256": "43e7cdc9122dff7a885b7b95c3526d8905759265ae13ef99e07394119c20bccd"},
+     "apk": {
+      "file": "My_money_2.6.apk",
+      "path": "money/My_money_2.6.apk",
+      "size": 998090,
+      "sha256": "43e7cdc9122dff7a885b7b95c3526d8905759265ae13ef99e07394119c20bccd"
+     },
      "file": "My_money_2.6_APK.zip",
      "size": 2108212,
      "sha256": "6ced97cb515e14776b5e44cf9a7825bb855ff434b315c0b51167af17689df514",
@@ -1989,7 +2024,12 @@ window.HUB = {
       "Ключ подписи и пароль из этого архива убраны (репозиторий публичный); полный оригинал My_money_2.5.zip — на Google Диске, в папке «МайМани»."
      ],
      "shots": [],
-     "apk": {"file": "My_money_2.5.apk", "path": "money/My_money_2.5.apk", "size": 996918, "sha256": "d9a04e268a6bab61885294db162f4d799b70d2e629f5b11892ccad9770130b5b"},
+     "apk": {
+      "file": "My_money_2.5.apk",
+      "path": "money/My_money_2.5.apk",
+      "size": 996918,
+      "sha256": "d9a04e268a6bab61885294db162f4d799b70d2e629f5b11892ccad9770130b5b"
+     },
      "file": "My_money_2.5_APK.zip",
      "size": 2105997,
      "sha256": "1dbc12ba1656be1c606496391ef29e6082b388d4be9e4121e495678b8e62e46c",
@@ -2025,7 +2065,12 @@ window.HUB = {
       "Ключ подписи и пароль из этого архива убраны (репозиторий публичный); полный оригинал My_money_2.4.zip — на Google Диске, в папке «МайМани»."
      ],
      "shots": [],
-     "apk": {"file": "My_money_2.4.apk", "path": "money/My_money_2.4.apk", "size": 995454, "sha256": "8a9ee0febc868160b1cfee6e9b252b0f65e0d367695c18c323f6e534c07816bf"},
+     "apk": {
+      "file": "My_money_2.4.apk",
+      "path": "money/My_money_2.4.apk",
+      "size": 995454,
+      "sha256": "8a9ee0febc868160b1cfee6e9b252b0f65e0d367695c18c323f6e534c07816bf"
+     },
      "file": "My_money_2.4_APK.zip",
      "size": 2102586,
      "sha256": "5b545313988c28b86618b0f100affe602bf7e1547b168f7cce1401e9e81c6d06",
@@ -2113,7 +2158,12 @@ window.HUB = {
       "Ключ подписи и пароль из этого архива убраны (репозиторий публичный); полный оригинал My_money_2.2.zip — на Google Диске, в папке «МайМани»."
      ],
      "shots": [],
-     "apk": {"file": "My_money_2.2.apk", "path": "money/My_money_2.2.apk", "size": 992782, "sha256": "127b2a6f2121f898527f1ed978d7cec6f8b774effdacf8cfc74db1acd4f30473"},
+     "apk": {
+      "file": "My_money_2.2.apk",
+      "path": "money/My_money_2.2.apk",
+      "size": 992782,
+      "sha256": "127b2a6f2121f898527f1ed978d7cec6f8b774effdacf8cfc74db1acd4f30473"
+     },
      "file": "My_money_2.2_APK.zip",
      "size": 2096776,
      "sha256": "83c01a22c3f624e53c22b6c94864e8839dfa1ba95fdf77c2809c8eb8d5583baa",
@@ -2696,8 +2746,14 @@ window.HUB = {
       "Резервная копия: входят привычки и даты, видно время последней копии, при загрузке возвращаются тема, шрифт и имя."
      ],
      "shots": [
-      {"src": "shots/ilife-v2.13.0-1.jpg", "cap": "Привычки"},
-      {"src": "shots/ilife-v2.13.0-2.jpg", "cap": "Люди и даты"}
+      {
+       "src": "shots/ilife-v2.13.0-1.jpg",
+       "cap": "Привычки"
+      },
+      {
+       "src": "shots/ilife-v2.13.0-2.jpg",
+       "cap": "Люди и даты"
+      }
      ],
      "file": "iLife_v2.13.0.zip",
      "path": "ilife/iLife_v2.13.0.zip",
@@ -2732,7 +2788,12 @@ window.HUB = {
       "Приложение само находит, скачивает и предлагает установить новую версию."
      ],
      "shots": [],
-     "apk": {"file": "iLife_v2.12.0.apk", "path": "ilife/iLife_v2.12.0.apk", "size": 62016, "sha256": "3935921abc02be5736aa7077a29cf95f63ee03ad1482a1f7908881d81dc5f890"},
+     "apk": {
+      "file": "iLife_v2.12.0.apk",
+      "path": "ilife/iLife_v2.12.0.apk",
+      "size": 62016,
+      "sha256": "3935921abc02be5736aa7077a29cf95f63ee03ad1482a1f7908881d81dc5f890"
+     },
      "file": "iLife_v2.12.0_Android.zip",
      "path": "ilife/iLife_v2.12.0_Android.zip",
      "size": 57876,
@@ -2778,7 +2839,12 @@ window.HUB = {
       "Вход Google и Spotify внутри приложения не работают."
      ],
      "shots": [],
-     "apk": {"file": "iLife_v2.11.0.apk", "path": "ilife/iLife_v2.11.0.apk", "size": 57920, "sha256": "0463a34a92943e5a83c91d8a6c1d3794231fd2dcb8be1f32b00b997f8038705f"},
+     "apk": {
+      "file": "iLife_v2.11.0.apk",
+      "path": "ilife/iLife_v2.11.0.apk",
+      "size": 57920,
+      "sha256": "0463a34a92943e5a83c91d8a6c1d3794231fd2dcb8be1f32b00b997f8038705f"
+     },
      "file": "iLife_v2.11.0_Android.zip",
      "path": "ilife/iLife_v2.11.0_Android.zip",
      "size": 50474,
@@ -4272,29 +4338,29 @@ window.HUB = {
     "main": "Версии «Мое_коровы» (альфа)"
    },
    "versions": [
-   {
-    "v": "0.4.0",
-    "name": "Приложение Android",
-    "date": "2026-11-27",
-    "group": "main",
-    "kind": "apk",
-    "items": [
-     "Появилось приложение Android (APK). Внутри веб-версия 0.3.1, игра запускается без интернета.",
-     "Системные уведомления: напоминания о ферме через 3 часа и через сутки, сообщение о новой версии. Отключаются кнопкой 🔔.",
-     "Обновление внутри приложения через облако (GitHub): проверка, скачивание и установка.",
-     "Кнопки 👤 и 🔔 в приложении стоят наверху справа."
-    ],
-    "shots": [
-     {
-      "src": "shots/cows_040_app.png",
-      "cap": "Приложение: главный экран"
-     }
-    ],
-    "file": "Moe_korovy_v0.4.0.apk",
-    "path": "cows/Moe_korovy_v0.4.0.apk",
-    "size": 64054683,
-    "sha256": "702a594e6f88c8fbcd7bc3d095a11f888e7c94c09a0d762f55f90e7b7d84c9ff"
-   },
+    {
+     "v": "0.4.0",
+     "name": "Приложение Android",
+     "date": "2026-11-27",
+     "group": "main",
+     "kind": "apk",
+     "items": [
+      "Появилось приложение Android (APK). Внутри веб-версия 0.3.1, игра запускается без интернета.",
+      "Системные уведомления: напоминания о ферме через 3 часа и через сутки, сообщение о новой версии. Отключаются кнопкой 🔔.",
+      "Обновление внутри приложения через облако (GitHub): проверка, скачивание и установка.",
+      "Кнопки 👤 и 🔔 в приложении стоят наверху справа."
+     ],
+     "shots": [
+      {
+       "src": "shots/cows_040_app.png",
+       "cap": "Приложение: главный экран"
+      }
+     ],
+     "file": "Moe_korovy_v0.4.0.apk",
+     "path": "cows/Moe_korovy_v0.4.0.apk",
+     "size": 64054683,
+     "sha256": "702a594e6f88c8fbcd7bc3d095a11f888e7c94c09a0d762f55f90e7b7d84c9ff"
+    },
     {
      "v": "0.3.1",
      "name": "Общий аккаунт: сохранение в облаке",
@@ -7104,6 +7170,44 @@ window.HUB = {
    },
    "versions": [
     {
+     "v": "1.5.0",
+     "name": "Игры Steam и Epic",
+     "date": "2026-12-04",
+     "time": "21:55",
+     "group": "main",
+     "kind": "web",
+     "items": [
+      "Вкладка «Игры»: отслеживание выбранной игры в Steam и Epic Games, цены и скидки, новости об игре.",
+      "Бесплатные раздачи Epic Games: что отдают сейчас и что дальше, уведомления о новой раздаче.",
+      "Обычные цены игр в Epic по необязательному бесплатному ключу IsThereAnyDeal."
+     ],
+     "file": "Moe_lenta_v1.5.0.zip",
+     "path": "rss/Moe_lenta_v1.5.0.zip",
+     "size": 157456,
+     "sha256": "3a87582fd8f12a28b610da98a92d5177d7d576d8d73e12581e279c5433a3254f"
+    },
+    {
+     "v": "1.5.0",
+     "name": "Игры Steam и Epic",
+     "date": "2026-12-04",
+     "time": "21:55",
+     "group": "android",
+     "kind": "apk",
+     "items": [
+      "Фоновые уведомления о ценах игр и бесплатных раздачах Epic."
+     ],
+     "apk": {
+      "file": "Moe_lenta_v1.5.0.apk",
+      "path": "rss/Moe_lenta_v1.5.0.apk",
+      "size": 41542,
+      "sha256": "b88fd21d715a9b50bc944a3ac941cb70a114915a34b519c9aebf32e8116e141e"
+     },
+     "file": "Moe_lenta_v1.5.0_Android.zip",
+     "path": "rss/Moe_lenta_v1.5.0_Android.zip",
+     "size": 36738,
+     "sha256": "6832f2d18dc1b407581e2d2b2e8823b111b96817ae53480a1174dad9a5ce2a4b"
+    },
+    {
      "v": "1.4.2",
      "name": "Обновление приложения",
      "date": "2026-11-27",
@@ -7129,7 +7233,12 @@ window.HUB = {
       "Приложение само проверяет и скачивает новую версию и предлагает обновиться.",
       "Кнопка «Проверить обновление» в «Настройках»."
      ],
-     "apk": {"file": "Moe_lenta_v1.4.2.apk", "path": "rss/Moe_lenta_v1.4.2.apk", "size": 37446, "sha256": "36b451549737d53bb0405418354a3a9dd4bf7d7ad360a96c0c043b837e69f626"},
+     "apk": {
+      "file": "Moe_lenta_v1.4.2.apk",
+      "path": "rss/Moe_lenta_v1.4.2.apk",
+      "size": 37446,
+      "sha256": "36b451549737d53bb0405418354a3a9dd4bf7d7ad360a96c0c043b837e69f626"
+     },
      "file": "Moe_lenta_v1.4.2_Android.zip",
      "path": "rss/Moe_lenta_v1.4.2_Android.zip",
      "size": 32793,
@@ -7161,7 +7270,12 @@ window.HUB = {
       "Уведомления прямо из приложения: проверка лент в фоне примерно раз в 30 минут, без GitHub.",
       "Учитываются «мои слова» и стоп-слова; кнопка «Проверить сейчас»."
      ],
-     "apk": {"file": "Moe_lenta_v1.4.1.apk", "path": "rss/Moe_lenta_v1.4.1.apk", "size": 33350, "sha256": "234d7ff228b12dd3193e7d2b176fd59d0e4f0196ed74caa137879d5b9c8085d8"},
+     "apk": {
+      "file": "Moe_lenta_v1.4.1.apk",
+      "path": "rss/Moe_lenta_v1.4.1.apk",
+      "size": 33350,
+      "sha256": "234d7ff228b12dd3193e7d2b176fd59d0e4f0196ed74caa137879d5b9c8085d8"
+     },
      "file": "Moe_lenta_v1.4.1_Android.zip",
      "path": "rss/Moe_lenta_v1.4.1_Android.zip",
      "size": 28051,
@@ -7198,7 +7312,12 @@ window.HUB = {
       "Озвучка голосом телефона, «Поделиться», сохранение и загрузка файлов.",
       "Уведомления в приложении не работают, они остаются в версии из Chrome."
      ],
-     "apk": {"file": "Moe_lenta_v1.4.0.apk", "path": "rss/Moe_lenta_v1.4.0.apk", "size": 25086, "sha256": "603adef5d941f88b08f77089f59de2342d8d167d94d1cd97b6912b0b00c1678f"},
+     "apk": {
+      "file": "Moe_lenta_v1.4.0.apk",
+      "path": "rss/Moe_lenta_v1.4.0.apk",
+      "size": 25086,
+      "sha256": "603adef5d941f88b08f77089f59de2342d8d167d94d1cd97b6912b0b00c1678f"
+     },
      "file": "Moe_lenta_v1.4.0_Android.zip",
      "path": "rss/Moe_lenta_v1.4.0_Android.zip",
      "size": 19218,
@@ -7512,7 +7631,12 @@ window.HUB = {
      "path": "anubis/Anubis_v1.2.0.zip",
      "size": 2016792,
      "sha256": "0c3169099e65a422cb09006adc04eb79a298c551c65bbb0d2931e6748a46f8ce",
-     "apk": {"file": "Anubis_v1.2.0.apk", "path": "anubis/Anubis_v1.2.0.apk", "size": 2058493, "sha256": "16915585ab9a7c053a0cdf32da5493568151f6ce85708e7bf2e171002b3f49fa"}
+     "apk": {
+      "file": "Anubis_v1.2.0.apk",
+      "path": "anubis/Anubis_v1.2.0.apk",
+      "size": 2058493,
+      "sha256": "16915585ab9a7c053a0cdf32da5493568151f6ce85708e7bf2e171002b3f49fa"
+     }
     },
     {
      "v": "1.1.0",
