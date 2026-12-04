@@ -7811,6 +7811,43 @@ window.HUB = {
      "path": "hub/MayMani_Hub_v1.0_Money4.8.1.zip"
     }
    ]
+  },
+  {
+   "id": "superhorror",
+   "name": "Super Horror 16bit",
+   "page": "superhorror.html",
+   "icon": "icons/hub.svg",
+   "site": null,
+   "blurb": "Сюжетный хоррор 18+ на Godot (название рабочее). Тестовые сборки главы 1 для Windows.",
+   "siteBlurb": null,
+   "groups": {
+    "win": "Тестовые сборки для Windows"
+   },
+   "versions": [
+    {
+     "v": "0.16.0",
+     "name": "Первый тестовый билд",
+     "date": "2026-12-04",
+     "group": "win",
+     "kind": "exe",
+     "items": [
+      "18+. Черновик главы 1 с временными заглушками.",
+      "Ночной лес с фонариком, находки, дневник, вещи в карманах, волк и финал с машиной.",
+      "Меню, сохранений и большей части звука пока нет; Esc сразу закрывает игру.",
+      "Проверен запуск Linux-сборки того же проекта; сам .exe на Windows ещё не запускался."
+     ],
+     "shots": [
+      {
+       "src": "shots/superhorror-0.16.0.jpg",
+       "cap": "Ночной лес (черновик)"
+      }
+     ],
+     "file": "SuperHorror16bit_v0.16.0_PC.zip",
+     "path": "superhorror/SuperHorror16bit_v0.16.0_PC.zip",
+     "size": 38070264,
+     "sha256": "ab8d6e4ebde05639068b1222f3b3031b783b3e219676ffd55cd00bedcd538b33"
+    }
+   ]
   }
  ],
  "archives": {
