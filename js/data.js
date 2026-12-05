@@ -1,7 +1,7 @@
 // Данные сайта «Мое_Сайты»: программы, версии, журналы. Архивы лежат в ветке archives этого же репозитория (кнопки «Скачать» ведут туда).
 window.HUB = {
  "title": "Мое_Сайты",
- "version": "2.42.0",
+ "version": "2.43.0",
  "date": "2026-12-05",
  "driveFolder": {
   "name": "МайМани",
@@ -7984,6 +7984,49 @@ window.HUB = {
     "main": "Версии «Терминал Квест»"
    },
    "versions": [
+    {
+     "v": "1.3.0",
+     "name": "Скрипты, инвентарь и оружие",
+     "date": "2026-12-05",
+     "time": "16:35",
+     "group": "main",
+     "kind": "apk",
+     "items": [
+      "Простые скрипты на русском для сцен и выборов: вещи, счётчики, условия, переходы",
+      "Инвентарь, оружие и враги; жизнь одна",
+      "Импортированные игры QSP, URQ, Ink и Twine (.html) играются как в оригинале, со своими скриптами",
+      "Пример «Логово гоблина»",
+      "Проверено в браузере и тестами; игры Twine и работа на телефоне не проверялись"
+     ],
+     "shots": [
+      {
+       "src": "shots/terminalkvest-1.3.0-1.jpg",
+       "cap": "Бой"
+      },
+      {
+       "src": "shots/terminalkvest-1.3.0-2.jpg",
+       "cap": "Инвентарь"
+      },
+      {
+       "src": "shots/terminalkvest-1.3.0-3.jpg",
+       "cap": "Враг и скрипт"
+      },
+      {
+       "src": "shots/terminalkvest-1.3.0-4.jpg",
+       "cap": "Предметы и оружие"
+      }
+     ],
+     "file": "Terminal_Kvest_v1.3.0_source.zip",
+     "path": "terminalkvest/Terminal_Kvest_v1.3.0_source.zip",
+     "size": 1328736,
+     "sha256": "c4b4926d7373e8ae0012abe5b49c919bf183991accd69d3e35536f690e0a85cc",
+     "apk": {
+      "file": "Terminal_Kvest_v1.3.0.apk",
+      "path": "terminalkvest/Terminal_Kvest_v1.3.0.apk",
+      "size": 1334598,
+      "sha256": "47c04444e49ab0159dc100f5145628c9cb98589de983c21cecac3a37108b88bb"
+     }
+    },
     {
      "v": "1.2.0",
      "name": "Обновление через облако",
