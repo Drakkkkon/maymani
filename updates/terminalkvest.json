@@ -1,7 +1,7 @@
 {
- "version": "1.4.1",
- "versionCode": 6,
- "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/terminalkvest/Terminal_Kvest_v1.4.1.apk",
- "sha256": "12d202676c84f8047c0c33f50a9f7963d920e5bdf1a32846f7eb276e92ee7928",
- "notes": "Убрано рисование пальцем."
+ "version": "1.4.2",
+ "versionCode": 7,
+ "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/terminalkvest/Terminal_Kvest_v1.4.2.apk",
+ "sha256": "3af4ccd15707a8f343c41ec4164df0ffd176d2952cea55cdfc799677f5fb78f0",
+ "notes": "Исправлена потеря правок при синхронизации; защита от опасных файлов; быстрее картинки."
 }
