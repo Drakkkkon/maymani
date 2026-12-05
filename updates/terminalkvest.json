@@ -1,7 +1,7 @@
 {
- "version": "1.4.0",
- "versionCode": 5,
- "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/terminalkvest/Terminal_Kvest_v1.4.0.apk",
- "sha256": "16c4f87dfbc7cad6dd28cdcd0d4638b44d0e787300768d86878ca68d17389430",
- "notes": "Свои картинки в квестах: из галереи или нарисованные пальцем."
+ "version": "1.4.1",
+ "versionCode": 6,
+ "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/terminalkvest/Terminal_Kvest_v1.4.1.apk",
+ "sha256": "12d202676c84f8047c0c33f50a9f7963d920e5bdf1a32846f7eb276e92ee7928",
+ "notes": "Убрано рисование пальцем."
 }
