@@ -1,7 +1,7 @@
 {
- "version": "1.3.0",
- "versionCode": 4,
- "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/terminalkvest/Terminal_Kvest_v1.3.0.apk",
- "sha256": "47c04444e49ab0159dc100f5145628c9cb98589de983c21cecac3a37108b88bb",
- "notes": "Скрипты, инвентарь, оружие и враги. Импортированные игры играются со своими скриптами."
+ "version": "1.4.0",
+ "versionCode": 5,
+ "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/terminalkvest/Terminal_Kvest_v1.4.0.apk",
+ "sha256": "16c4f87dfbc7cad6dd28cdcd0d4638b44d0e787300768d86878ca68d17389430",
+ "notes": "Свои картинки в квестах: из галереи или нарисованные пальцем."
 }
