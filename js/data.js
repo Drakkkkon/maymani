@@ -1,8 +1,8 @@
 // Данные сайта «Мое_Сайты»: программы, версии, журналы. Архивы лежат в ветке archives этого же репозитория (кнопки «Скачать» ведут туда).
 window.HUB = {
  "title": "Мое_Сайты",
- "version": "2.39.0",
- "date": "2026-12-04",
+ "version": "2.40.0",
+ "date": "2026-12-05",
  "driveFolder": {
   "name": "МайМани",
   "url": "https://drive.google.com/drive/folders/1_d8Jh8lwrvkQAbSxkxoCZcSa16lGcpkn"
@@ -7970,6 +7970,62 @@ window.HUB = {
      "path": "superhorror/SuperHorror16bit_v0.16.0_PC.zip",
      "size": 38070264,
      "sha256": "ab8d6e4ebde05639068b1222f3b3031b783b3e219676ffd55cd00bedcd538b33"
+    }
+   ]
+  },
+  {
+   "id": "terminalkvest",
+   "name": "Терминал Квест",
+   "page": "terminalkvest.html",
+   "icon": "icons/terminalkvest.png",
+   "blurb": "Редактор текстовых квестов для Android в стиле консоли Windows: свои квесты, импорт чужих форматов, прохождение и общий аккаунт.",
+   "siteBlurb": "Редактор текстовых квестов.",
+   "groups": {
+    "main": "Версии «Терминал Квест»"
+   },
+   "versions": [
+    {
+     "v": "1.0.0",
+     "name": "Первая версия",
+     "date": "2026-12-05",
+     "time": "07:45",
+     "group": "main",
+     "kind": "apk",
+     "items": [
+      "Редактор текстовых квестов в стиле консоли Windows с пиксельным шрифтом: сцены, выборы, предметы, концовки, проверка ошибок и прохождение",
+      "Импорт Twine, Ink, URQ, QSP, ChoiceScript, текста и zip; экспорт в json и Twee",
+      "Каталог: 5 русских и 2 английских сайта с квестами, скачанный файл сразу импортируется",
+      "6 тем, 5 шрифтов, размер и стиль; общий аккаунт Firebase",
+      "Проверено в браузере и тестами, на телефоне приложение ещё не запускалось"
+     ],
+     "shots": [
+      {
+       "src": "shots/terminalkvest-1.0.0-1.jpg",
+       "cap": "Квесты"
+      },
+      {
+       "src": "shots/terminalkvest-1.0.0-2.jpg",
+       "cap": "Сцены"
+      },
+      {
+       "src": "shots/terminalkvest-1.0.0-3.jpg",
+       "cap": "Редактор"
+      },
+      {
+       "src": "shots/terminalkvest-1.0.0-4.jpg",
+       "cap": "Настройки"
+      }
+     ],
+     "file": "Terminal_Kvest_v1.0.0_source.zip",
+     "path": "terminalkvest/Terminal_Kvest_v1.0.0_source.zip",
+     "size": 264575,
+     "sha256": "9f4854ec0a36b82952215802176f30552b5a0c8dc3b9f647616dcea762eacffd",
+     "apk": {
+      "file": "Terminal_Kvest_v1.0.0.apk",
+      "path": "terminalkvest/Terminal_Kvest_v1.0.0.apk",
+      "size": 263221,
+      "sha256": "6bf1774912f743470df57b164ec43f1a691bf680821f053edbecca55c2222030"
+     }
     }
    ]
   }
