@@ -1,7 +1,7 @@
 // Данные сайта «Мое_Сайты»: программы, версии, журналы. Архивы лежат в ветке archives этого же репозитория (кнопки «Скачать» ведут туда).
 window.HUB = {
  "title": "Мое_Сайты",
- "version": "2.40.0",
+ "version": "2.41.0",
  "date": "2026-12-05",
  "driveFolder": {
   "name": "МайМани",
@@ -7984,6 +7984,50 @@ window.HUB = {
     "main": "Версии «Терминал Квест»"
    },
    "versions": [
+    {
+     "v": "1.1.0",
+     "name": "Архивы и скачивание в приложении",
+     "date": "2026-12-05",
+     "time": "08:05",
+     "group": "main",
+     "kind": "apk",
+     "items": [
+      "Распаковка архивов zip, rar, 7z и qsz: из архива берутся все игры",
+      "Квесты скачиваются внутри приложения: qsp.org, urq.plut.info, db.crem.xyz, iFiction, IFDB, IF Archive",
+      "Настройки собраны в категории",
+      "Кнопки и списки опущены к низу экрана",
+      "Две спокойные темы: «Туман» и «Песок»",
+      "Проверено в браузере и тестами, на телефоне приложение ещё не запускалось"
+     ],
+     "shots": [
+      {
+       "src": "shots/terminalkvest-1.1.0-1.jpg",
+       "cap": "Прохождение"
+      },
+      {
+       "src": "shots/terminalkvest-1.1.0-2.jpg",
+       "cap": "Настройки"
+      },
+      {
+       "src": "shots/terminalkvest-1.1.0-3.jpg",
+       "cap": "Тема «Песок»"
+      },
+      {
+       "src": "shots/terminalkvest-1.1.0-4.jpg",
+       "cap": "Скачивание"
+      }
+     ],
+     "file": "Terminal_Kvest_v1.1.0_source.zip",
+     "path": "terminalkvest/Terminal_Kvest_v1.1.0_source.zip",
+     "size": 964952,
+     "sha256": "60ad8b83df86aae02677a644288ae6afa0320875bf7ae0a350135724c13d3f24",
+     "apk": {
+      "file": "Terminal_Kvest_v1.1.0.apk",
+      "path": "terminalkvest/Terminal_Kvest_v1.1.0.apk",
+      "size": 963491,
+      "sha256": "428f9d7c5da1a4307d5380d24997681c1a28c737f22d36e5b0906237b4d8ac85"
+     }
+    },
     {
      "v": "1.0.0",
      "name": "Первая версия",
