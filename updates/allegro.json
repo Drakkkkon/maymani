@@ -1,7 +1,7 @@
 {
- "version": "1.2.0",
- "versionCode": 10200,
- "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/allegro/Allegro_v1.2.0.apk",
- "sha256": "1165a5aa864e07996e7cf99f91c9fc7d0cb7be644414d151fab9000279bf4c60",
- "notes": "Сложность «Виртуоз» и прокрутка каталога."
+ "version": "1.3.0",
+ "versionCode": 10300,
+ "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/allegro/Allegro_v1.3.0.apk",
+ "sha256": "e8d7745dfa46e966ae9bfe023476a1ce49e9be05fd91f61e53c8547ef0c7e3bd",
+ "notes": "Горизонтальный режим игры."
 }
