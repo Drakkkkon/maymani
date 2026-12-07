@@ -1,7 +1,13 @@
 {
- "version": "1.4.0",
- "versionCode": 10400,
- "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/allegro/Allegro_v1.4.0.apk",
- "sha256": "afe8c77b35ced42c0acaa7549b6653d3c59aac5053b608281b166d794b5fbdf5",
- "notes": "Вид «Перспектива» как в Pianista."
+ "version": "1.5.0",
+ "versionCode": 10500,
+ "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/allegro/Allegro_v1.5.0.apk",
+ "sha256": "f5bdff7274bc0419a4f42f76e2ae06b2b7c050157449ff595417570ccf405799",
+ "notes": "Обновление ставится само прямо из игры.",
+ "windows": {
+  "version": "1.5.0",
+  "url": "https://github.com/Drakkkkon/maymani/raw/archives/allegro/Allegro_v1.5.0_Windows.zip",
+  "size": 110528974,
+  "sha256": "5d9bbc34a21330a23e7fc7a3185df395947c0929b23abc3624b3f55a54af1a1d"
+ }
 }
