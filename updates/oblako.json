@@ -1,8 +1,8 @@
 {
- "versionCode": 201,
- "version": "0.2.1",
- "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/oblako/Moe_oblako_v0.2.1.apk",
- "sha256": "6e1f129b965975370c8b79b994b8be06c3a6fb2227d3bab95956988ad3a67d06",
- "size": 633732,
- "notes": "Исправлен вход в Telegram (randomBytes)."
+ "versionCode": 300,
+ "version": "0.3.0",
+ "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/oblako/Moe_oblako_v0.3.0.apk",
+ "sha256": "3f5167a10d60b5707939e1df411ba5957d8aa6594c6d1acebd6214e1dd5ef263",
+ "size": 1297488,
+ "notes": "PDF, Word, Excel, потоковое видео, аватарки, код-пароль, аудит безопасности."
 }

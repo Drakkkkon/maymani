@@ -74,7 +74,24 @@ final class Updater {
                 throw new Exception("файл скачался с ошибкой");
             }
         }
+        verifyApk(c, file, code);
         return new Release(code, info.getString("version"), info.optString("notes"), file);
+    }
+
+    /** До установки сверяем, что внутри именно наше приложение той версии, что заявлена, и подписано нашим ключом. */
+    @SuppressWarnings("deprecation")
+    private static void verifyApk(Context c, File file, int code) throws Exception {
+        android.content.pm.PackageManager pm = c.getPackageManager();
+        int flags = android.os.Build.VERSION.SDK_INT >= 28 ? android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES : 0;
+        android.content.pm.PackageInfo pi = pm.getPackageArchiveInfo(file.getAbsolutePath(), flags);
+        if (pi == null || !c.getPackageName().equals(pi.packageName)) { file.delete(); throw new Exception("в файле другое приложение"); }
+        if (pi.versionCode != code) { file.delete(); throw new Exception("номер версии не совпадает"); }
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            android.content.pm.PackageInfo me = pm.getPackageInfo(c.getPackageName(), android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES);
+            if (pi.signingInfo == null || me.signingInfo == null) { file.delete(); throw new Exception("нет подписи"); }
+            android.content.pm.Signature[] a = pi.signingInfo.getApkContentsSigners(), b = me.signingInfo.getApkContentsSigners();
+            if (a.length == 0 || a.length != b.length || !a[0].equals(b[0])) { file.delete(); throw new Exception("подпись не совпадает с установленной"); }
+        }
     }
 
     private static byte[] download(String address, int max) throws Exception {
@@ -82,6 +99,7 @@ final class Updater {
         h.setConnectTimeout(15000);
         h.setReadTimeout(30000);
         h.setUseCaches(false);
+        h.setInstanceFollowRedirects(false);
         try {
             if (h.getResponseCode() != 200) throw new Exception("HTTP " + h.getResponseCode());
             try (InputStream in = h.getInputStream()) {

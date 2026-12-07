@@ -1,15 +1,26 @@
 {
- "name": "moe-oblako-tools",
- "private": true,
- "version": "0.1.0",
- "description": "\u0421\u0431\u043e\u0440\u043a\u0430 \u0432\u0435\u0431-\u0447\u0430\u0441\u0442\u0438 \u041c\u043e\u0435_\u043e\u0431\u043b\u0430\u043a\u043e",
- "dependencies": {
-  "@fontsource/inter": "^5.3.1",
-  "@fontsource/jetbrains-mono": "^5.3.1",
-  "@fontsource/manrope": "^5.3.2",
-  "@fontsource/roboto": "^5.3.1",
-  "buffer": "^6.0.3",
-  "esbuild": "^0.28.2",
-  "telegram": "^2.26.22"
- }
+  "name": "tgapp",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@fontsource/inter": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/manrope": "^5.3.2",
+    "@fontsource/roboto": "^5.3.1",
+    "big-integer": "^1.6.52",
+    "buffer": "^6.0.3",
+    "dompurify": "^3.5.1",
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
+    "mammoth": "^1.13.1",
+    "pdfjs-dist": "^4.10.38",
+    "telegram": "^2.26.22"
+  }
 }

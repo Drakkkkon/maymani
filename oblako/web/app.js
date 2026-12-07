@@ -2,12 +2,20 @@
 'use strict';
 var $ = function (s) { return document.querySelector(s); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var SECRET = { tg_session: 1, tg_api_hash: 1, tg_api_id: 1 };
+function vault() { return window.Native && Native.secGet ? Native : null; }
 var LS = {
-  get: function (k, d) { try { var v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
-  set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
-  del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
+  get: function (k, d) {
+    try {
+      var V = SECRET[k] && vault();
+      if (V) { var x = V.secGet(k); if (x) return x; var old = localStorage.getItem(k); if (old) { V.secSet(k, old); localStorage.removeItem(k); return old; } return d; }
+      var v = localStorage.getItem(k); return v === null ? d : v;
+    } catch (e) { return d; }
+  },
+  set: function (k, v) { try { var V = SECRET[k] && vault(); if (V) V.secSet(k, String(v)); else localStorage.setItem(k, v); } catch (e) {} },
+  del: function (k) { try { var V = SECRET[k] && vault(); if (V) V.secDel(k); localStorage.removeItem(k); } catch (e) {} }
 };
-var VERSION = '0.2.1';
+var VERSION = '0.3.0';
 
 /* ---------- иконки ---------- */
 function ico(p, f) { return '<svg width="24" height="24" viewBox="0 0 24 24" fill="' + (f ? 'currentColor' : 'none') + '" stroke="' + (f ? 'none' : 'currentColor') + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>'; }
@@ -31,13 +39,15 @@ var I = {
 };
 
 /* ---------- виды файлов ---------- */
-var KINDS = { photo: 'jpg jpeg png webp gif bmp heic svg', video: 'mp4 mkv mov webm avi 3gp m4v', audio: 'mp3 ogg oga m4a flac wav opus aac', text: 'txt md log json csv xml html htm css js ts py java kt c h cpp ini yml yaml srt sh sql conf cfg toml tsv', pdf: 'pdf', archive: 'zip rar 7z tar gz tgz bz2 xz', doc: 'doc docx xls xlsx ppt pptx odt ods rtf epub fb2' };
+var KINDS = { photo: 'jpg jpeg png webp gif bmp heic svg', video: 'mp4 mkv mov webm avi 3gp m4v', audio: 'mp3 ogg oga m4a flac wav opus aac', text: 'txt md log json xml html htm css js ts py java kt c h cpp ini yml yaml srt sh sql conf cfg toml', pdf: 'pdf', sheet: 'csv tsv xlsx', docx: 'docx', archive: 'zip rar 7z tar gz tgz bz2 xz', doc: 'doc xls ppt pptx odt ods rtf epub fb2' };
 function kindOf(mime, ext) {
   mime = (mime || '').toLowerCase(); ext = (ext || '').toLowerCase();
   if (mime.indexOf('image/') === 0) return 'photo';
   if (mime.indexOf('video/') === 0) return 'video';
   if (mime.indexOf('audio/') === 0) return 'audio';
   if (mime === 'application/pdf') return 'pdf';
+  if (ext === 'csv' || ext === 'tsv' || ext === 'xlsx' || mime === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') return 'sheet';
+  if (ext === 'docx' || mime === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return 'docx';
   if (mime.indexOf('text/') === 0 || mime === 'application/json' || mime === 'application/xml') return 'text';
   for (var k in KINDS) if (KINDS[k].split(' ').indexOf(ext) >= 0) return k;
   return 'other';
@@ -79,18 +89,18 @@ function Demo() {
     photo: ['IMG_', '.jpg', 'image/jpeg'], video: ['Видео_', '.mp4', 'video/mp4'], audio: ['Трек_', '.mp3', 'audio/mpeg'], voice: ['Голосовое_', '.ogg', 'audio/ogg']
   };
   var docs = [['заметки.txt', 'text/plain', 2100], ['список_покупок.txt', 'text/plain', 800], ['config.json', 'application/json', 1500], ['readme.md', 'text/markdown', 3400], ['Договор_аренды.pdf', 'application/pdf', 1800000], ['Бриф_v3.pdf', 'application/pdf', 2400000], ['архив_2025.zip', 'application/zip', 1200000000], ['смета.xlsx', 'application/vnd.ms-excel', 96000], ['отчёт.docx', 'application/msword', 220000], ['лог_сервера.log', 'text/plain', 51000]];
-  var chats = names.map(function (n, i) { return { id: 'd' + i, name: n, kind: i === 0 ? 'saved' : i === 3 ? 'group' : i === 4 || i === 5 ? 'channel' : 'user', date: Date.now() - i * 3600e3 * 7 }; });
+  var chats = names.map(function (n, i) { return { id: 'd' + i, name: n, kind: i === 0 ? 'saved' : i === 3 ? 'group' : i === 4 || i === 5 ? 'channel' : 'user', date: Date.now() - i * 3600e3 * 7, archived: i === 6, protect: i === 7 }; });
   var items = [];
   chats.forEach(function (c, ci) {
     for (var n = 0; n < 40; n++) {
       var r = rnd(), t = r < .32 ? 'photo' : r < .45 ? 'video' : r < .55 ? 'audio' : r < .62 ? 'voice' : 'doc', name, mime, size, mid = 1000 + ci * 100 + n;
       if (t === 'doc') { var d = docs[Math.floor(rnd() * docs.length)]; name = d[0]; mime = d[1]; size = d[2]; }
       else { var p = pools[t]; name = p[0] + (2000 + Math.floor(rnd() * 900)) + p[1]; mime = p[2]; size = t === 'photo' ? 800000 + Math.floor(rnd() * 3e6) : t === 'video' ? 4e7 + Math.floor(rnd() * 4e8) : 2e6 + Math.floor(rnd() * 8e6); }
-      items.push(mkItem({ chatId: c.id, chatName: c.name, msgId: mid, name: name, mime: mime, size: size, date: Date.now() - (ci * 40 + n) * 3600e3 * 9, t: t === 'doc' ? 'doc' : t }));
+      items.push(mkItem({ chatId: c.id, chatName: c.name, msgId: mid, name: name, mime: mime, size: size, date: Date.now() - (ci * 40 + n) * 3600e3 * 9, t: t === 'doc' ? 'doc' : t, protect: !!c.protect }));
     }
   });
   items.sort(function (a, b) { return b.date - a.date; });
-  function match(it, type, q) { var ok = type === 'doc' ? ['text', 'pdf', 'archive', 'doc', 'other'].indexOf(it.kind) >= 0 : it.t === type; return ok && (!q || it.name.toLowerCase().indexOf(q.toLowerCase()) >= 0); }
+  function match(it, type, q) { var ok = type === 'doc' ? ['text', 'pdf', 'sheet', 'docx', 'archive', 'doc', 'other'].indexOf(it.kind) >= 0 : it.t === type; return ok && (!q || it.name.toLowerCase().indexOf(q.toLowerCase()) >= 0); }
   function page(list, cursor) { var s = cursor || 0, a = list.slice(s, s + 20); return { items: a, cursor: s + 20, done: s + 20 >= list.length }; }
   function wait(v) { return new Promise(function (r) { setTimeout(function () { r(v); }, 120); }); }
   function svg(it) {
@@ -112,6 +122,8 @@ function Demo() {
     thumb: function (it) { return wait(it.kind === 'photo' ? svg(it) : null); },
     blob: function (it, prog) { prog && prog(1); if (it.kind === 'photo') return wait(svg(it)); if (it.kind === 'text') return wait(text(it)); return wait(new Blob([it.name], { type: it.mime })); },
     stream: function (it, onChunk) { return this.blob(it).then(function (b) { return b.arrayBuffer(); }).then(function (ab) { return onChunk(new Uint8Array(ab)); }); },
+    avatar: function () { return Promise.resolve(null); },
+    range: function (it, a, b, onChunk) { return this.blob(it).then(function (bl) { return bl.arrayBuffer(); }).then(function (ab) { var u = new Uint8Array(ab); return onChunk(u.subarray(a, b >= 0 ? b + 1 : u.length)); }); },
     link: function () { return null; },
     logout: function () { return Promise.resolve(); }
   };
@@ -123,7 +135,7 @@ function Real() {
   var FILTERS = { doc: 'InputMessagesFilterDocument', photo: 'InputMessagesFilterPhotos', video: 'InputMessagesFilterVideo', audio: 'InputMessagesFilterMusic', voice: 'InputMessagesFilterVoice' };
   function filt(t) { return new Api[FILTERS[t] || FILTERS.doc](); }
   function num(x) { try { return Number(String(x)); } catch (e) { return 0; } }
-  function toItem(m, chatId, chatName, link) {
+  function toItem(m, chatId, chatName, link, prot) {
     var media = m.media; if (!media) return null;
     var name, mime, size = 0, ext = '';
     if (media.className === 'MessageMediaPhoto' && media.photo) {
@@ -139,7 +151,7 @@ function Real() {
       if (!name) name = (mime || 'file').split('/')[0] + '_' + m.id;
       if (!extOf(name)) { var sub = (mime || '').split('/')[1]; if (sub) { sub = sub.replace('mpeg', 'mp3').replace('x-matroska', 'mkv').replace('quicktime', 'mov').split(';')[0]; name += '.' + sub; } }
     } else return null;
-    return mkItem({ chatId: chatId, chatName: chatName, msgId: m.id, name: name, mime: mime, size: size, date: (m.date || 0) * 1000, media: media, link: link, ext: ext });
+    return mkItem({ chatId: chatId, chatName: chatName, msgId: m.id, name: name, mime: mime, size: size, date: (m.date || 0) * 1000, media: media, link: link, ext: ext, protect: !!(prot || m.noforwards) });
   }
   function peerKey(p) { if (!p) return ''; return p.channelId ? 'c' + p.channelId : p.chatId ? 'g' + p.chatId : p.userId ? 'u' + p.userId : ''; }
   async function dl(media, opts) { return await client.downloadMedia(media, opts); }
@@ -158,14 +170,23 @@ function Real() {
     me: function () { return self.name; },
     async loadMe() { try { var u = await client.getMe(); self.name = (u.firstName || '') + (u.lastName ? ' ' + u.lastName : '') || u.username || 'Я'; } catch (e) {} },
     async dialogs() {
-      var ds = await client.getDialogs({ limit: 200 }), out = [];
-      ds.forEach(function (d) {
-        if (!d.entity) return;
-        var e = d.entity, saved = !!e.self;
-        out.push({ id: String(d.id), name: saved ? 'Избранное' : (d.title || d.name || 'Без названия'), kind: saved ? 'saved' : d.isChannel ? 'channel' : d.isGroup ? 'group' : 'user', date: (d.date || 0) * 1000, entity: e, username: e.username });
-      });
-      out.sort(function (a, b) { return (a.kind === 'saved' ? -1 : 0) - (b.kind === 'saved' ? -1 : 0) || b.date - a.date; });
+      var out = [], seen = {};
+      for (var folder = 0; folder <= 1; folder++) {
+        var ds = [];
+        try { ds = await client.getDialogs({ limit: 800, folder: folder }); } catch (e) { if (folder === 0) throw e; }
+        ds.forEach(function (d) {
+          if (!d.entity) return;
+          var e = d.entity, saved = !!e.self, id = String(d.id); if (seen[id]) return; seen[id] = 1;
+          out.push({ id: id, name: saved ? 'Избранное' : (d.title || d.name || 'Без названия'), kind: saved ? 'saved' : d.isChannel ? 'channel' : d.isGroup ? 'group' : 'user', date: (d.date || 0) * 1000, entity: e, username: e.username, archived: folder === 1, protect: !!e.noforwards, hasPhoto: !!(e.photo && e.photo.className !== 'ChatPhotoEmpty' && e.photo.className !== 'UserProfilePhotoEmpty') });
+        });
+      }
+      out.sort(function (a, b) { return (a.kind === 'saved' ? -1 : 0) - (b.kind === 'saved' ? -1 : 0) || (a.archived ? 1 : 0) - (b.archived ? 1 : 0) || b.date - a.date; });
       return out;
+    },
+    async avatar(c) {
+      if (!c.hasPhoto) return null;
+      try { var b = await client.downloadProfilePhoto(c.entity, { isBig: false }); if (b && b.length) return new Blob([b], { type: 'image/jpeg' }); } catch (e) {}
+      return null;
     },
     async count(c, type) {
       var r = await client.getMessages(c.entity, { limit: 1, filter: filt(type || 'doc'), search: '' });
@@ -174,16 +195,16 @@ function Real() {
     async files(c, type, cursor, q) {
       var ms = await client.getMessages(c.entity, { limit: 30, offsetId: cursor || 0, filter: filt(type), search: q || '' });
       var items = [], link = c.username ? 'https://t.me/' + c.username + '/' : null;
-      for (var i = 0; i < ms.length; i++) { var it = toItem(ms[i], c.id, c.name, link ? link + ms[i].id : null); if (it) items.push(it); }
+      for (var i = 0; i < ms.length; i++) { var it = toItem(ms[i], c.id, c.name, link ? link + ms[i].id : null, c.protect); if (it) items.push(it); }
       return { items: items, cursor: ms.length ? ms[ms.length - 1].id : null, done: ms.length < 30 };
     },
     async recent(type, cursor, q) {
       var r = await client.invoke(new Api.messages.SearchGlobal({ q: q || '', filter: filt(type), minDate: 0, maxDate: 0, offsetRate: cursor ? cursor.rate : 0, offsetPeer: cursor && cursor.peer ? cursor.peer : new Api.InputPeerEmpty(), offsetId: cursor ? cursor.id : 0, limit: 20 }));
-      var names = {};
-      (r.chats || []).forEach(function (c) { names[(c.className === 'Channel' ? 'c' : 'g') + c.id] = c.title; });
+      var names = {}, prots = {};
+      (r.chats || []).forEach(function (c) { var k = (c.className === 'Channel' ? 'c' : 'g') + c.id; names[k] = c.title; prots[k] = !!c.noforwards; });
       (r.users || []).forEach(function (u) { names['u' + u.id] = u.self ? 'Избранное' : ((u.firstName || '') + (u.lastName ? ' ' + u.lastName : '') || u.username || 'Чат'); });
       var items = [];
-      (r.messages || []).forEach(function (m) { var k = peerKey(m.peerId); var it = toItem(m, k, names[k] || 'Чат', null); if (it) items.push(it); });
+      (r.messages || []).forEach(function (m) { var k = peerKey(m.peerId); var it = toItem(m, k, names[k] || 'Чат', null, prots[k]); if (it) items.push(it); });
       var last = (r.messages || [])[(r.messages || []).length - 1], cur = null;
       if (last) { var peer = null; try { peer = await client.getInputEntity(last.peerId); } catch (e) {} cur = { rate: num(r.nextRate), peer: peer, id: last.id }; }
       return { items: items, cursor: cur, done: !last || (r.messages || []).length < 20 };
@@ -197,11 +218,31 @@ function Real() {
       var b = await dl(it.media, { progressCallback: function (r, t) { try { prog && prog(num(r) / (num(t) || it.size || 1)); } catch (e) {} } });
       return new Blob([b], { type: it.mime || 'application/octet-stream' });
     },
+    async range(it, start, end, onChunk) {
+      var info = G.utils.getFileInfo(it.media), A = 512 * 1024, off = start - (start % A), skip = start - off, want = end >= 0 ? end - start + 1 : Infinity, sent = 0;
+      while (sent < want) {
+        var res = null;
+        for (var tr = 0; ; tr++) {
+          try {
+            var sender = await client.getSender(info.dcId);
+            res = await client.invokeWithSender(new Api.upload.GetFile({ location: info.location, offset: G.bigInt(off), limit: A }), sender); break;
+          } catch (e) {
+            var m = (e && (e.errorMessage || e.message)) || '', fl = /FLOOD_WAIT/.test(m) ? (+e.seconds || 3) : 0;
+            if (tr >= 4 || /FILE_REFERENCE|AUTH_KEY|LOCATION_INVALID|FILE_ID_INVALID/.test(m)) throw e;
+            await new Promise(function (r) { setTimeout(r, fl ? Math.min(fl, 30) * 1000 : 700 * (tr + 1)); });
+          }
+        }
+        if (res.className !== 'upload.File') throw new Error('Файл на сервере-зеркале Telegram (CDN) не поддерживается');
+        var u = new Uint8Array(res.bytes), more = u.length === A; off += u.length;
+        if (skip) { u = u.subarray(Math.min(skip, u.length)); skip = 0; }
+        if (u.length > want - sent) u = u.subarray(0, want - sent);
+        if (u.length) { sent += u.length; if ((await onChunk(u)) === false) return; }
+        if (!more) break;
+      }
+    },
     async stream(it, onChunk, prog) {
       var got = 0;
-      for await (var ch of client.iterDownload({ file: it.media, requestSize: 512 * 1024, fileSize: it.size || undefined })) {
-        await onChunk(new Uint8Array(ch)); got += ch.length; prog && prog(it.size ? got / it.size : 0);
-      }
+      await this.range(it, 0, -1, async function (ch) { await onChunk(ch); got += ch.length; prog && prog(it.size ? got / it.size : 0); });
     },
     link: function (it) { return it.link || null; },
     async logout() { try { await client.invoke(new Api.auth.LogOut()); } catch (e) {} LS.del('tg_session'); }
@@ -209,7 +250,7 @@ function Real() {
 }
 
 /* ---------- состояние ---------- */
-var S = { theme: LS.get('tg_theme', 'a'), nav: [{ s: 'boot' }], B: null, chats: [], recent: { type: 'doc', items: [], cursor: null, done: false, loading: false, loaded: false }, counts: {}, byKey: {}, thumbs: {}, sel: {}, sort: 'date', upd: null, login: null, loginErr: '', setupErr: '', busy: '' };
+var S = { theme: LS.get('tg_theme', 'a'), nav: [{ s: 'boot' }], B: null, chats: [], recent: { type: 'doc', items: [], cursor: null, done: false, loading: false, loaded: false }, counts: {}, byKey: {}, thumbs: {}, avs: {}, sel: {}, sort: 'date', upd: null, login: null, loginErr: '', setupErr: '', busy: '' };
 function cur() { return S.nav[S.nav.length - 1]; }
 function go(s, p) { var o = p || {}; o.s = s; S.nav.push(o); render(); }
 function back() { if (S.nav.length > 1) { var c = S.nav.pop(); if (c.s === 'viewer') cleanupViewer(c); render(); return true; } return false; }
@@ -267,6 +308,31 @@ SCREENS.login = function () {
   return '<div class="scroll pad"><h1 style="font-size:26px;margin:24px 0 6px">' + cfg[0] + '</h1><p style="color:var(--mu);margin:0 0 12px">' + cfg[3] + '</p><form data-submit="login-step"><input class="field" name="v" ' + (l.step === 'password' ? 'type="password"' : 'inputmode="' + cfg[1] + '"') + ' placeholder="' + cfg[2] + '" autocomplete="off" autofocus><div class="err">' + esc(S.loginErr) + '</div><button class="btn" style="width:100%;margin-top:8px" type="submit">Далее</button></form><button class="btn alt" style="width:100%;margin-top:12px" data-act="cancel-login">Отмена</button></div>';
 };
 
+function avHtml(c, cls) {
+  var h = 0, n = c.name || '?'; for (var i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) % 360;
+  var ch = c.kind === 'saved' ? '★' : (Array.from(n.trim())[0] || '?').toUpperCase();
+  return '<span class="cav ' + (cls || '') + '" data-av="' + esc(c.id) + '" style="background:hsl(' + h + ',42%,46%)">' + esc(ch) + '</span>';
+}
+var avQ = [], avBusy = 0;
+function loadAvatars() {
+  document.querySelectorAll('[data-av]').forEach(function (el) {
+    var id = el.getAttribute('data-av'), u = S.avs[id];
+    if (u) { el.style.backgroundImage = 'url(' + u + ')'; el.textContent = ''; return; }
+    if (u === false || el.__q) return; el.__q = 1; avQ.push([el, id]); avPump();
+  });
+}
+function avPump() {
+  while (avBusy < 3 && avQ.length) {
+    (function (j) {
+      var c = S.chats.filter(function (x) { return x.id === j[1]; })[0];
+      if (!c) { S.avs[j[1]] = false; return; }
+      avBusy++;
+      Promise.resolve(S.B.avatar(c)).then(function (b) { if (b) { S.avs[j[1]] = URL.createObjectURL(b); if (document.contains(j[0])) { j[0].style.backgroundImage = 'url(' + S.avs[j[1]] + ')'; j[0].textContent = ''; } } else S.avs[j[1]] = false; }, function () { S.avs[j[1]] = false; }).then(function () { avBusy--; avPump(); });
+    })(avQ.shift());
+  }
+}
+function chatSub(x) { return ({ channel: 'Канал', group: 'Группа', user: 'Личный чат', saved: 'Сохранённое' }[x.kind] || '') + (x.archived ? ' · в архиве' : '') + (x.protect ? ' · защищён от сохранения' : ''); }
+
 SCREENS.home = function () {
   var r = S.recent;
   if (S.theme === 'b') return homeB();
@@ -274,7 +340,7 @@ SCREENS.home = function () {
   var chats = S.chats.slice(0, 6);
   return '<div class="scroll"><div class="a-top"><button class="ic" data-act="nav" data-t="chats" aria-label="Все чаты">' + I.menu + '</button><form class="a-search" data-submit="search"><input name="q" placeholder="Поиск файлов" enterkeyhint="search" autocomplete="off" aria-label="Поиск"></form><button class="avatar" data-act="nav" data-t="settings" aria-label="Настройки">' + initial() + '</button></div>' +
     typeChips('', r.type, 'rtype') + '<h2 class="sec">Чаты и каналы</h2><div class="folders">' +
-    chats.map(function (c, i) { return '<button class="fold" data-act="chat" data-i="' + i + '">' + I.folderF + '<span><b>' + esc(c.name) + '</b><small data-count="' + esc(c.id) + '">' + (S.counts[c.id] != null ? (typeof S.counts[c.id] === 'number' ? plural(S.counts[c.id], 'файл', 'файла', 'файлов') : S.counts[c.id]) : '…') + '</small></span></button>'; }).join('') + '</div>' +
+    chats.map(function (c, i) { return '<button class="fold" data-act="chat" data-i="' + i + '">' + avHtml(c, '') + '<span><b>' + esc(c.name) + '</b><small data-count="' + esc(c.id) + '">' + (S.counts[c.id] != null ? (typeof S.counts[c.id] === 'number' ? plural(S.counts[c.id], 'файл', 'файла', 'файлов') : S.counts[c.id]) : '…') + '</small></span></button>'; }).join('') + '</div>' +
     '<button class="link" data-act="nav" data-t="chats">Все чаты (' + S.chats.length + ')</button><h2 class="sec">Недавние</h2>' +
     (r.items.length ? rowsFor(r.items, 'recent') : (r.loading ? '' : '<div class="empty">Пока ничего не нашлось</div>')) + moreBtn(r, 'rmore') + '</div>' + navA('home') +
     '<button class="fab" data-act="refresh">' + I.refresh + 'Обновить</button>';
@@ -282,7 +348,7 @@ SCREENS.home = function () {
 function homeB() {
   return '<div class="tbar"><button class="ic" data-act="nav" data-t="settings" aria-label="Настройки">' + I.gear + '</button><h1>Хранилище</h1><button class="ic" data-act="nav" data-t="search" aria-label="Поиск">' + I.search + '</button><button class="ic" data-act="refresh" aria-label="Обновить">' + I.refresh + '</button></div>' +
     '<div class="crumb"><span>tg:</span></div><div class="tools"><span>' + S.chats.length + ' чатов</span><button data-act="nav" data-t="saved">Избранное</button></div>' +
-    '<div class="scroll" style="padding:0">' + S.chats.map(function (c, i) { return '<button class="brow" data-act="chat" data-i="' + i + '"><span class="tag dir">DIR</span><span class="bn">' + esc(c.name) + '</span><span class="bm"><div>' + (S.counts[c.id] != null ? S.counts[c.id] : '') + '</div><div>' + (c.date ? fdate(c.date, 1) : '') + '</div></span></button>'; }).join('') + '</div>';
+    '<div class="scroll" style="padding:0">' + S.chats.map(function (c, i) { return '<button class="brow" data-act="chat" data-i="' + i + '">' + avHtml(c, 'xs') + '<span class="bn">' + esc(c.name) + '</span><span class="bm"><div>' + (S.counts[c.id] != null ? S.counts[c.id] : '') + '</div><div>' + (c.date ? fdate(c.date, 1) : '') + '</div></span></button>'; }).join('') + '</div>';
 }
 function homeC() {
   var r = S.recent;
@@ -296,7 +362,7 @@ function homeC() {
 SCREENS.chats = function (c) {
   var q = (c.q || '').toLowerCase(), list = S.chats.map(function (x, i) { return [x, i]; }).filter(function (p) { return !q || p[0].name.toLowerCase().indexOf(q) >= 0; });
   var head = '<div class="tbar"><button class="ic" data-act="back" aria-label="Назад">' + I.back + '</button><h1>Чаты и каналы</h1></div><div style="padding:0 16px 8px"><input class="field" style="height:44px" data-input="chatq" placeholder="Найти чат" value="' + esc(c.q || '') + '" aria-label="Найти чат"></div>';
-  var body = list.map(function (p) { var x = p[0]; return S.theme === 'b' ? '<button class="brow" data-act="chat" data-i="' + p[1] + '"><span class="tag dir">DIR</span><span class="bn">' + esc(x.name) + '</span></button>' : '<button class="row" data-act="chat" data-i="' + p[1] + '"><span class="badge" style="background:var(--acs);color:var(--acx)">' + I.folderF + '</span><span class="rt"><b>' + esc(x.name) + '</b><small>' + ({ channel: 'Канал', group: 'Группа', user: 'Личный чат', saved: 'Сохранённое' }[x.kind] || '') + '</small></span></button>'; }).join('');
+  var body = list.map(function (p) { var x = p[0]; return S.theme === 'b' ? '<button class="brow" data-act="chat" data-i="' + p[1] + '">' + avHtml(x, 'xs') + '<span class="bn">' + esc(x.name) + '</span></button>' : '<button class="row" data-act="chat" data-i="' + p[1] + '">' + avHtml(x, '') + '<span class="rt"><b>' + esc(x.name) + '</b><small>' + esc(chatSub(x)) + '</small></span></button>'; }).join('');
   return head + '<div class="scroll" style="padding:0">' + (body || '<div class="empty">Ничего не найдено</div>') + '</div>' + navFor('chats');
 };
 
@@ -314,9 +380,9 @@ SCREENS.viewer = function (c) {
   var it = viewerItem(c), n = viewerList(c).length;
   var tg = S.B.link && S.B.link(it);
   return '<div class="vwr"><div class="tbar"><button class="ic" data-act="back" aria-label="Закрыть">' + I.back + '</button><h1 style="flex:1;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(it.name) + '</h1><small>' + (c.i + 1) + ' / ' + n + '</small><button class="ic" data-act="vprev" aria-label="Предыдущий" ' + (c.i <= 0 ? 'disabled style="opacity:.3"' : '') + '>' + I.back + '</button><button class="ic" data-act="vnext" aria-label="Следующий" ' + (c.i >= n - 1 ? 'disabled style="opacity:.3"' : '') + '>' + I.fwd + '</button></div>' +
-    '<div class="vbody" id="vbody"><div class="center"><div class="spin"></div><div class="vbar"><i style="width:0" id="vprog"></i></div></div></div>' +
+    '<div class="vbody" id="vbody"><div class="center"><div class="spin"></div><div class="vbar"><i style="width:0" id="vprog"></i></div></div></div><div class="vz" id="vz"></div>' +
     '<div class="vinfo"><b>' + esc(it.name) + '</b><small>' + esc(it.chatName) + ' · ' + fsize(it.size) + ' · ' + fdate(it.date) + '</small></div>' +
-    '<div class="vact"><button data-act="vsave">' + I.dl + 'Скачать</button><button data-act="vopen">' + I.open + 'Открыть</button>' + (tg ? '<a data-act="none" href="' + esc(tg) + '" style="flex:1;color:inherit;text-decoration:none;display:flex"><button style="width:100%" tabindex="-1">' + I.plane + 'В Telegram</button></a>' : '') + '</div></div>';
+    '<div class="vact">' + (it.protect ? '<div class="prot">Сохранение запрещено владельцем чата</div>' : '<button data-act="vsave">' + I.dl + 'Скачать</button><button data-act="vopen">' + I.open + 'Открыть</button>') + (tg ? '<a data-act="none" href="' + esc(tg) + '" style="flex:1;color:inherit;text-decoration:none;display:flex"><button style="width:100%" tabindex="-1">' + I.plane + 'В Telegram</button></a>' : '') + '</div></div>';
 };
 
 SCREENS.search = function (c) {
@@ -324,6 +390,13 @@ SCREENS.search = function (c) {
   return '<div class="tbar"><button class="ic" data-act="back" aria-label="Назад">' + I.back + '</button><form class="a-search" style="margin-right:8px" data-submit="search"><input class="field" style="height:44px" name="q" placeholder="Название файла" enterkeyhint="search" autocomplete="off" autofocus aria-label="Поиск файлов"></form></div><div class="empty">Введите часть названия и нажмите «Поиск». Ищется среди документов во всех чатах.</div>' + navFor('');
 };
 
+function secRows() {
+  if (!window.Native || !Native.secure) return '';
+  return '<h2 class="sec" style="color:var(--ac);margin-top:18px">Безопасность</h2>' +
+    '<button class="srow" data-act="secure"><span>Скрывать от скриншотов и в списке приложений</span><small>' + (LS.get('tg_secure', '0') === '1' ? 'включено' : 'выключено') + '</small></button>' +
+    (Native.pinToggle ? '<button class="srow" data-act="pin"><span>Код для входа (4 цифры)</span><small>' + (Native.pinOn() ? 'включён' : 'выключен') + '</small></button>' + (Native.pinOn() ? '<button class="srow" data-act="pinchg"><span>Сменить код</span></button>' : '') : '') +
+    '<div class="hint" style="margin:0 16px 6px">Ключ входа в Telegram хранится на телефоне в зашифрованном виде (Android Keystore).</div>';
+}
 function updRows() {
   if (!window.Native || !Native.checkUpdate) return '';
   var u = S.upd || {}, st = { none: 'Установлена последняя версия', ready: 'Доступна версия ' + (u.version || ''), installing: 'Подтвердите установку в окне Android', perm: 'Разрешите установку и нажмите ещё раз', error: 'Не получилось: ' + (u.error || ''), wait: 'Проверяю…' }[u.state] || '';
@@ -338,6 +411,7 @@ SCREENS.settings = function () {
   return '<div class="tbar"><button class="ic" data-act="back" aria-label="Назад">' + I.back + '</button><h1>Настройки</h1></div><div class="scroll"><h2 class="sec" style="color:var(--ac);margin-top:8px">Оформление</h2><div style="padding:0 16px">' +
     T.map(function (t) { var on = S.theme === t[0]; return '<button class="thm ' + (on ? 'on' : '') + '" data-act="theme" data-t="' + t[0] + '" aria-pressed="' + on + '"><span class="pv" style="background:' + t[4] + '">' + t[3].map(function (c, i) { return '<i style="background:' + c + ';width:' + (i === 0 ? '60%' : '100%') + '"></i>'; }).join('') + '<i style="background:' + t[3][1] + ';opacity:.5"></i><i style="background:' + t[3][2] + ';opacity:.5"></i></span><span class="tt"><b>' + t[1] + '</b><small>' + t[2] + '</small></span><span class="rd">' + (on ? '<i></i>' : '') + '</span></button>'; }).join('') + '</div>' +
     '<h2 class="sec" style="color:var(--ac);margin-top:18px">Аккаунт</h2><div class="srow"><span>' + (S.B.demo ? 'Демо-режим' : 'Telegram') + '</span><small>' + esc(S.B.me()) + '</small></div>' +
+    secRows() +
     updRows() +
     '<button class="srow" data-act="clear">Очистить кэш превью</button><button class="srow" data-act="logout" class="danger">' + (S.B.demo ? 'Выйти из демо' : 'Выйти из аккаунта') + '</button>' +
     '<p class="hint">Мое_облако ' + VERSION + '. Неофициальный клиент на Telegram API. Приложение только читает файлы и ничего не отправляет в чаты. Ключи api_id и api_hash хранятся на этом телефоне.</p></div>' + navFor('settings');
@@ -348,27 +422,84 @@ function viewerList(c) { return c.src === 'recent' ? S.recent.items : cur2List(c
 function cur2List(c) { return c.srcList || []; }
 function viewerItem(c) { return viewerList(c)[c.i]; }
 var blobUrls = [];
-function cleanupViewer(c) { if (c && c.url) { try { URL.revokeObjectURL(c.url); } catch (e) {} c.url = null; } }
+function cleanupViewer(c) {
+  if (c && c.url) { try { URL.revokeObjectURL(c.url); } catch (e) {} c.url = null; }
+  if (c && c.pdf) { try { c.pdf.destroy(); } catch (e) {} c.pdf = null; }
+  if (c && c.stok) { try { Native.dropStream(c.stok); } catch (e) {} delete STREAMS[c.stok]; c.stok = null; }
+  var v = $('#vz'); if (v) v.innerHTML = '';
+  secureNow(false);
+}
+var STREAMS = {}, ACTIVE = {};
+function rndHex() { var a = new Uint8Array(16); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+function secureNow(prot) { if (window.Native && Native.secure) Native.secure(!!prot || LS.get('tg_secure', '0') === '1'); }
+function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+/* Android просит у адреса moeoblako.local/__s/<ключ> байты файла (в том числе кусками, Range): отдаём их по мере скачивания из Telegram */
+window.__sreq = async function (tok, id, start, end) {
+  var it = STREAMS[tok]; ACTIVE[id] = 1;
+  if (!it) { Native.feedEnd(id, false); return; }
+  var ok = true;
+  try {
+    await S.B.range(it, start, end, async function (ch) {
+      if (!ACTIVE[id]) return false;
+      var pend = Native.feed(id, b64(ch));
+      while (ACTIVE[id] && pend > 6 * 1048576) { await sleep(120); pend = Native.pending(id); }
+      return !!ACTIVE[id];
+    });
+  } catch (e) { ok = false; }
+  if (ACTIVE[id]) Native.feedEnd(id, ok);
+  delete ACTIVE[id];
+};
+window.__scancel = function (id) { delete ACTIVE[id]; };
+function loadScript(src) {
+  loadScript.m = loadScript.m || {};
+  return loadScript.m[src] || (loadScript.m[src] = new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { loadScript.m[src] = null; no(new Error('Не удалось загрузить модуль просмотра')); }; document.head.appendChild(s); }));
+}
+var LIMIT = { text: 5, sheet: 40, docx: 40, archive: 150, pdf: 400 };
+function note(el, msg) { el.innerHTML = '<div class="center"><div style="font-size:15px;color:#A9B3C1;line-height:1.5;padding:0 24px;text-align:center">' + msg + '</div></div>'; }
 async function paintViewer(c) {
   var it = viewerItem(c), el = $('#vbody'); if (!it || !el) return;
   var id = ++paintViewer.n; c.token = id;
-  var k = it.kind, big = it.size > 150 * 1048576 && (k === 'video' || k === 'audio'), noInline = k === 'pdf' || k === 'archive' || k === 'doc' || k === 'other' || (k === 'text' && it.size > 2 * 1048576) || big;
-  if (noInline) { el.innerHTML = '<div class="center"><div style="font-size:15px;color:#A9B3C1;line-height:1.5">' + (big ? 'Файл большой (' + fsize(it.size) + '). Скачайте его и откройте в нужном приложении.' : 'Для этого типа файла нет встроенного просмотра. Скачайте его или откройте в другом приложении.') + '</div></div>'; return; }
+  var k = it.kind, MB = 1048576, native = !!(window.Native && Native.regStream);
+  secureNow(it.protect);
+  var lim = LIMIT[k], inline = k === 'photo' || k === 'video' || k === 'audio' || (lim && it.size <= lim * MB && (k !== 'archive' || it.ext === 'zip'));
+  if (!inline) { note(el, lim && it.size > lim * MB ? 'Файл большой (' + fsize(it.size) + ') для встроенного просмотра.' + (it.protect ? '' : ' Скачайте его и откройте в нужном приложении.') : 'Для этого типа файла нет встроенного просмотра.' + (it.protect ? '' : ' Скачайте его или откройте в другом приложении.')); return; }
   try {
+    var url = null;
+    if (native && (k === 'photo' || k === 'video' || k === 'audio' || k === 'pdf')) { c.stok = rndHex(); STREAMS[c.stok] = it; Native.regStream(c.stok, it.size || 0, k === 'pdf' ? 'application/pdf' : (it.mime || 'application/octet-stream')); url = '/__s/' + c.stok; }
+    if (url && k !== 'pdf') {
+      var m = document.createElement(k === 'photo' ? 'img' : k), ph = '';
+      m.src = url; if (k === 'photo') m.alt = it.name; else { m.controls = true; m.autoplay = true; m.preload = 'auto'; if (k === 'video') m.setAttribute('playsinline', ''); }
+      m.addEventListener(k === 'photo' ? 'load' : 'loadeddata', function () { var sp = el.querySelector('.center'); if (sp) sp.remove(); });
+      m.addEventListener('error', function () { if (c.token === id) { var e2 = $('#vbody'); if (e2) note(e2, '<span style="color:#FF8A80">Не удалось воспроизвести файл. ' + (it.protect ? '' : 'Скачайте его и откройте в другом приложении.') + '</span>'); } });
+      el.appendChild(m); if (k === 'photo') m.style.opacity = 1;
+      return;
+    }
+    if (k === 'pdf' && url) { await loadScript('viewers.js'); if (c.token !== id) return; el.innerHTML = ''; c.pdf = await window.Viewers.pdf(el, url); $('#vz').innerHTML = '<button data-act="vzoom" data-d="-0.5" aria-label="Уменьшить">−</button><button data-act="vzoom" data-d="0.5" aria-label="Увеличить">+</button>'; return; }
     var b = await S.B.blob(it, function (p) { var e = $('#vprog'); if (e && c.token === id) e.style.width = Math.round(Math.min(1, p) * 100) + '%'; });
     if (c.token !== id || cur() !== c) return;
-    cleanupViewer(c); c.cache = b;
+    cleanupViewerUrl(c); c.cache = b;
     var html;
-    if (k === 'text') { var txt = await b.text(); html = '<pre>' + txt.split('\n').map(function (l) { return '<span>' + (esc(l) || ' ') + '</span>'; }).join('') + '</pre>'; }
-    else { c.url = URL.createObjectURL(b); html = k === 'photo' ? '<img alt="' + esc(it.name) + '" src="' + c.url + '">' : k === 'video' ? '<video controls autoplay playsinline src="' + c.url + '"></video>' : '<audio controls autoplay src="' + c.url + '"></audio>'; }
-    $('#vbody').innerHTML = html;
-  } catch (e) { if (c.token === id && $('#vbody')) $('#vbody').innerHTML = '<div class="center"><div style="color:#FF8A80">Не удалось загрузить: ' + esc(errText(e)) + '</div></div>'; }
+    if (k === 'text') {
+      var txt = await b.text(); if (/\.json$/i.test(it.name) && txt.length < 2e6) { try { txt = JSON.stringify(JSON.parse(txt), null, 2); } catch (e) {} }
+      html = '<pre>' + txt.split('\n').map(function (l) { return '<span>' + (esc(l) || ' ') + '</span>'; }).join('') + '</pre>'; $('#vbody').innerHTML = html;
+    } else if (k === 'photo' || k === 'video' || k === 'audio') {
+      c.url = URL.createObjectURL(b); html = k === 'photo' ? '<img alt="' + esc(it.name) + '" src="' + c.url + '">' : k === 'video' ? '<video controls autoplay playsinline src="' + c.url + '"></video>' : '<audio controls autoplay src="' + c.url + '"></audio>'; $('#vbody').innerHTML = html;
+    } else {
+      await loadScript('viewers.js'); if (c.token !== id) return; var V = window.Viewers, box = $('#vbody'), buf = await b.arrayBuffer();
+      if (k === 'pdf') { box.innerHTML = ''; c.pdf = await V.pdf(box, new Uint8Array(buf)); $('#vz').innerHTML = '<button data-act="vzoom" data-d="-0.5" aria-label="Уменьшить">−</button><button data-act="vzoom" data-d="0.5" aria-label="Увеличить">+</button>'; }
+      else if (k === 'docx') await V.docx(box, buf);
+      else if (k === 'sheet') { if (it.ext === 'xlsx') await V.xlsx(box, buf); else V.csv(box, await b.text(), it.ext === 'tsv' ? '\t' : undefined); }
+      else if (k === 'archive') V.zip(box, buf);
+    }
+  } catch (e) { if (c.token === id && $('#vbody')) note($('#vbody'), '<span style="color:#FF8A80">Не удалось открыть: ' + esc(errText(e)) + '</span>'); }
 }
+function cleanupViewerUrl(c) { if (c && c.url) { try { URL.revokeObjectURL(c.url); } catch (e) {} c.url = null; } }
 paintViewer.n = 0;
 function b64(u8) { var s = '', n = 0x8000; for (var i = 0; i < u8.length; i += n) s += String.fromCharCode.apply(null, u8.subarray(i, i + n)); return btoa(s); }
 async function saveItems(items, openAfter) {
   for (var j = 0; j < items.length; j++) {
-    var it = items[j], label = items.length > 1 ? '(' + (j + 1) + '/' + items.length + ') ' : '';
+    var it = items[j]; if (it.protect) { toast('Владелец чата запретил сохранение: «' + it.name + '» можно только смотреть'); continue; }
+    var label = items.length > 1 ? '(' + (j + 1) + '/' + items.length + ') ' : '';
     try {
       if (window.Native) {
         var h = Native.beginSave(it.name, it.mime || 'application/octet-stream');
@@ -444,7 +575,7 @@ function render() {
   var n = document.querySelector('.scroll'); if (n && top) n.scrollTop = top; lastKey = key;
   if (c.s === 'viewer' && !c.painted) { c.painted = 1; paintViewer(c); }
   if (c.s === 'home') loadCounts();
-  loadThumbs();
+  loadThumbs(); loadAvatars();
   if (window.Native && Native.bars) { var col = { a: '#F6F8FC', b: '#0E1116', c: '#F2F2EE' }[S.theme]; Native.bars(c.s === 'viewer' ? '#0C0C0E' : col, c.s !== 'viewer' && S.theme !== 'b'); }
 }
 
@@ -471,6 +602,10 @@ var ACT = {
   sort: function () { S.sort = { date: 'name', name: 'size', size: 'date' }[S.sort]; var c = cur(); if (c.L) sortItems(c.L.items); render(); },
   refresh: async function () { var c = cur(); if (c.s === 'list') { loadList(c, false); return; } S.counts = {}; await loadChats(true); loadRecent(false, true); },
   open: function (el) { var src = el.dataset.src, list = srcList(src); if (!list.length) return; go('viewer', { src: src, srcList: list.slice(), i: +el.dataset.i }); },
+  secure: function () { LS.set('tg_secure', LS.get('tg_secure', '0') === '1' ? '0' : '1'); secureNow(false); render(); },
+  pin: function () { Native.pinToggle(); },
+  pinchg: function () { Native.pinChange(); },
+  vzoom: function (el) { var c = cur(); if (c.pdf) c.pdf.zoom(+el.dataset.d); },
   vprev: function () { var c = cur(); if (c.i > 0) { cleanupViewer(c); c.i--; c.painted = 0; c.cache = null; render(); } },
   vnext: function () { var c = cur(); if (c.i < viewerList(c).length - 1) { cleanupViewer(c); c.i++; c.painted = 0; c.cache = null; render(); } },
   vsave: function () { var c = cur(), it = viewerItem(c); it.cache = c.cache; saveItems([it], false); },
@@ -483,7 +618,7 @@ var ACT = {
   doupd: function () { S.upd = { state: 'wait', manual: 1, version: (S.upd || {}).version }; render(); Native.installUpdate(); },
   autoupd: function () { LS.set('tg_autoupd', LS.get('tg_autoupd', '1') === '1' ? '0' : '1'); render(); },
   clear: function () { Object.keys(S.thumbs).forEach(function (k) { if (S.thumbs[k]) { try { URL.revokeObjectURL(S.thumbs[k]); } catch (e) {} } }); S.thumbs = {}; toast('Кэш превью очищен'); },
-  logout: async function () { try { await S.B.logout(); } catch (e) {} LS.del('tg_session'); LS.del('tg_demo'); S.chats = []; S.counts = {}; S.recent = { type: 'doc', items: [], cursor: null, done: false, loading: false, loaded: false }; S.B = null; S.nav = [{ s: 'setup' }]; render(); },
+  logout: async function () { try { await S.B.logout(); } catch (e) {} try { if (window.Native && Native.wipe) Native.wipe(); var th = LS.get('tg_theme', 'a'); localStorage.clear(); LS.set('tg_theme', th); } catch (e) {} LS.del('tg_session'); LS.del('tg_demo'); S.chats = []; S.counts = {}; S.recent = { type: 'doc', items: [], cursor: null, done: false, loading: false, loaded: false }; S.B = null; S.nav = [{ s: 'setup' }]; render(); },
   demo: function () { LS.set('tg_demo', '1'); start(); },
   'cancel-login': function () { if (S.login && S.login.reject) S.login.reject(new Error('cancel')); S.login = null; S.nav = [{ s: 'setup' }]; render(); }
 };
@@ -531,6 +666,7 @@ async function start(fresh) {
     S.setupErr = 'Не удалось войти: ' + m; S.B = null; S.nav = [{ s: 'setup' }]; render();
   }
 }
+window.__pin = function (st) { if (st === 'on') toast('Код включён: приложение спросит его при запуске и после выхода из приложения'); else if (st === 'off') toast('Код выключен'); if (cur().s === 'settings') { S.nav[S.nav.length - 1].painted = 0; render(); } };
 window.__upd = function (o) {
   var manual = S.upd && S.upd.manual; S.upd = o; if (manual) o.manual = 1;
   if (cur().s === 'settings') render();
@@ -540,8 +676,9 @@ window.__upd = function (o) {
   else if (manual && o.state === 'none') toast('Установлена последняя версия');
   else if (manual && o.state === 'error') toast('Обновление не получилось: ' + (o.error || ''));
 };
+if (/[?&]test=1/.test(location.search)) window.__T = { Real: Real, Demo: Demo, S: S, LS: LS };
 window.addEventListener('DOMContentLoaded', function () {
-  render(); start();
+  secureNow(false); render(); start();
   if (window.Native && Native.checkUpdate && LS.get('tg_autoupd', '1') === '1') {
     var last = +LS.get('tg_updchk', '0');
     if (Date.now() - last > 6 * 3600e3) { LS.set('tg_updchk', String(Date.now())); setTimeout(function () { Native.checkUpdate(true); }, 3000); }
