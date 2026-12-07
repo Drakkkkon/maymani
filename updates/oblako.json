@@ -1,8 +1,8 @@
 {
- "versionCode": 300,
- "version": "0.3.0",
- "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/oblako/Moe_oblako_v0.3.0.apk",
- "sha256": "3f5167a10d60b5707939e1df411ba5957d8aa6594c6d1acebd6214e1dd5ef263",
+ "versionCode": 301,
+ "version": "0.3.1",
+ "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/oblako/Moe_oblako_v0.3.1.apk",
+ "sha256": "27172d4a3ef9e1c1761b2356b9c4ab07cabb28d4afe2c290b1e1a793239172be",
  "size": 1297488,
- "notes": "PDF, Word, Excel, потоковое видео, аватарки, код-пароль, аудит безопасности."
+ "notes": "Закреплённые чаты сверху: до 7 аватарок в ряд."
 }

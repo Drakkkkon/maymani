@@ -15,7 +15,7 @@ var LS = {
   set: function (k, v) { try { var V = SECRET[k] && vault(); if (V) V.secSet(k, String(v)); else localStorage.setItem(k, v); } catch (e) {} },
   del: function (k) { try { var V = SECRET[k] && vault(); if (V) V.secDel(k); localStorage.removeItem(k); } catch (e) {} }
 };
-var VERSION = '0.3.0';
+var VERSION = '0.3.1';
 
 /* ---------- иконки ---------- */
 function ico(p, f) { return '<svg width="24" height="24" viewBox="0 0 24 24" fill="' + (f ? 'currentColor' : 'none') + '" stroke="' + (f ? 'none' : 'currentColor') + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>'; }
@@ -27,6 +27,7 @@ var I = {
   folderF: ico('<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>', 1),
   home: ico('<path d="M4 11l8-7 8 7M6 10v10h12V10"/>'),
   star: ico('<path d="M12 4l2.4 5 5.4.7-4 3.8 1 5.4L12 16.3 7.2 18.9l1-5.4-4-3.8 5.4-.7z"/>'),
+  starF: ico('<path d="M12 4l2.4 5 5.4.7-4 3.8 1 5.4L12 16.3 7.2 18.9l1-5.4-4-3.8 5.4-.7z"/>', 1),
   gear: ico('<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>'),
   search: ico('<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>'),
   refresh: ico('<path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/>'),
@@ -331,6 +332,15 @@ function avPump() {
     })(avQ.shift());
   }
 }
+var MAXPIN = 7;
+function pinIds() { try { var a = JSON.parse(LS.get('tg_pins', '[]')); return Array.isArray(a) ? a.filter(function (x) { return typeof x === 'string'; }).slice(0, MAXPIN) : []; } catch (e) { return []; } }
+function chatById(id) { return S.chats.filter(function (x) { return x.id === id; })[0]; }
+function pinsHtml() {
+  var ids = pinIds().filter(chatById);
+  if (!ids.length) return '';
+  return '<div class="pins" role="list" aria-label="Закреплённые чаты">' + ids.map(function (id) { var c = chatById(id); return '<button class="pinb" role="listitem" data-act="pinopen" data-id="' + esc(id) + '" aria-label="' + esc(c.name) + '">' + avHtml(c, 'pv') + '</button>'; }).join('') + '</div>';
+}
+function pinBtn(c) { var on = pinIds().indexOf(c.id) >= 0; return '<button class="pst' + (on ? ' on' : '') + '" data-act="pintoggle" data-id="' + esc(c.id) + '" aria-label="' + (on ? 'Открепить' : 'Закрепить сверху') + '" aria-pressed="' + on + '">' + (on ? I.starF : I.star) + '</button>'; }
 function chatSub(x) { return ({ channel: 'Канал', group: 'Группа', user: 'Личный чат', saved: 'Сохранённое' }[x.kind] || '') + (x.archived ? ' · в архиве' : '') + (x.protect ? ' · защищён от сохранения' : ''); }
 
 SCREENS.home = function () {
@@ -339,7 +349,7 @@ SCREENS.home = function () {
   if (S.theme === 'c') return homeC();
   var chats = S.chats.slice(0, 6);
   return '<div class="scroll"><div class="a-top"><button class="ic" data-act="nav" data-t="chats" aria-label="Все чаты">' + I.menu + '</button><form class="a-search" data-submit="search"><input name="q" placeholder="Поиск файлов" enterkeyhint="search" autocomplete="off" aria-label="Поиск"></form><button class="avatar" data-act="nav" data-t="settings" aria-label="Настройки">' + initial() + '</button></div>' +
-    typeChips('', r.type, 'rtype') + '<h2 class="sec">Чаты и каналы</h2><div class="folders">' +
+    pinsHtml() + typeChips('', r.type, 'rtype') + '<h2 class="sec">Чаты и каналы</h2><div class="folders">' +
     chats.map(function (c, i) { return '<button class="fold" data-act="chat" data-i="' + i + '">' + avHtml(c, '') + '<span><b>' + esc(c.name) + '</b><small data-count="' + esc(c.id) + '">' + (S.counts[c.id] != null ? (typeof S.counts[c.id] === 'number' ? plural(S.counts[c.id], 'файл', 'файла', 'файлов') : S.counts[c.id]) : '…') + '</small></span></button>'; }).join('') + '</div>' +
     '<button class="link" data-act="nav" data-t="chats">Все чаты (' + S.chats.length + ')</button><h2 class="sec">Недавние</h2>' +
     (r.items.length ? rowsFor(r.items, 'recent') : (r.loading ? '' : '<div class="empty">Пока ничего не нашлось</div>')) + moreBtn(r, 'rmore') + '</div>' + navA('home') +
@@ -347,13 +357,13 @@ SCREENS.home = function () {
 };
 function homeB() {
   return '<div class="tbar"><button class="ic" data-act="nav" data-t="settings" aria-label="Настройки">' + I.gear + '</button><h1>Хранилище</h1><button class="ic" data-act="nav" data-t="search" aria-label="Поиск">' + I.search + '</button><button class="ic" data-act="refresh" aria-label="Обновить">' + I.refresh + '</button></div>' +
-    '<div class="crumb"><span>tg:</span></div><div class="tools"><span>' + S.chats.length + ' чатов</span><button data-act="nav" data-t="saved">Избранное</button></div>' +
+    pinsHtml() + '<div class="crumb"><span>tg:</span></div><div class="tools"><span>' + S.chats.length + ' чатов</span><button data-act="nav" data-t="saved">Избранное</button></div>' +
     '<div class="scroll" style="padding:0">' + S.chats.map(function (c, i) { return '<button class="brow" data-act="chat" data-i="' + i + '">' + avHtml(c, 'xs') + '<span class="bn">' + esc(c.name) + '</span><span class="bm"><div>' + (S.counts[c.id] != null ? S.counts[c.id] : '') + '</div><div>' + (c.date ? fdate(c.date, 1) : '') + '</div></span></button>'; }).join('') + '</div>';
 }
 function homeC() {
   var r = S.recent;
   var ph = S.recent.type === 'photo' ? r.items.slice(0, 3) : [];
-  return '<div class="scroll"><div class="cbar"><span>Моё облако</span><button data-act="nav" data-t="search" aria-label="Поиск">' + I.search + '</button></div><h1 class="big">Всё, что ты<br>сохранил в<br>Telegram</h1><div class="bento">' +
+  return '<div class="scroll"><div class="cbar"><span>Моё облако</span><button data-act="nav" data-t="search" aria-label="Поиск">' + I.search + '</button></div>' + pinsHtml() + '<h1 class="big">Всё, что ты<br>сохранил в<br>Telegram</h1><div class="bento">' +
     '<button class="t1" data-act="coll" data-t="photo">' + I.photo + '<span><b>Фото</b><br><small>из чатов</small></span></button><button class="t2" data-act="coll" data-t="video"><b>Видео</b></button><button class="t3" data-act="coll" data-t="doc"><b>Документы</b></button><button class="t4" data-act="coll" data-t="audio"><b>Музыка</b></button><button class="t5" data-act="nav" data-t="chats"><b>Чаты</b><small>' + S.chats.length + '</small></button></div>' +
     '<div class="shead"><b>Недавнее фото</b><button data-act="coll" data-t="photo">Все</button></div>' +
     (ph.length ? '<div class="thumbs">' + (reg(ph), ph.map(function (it, i) { return '<button data-act="open" data-src="recent" data-i="' + i + '"><span class="th" data-thumb="' + esc(it.key) + '"></span><small>' + esc(it.name) + '</small></button>'; }).join('')) + '</div>' : '<div class="empty">' + (r.loading ? 'Загружаю…' : 'Нет фото') + '</div>') + '</div>' + navC('home');
@@ -362,14 +372,14 @@ function homeC() {
 SCREENS.chats = function (c) {
   var q = (c.q || '').toLowerCase(), list = S.chats.map(function (x, i) { return [x, i]; }).filter(function (p) { return !q || p[0].name.toLowerCase().indexOf(q) >= 0; });
   var head = '<div class="tbar"><button class="ic" data-act="back" aria-label="Назад">' + I.back + '</button><h1>Чаты и каналы</h1></div><div style="padding:0 16px 8px"><input class="field" style="height:44px" data-input="chatq" placeholder="Найти чат" value="' + esc(c.q || '') + '" aria-label="Найти чат"></div>';
-  var body = list.map(function (p) { var x = p[0]; return S.theme === 'b' ? '<button class="brow" data-act="chat" data-i="' + p[1] + '">' + avHtml(x, 'xs') + '<span class="bn">' + esc(x.name) + '</span></button>' : '<button class="row" data-act="chat" data-i="' + p[1] + '">' + avHtml(x, '') + '<span class="rt"><b>' + esc(x.name) + '</b><small>' + esc(chatSub(x)) + '</small></span></button>'; }).join('');
-  return head + '<div class="scroll" style="padding:0">' + (body || '<div class="empty">Ничего не найдено</div>') + '</div>' + navFor('chats');
+  var body = list.map(function (p) { var x = p[0]; return '<div class="cw">' + (S.theme === 'b' ? '<button class="brow" data-act="chat" data-i="' + p[1] + '">' + avHtml(x, 'xs') + '<span class="bn">' + esc(x.name) + '</span></button>' : '<button class="row" data-act="chat" data-i="' + p[1] + '">' + avHtml(x, '') + '<span class="rt"><b>' + esc(x.name) + '</b><small>' + esc(chatSub(x)) + '</small></span></button>') + pinBtn(x) + '</div>'; }).join('');
+  return head + pinsHtml() + '<div class="scroll" style="padding:0">' + (body || '<div class="empty">Ничего не найдено</div>') + '</div>' + navFor('chats');
 };
 
 SCREENS.list = function (c) {
   var L = c.L, items = L.items, sb = S.theme === 'b';
   var nsel = Object.keys(S.sel).length;
-  var head = '<div class="tbar"><button class="ic" data-act="back" aria-label="Назад">' + I.back + '</button><h1>' + esc(L.title) + '</h1>' + (sb ? '<button class="ic" data-act="refresh-list" aria-label="Обновить">' + I.refresh + '</button>' : '') + '</div>';
+  var head = '<div class="tbar"><button class="ic" data-act="back" aria-label="Назад">' + I.back + '</button><h1>' + esc(L.title) + '</h1>' + (L.chat ? pinBtn(L.chat).replace('class="pst', 'class="ic pst2') : '') + (sb ? '<button class="ic" data-act="refresh-list" aria-label="Обновить">' + I.refresh + '</button>' : '') + '</div>';
   var crumb = sb ? '<div class="crumb"><span>tg:</span><span>/</span><b>' + esc(L.title) + '</b></div><div class="tools"><span>' + items.length + (L.done ? '' : '+') + ' файлов</span><button data-act="sort">' + ({ date: 'дата ↓', name: 'имя ↑', size: 'размер ↓' }[S.sort]) + '</button><button data-act="ltype">' + esc((TYPES.filter(function (t) { return t[0] === L.type; })[0] || [0, ''])[1]) + '</button></div>' : (L.q ? '' : typeChips('', L.type, 'ltype-set'));
   var body = items.length ? (S.theme === 'c' ? '<div class="grid">' + rowsFor(items, 'list') + '</div>' : rowsFor(items, 'list')) : (L.loading ? '' : '<div class="empty">Здесь ничего нет</div>');
   var bar = sb && nsel ? '<div class="selbar"><b>' + nsel + ' выбрано</b><button data-act="sel-dl">' + I.dl + 'Скачать</button><button data-act="sel-clear">' + I.back + 'Снять</button></div>' : '';
@@ -590,6 +600,12 @@ var ACT = {
     if (t === 'saved') { var sv = S.chats.filter(function (x) { return x.kind === 'saved'; })[0]; if (sv) openList({ title: sv.name, chat: sv, type: 'doc' }); else toast('Избранное не найдено'); return; }
     if (t === 'search') { go('search', { L: {} }); return; }
     go(t);
+  },
+  pinopen: function (el) { var ch = chatById(el.dataset.id); if (!ch) return; S.nav = S.nav.slice(0, 1); S.sel = {}; openList({ title: ch.name, chat: ch, type: 'doc' }); },
+  pintoggle: function (el) {
+    var id = el.dataset.id, a = pinIds(), i = a.indexOf(id);
+    if (i >= 0) a.splice(i, 1); else { if (a.length >= MAXPIN) { toast('Можно закрепить не больше ' + MAXPIN + ' чатов'); return; } a.push(id); }
+    LS.set('tg_pins', JSON.stringify(a)); var c = cur(); if (c.painted != null) c.painted = 0; render();
   },
   chat: function (el) { var ch = S.chats[+el.dataset.i]; S.sel = {}; openList({ title: ch.name, chat: ch, type: 'doc' }); },
   coll: function (el) { var t = el.dataset.t, nm = { photo: 'Фото', video: 'Видео', doc: 'Документы', audio: 'Музыка' }[t]; S.sel = {}; openList({ title: nm, type: t }); },
