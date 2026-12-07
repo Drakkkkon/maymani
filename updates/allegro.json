@@ -1,7 +1,7 @@
 {
- "version": "1.0.0",
- "versionCode": 10000,
- "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/allegro/Allegro_v1.0.0.apk",
- "sha256": "142f55ae032086bcef194229385f716e736584c825eb3227fbc06726e737a217",
- "notes": "Первая версия."
+ "version": "1.1.0",
+ "versionCode": 10100,
+ "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/allegro/Allegro_v1.1.0.apk",
+ "sha256": "849beedeb533926af8fe773a664bb6622d9c8641cf071a7576beeb91cbe1c9b8",
+ "notes": "25 новых произведений, каталог с поиском, концертный рояль, глиссандо и ощутимые нажатия."
 }
