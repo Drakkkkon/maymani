@@ -1,9 +1,9 @@
 {
- "version": "1.6.0",
- "versionCode": 10600,
- "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/allegro/Allegro_v1.6.0.apk",
- "sha256": "9a93acde4c621ce95d2cd881515aaa91373dd68ded9076b71ee32a9f04aa6c5b",
- "notes": "299 произведений, обложки композиторов, звёзды, импорт MIDI и нот.",
+ "version": "1.6.1",
+ "versionCode": 10601,
+ "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/allegro/Allegro_v1.6.1.apk",
+ "sha256": "251f5755c894263a91fd50fa8d00ccc6c1ab5872fa389e5b24750fb63b2470e5",
+ "notes": "Исправлен выбор файла в импорте.",
  "windows": {
   "version": "1.6.0",
   "url": "https://github.com/Drakkkkon/maymani/raw/archives/allegro/Allegro_v1.6.0_Windows.zip",
