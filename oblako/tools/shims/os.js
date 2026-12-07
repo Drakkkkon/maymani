@@ -1,0 +1,1 @@
+module.exports = { type: function(){ return 'Android'; }, release: function(){ return '14'; }, platform: function(){ return 'android'; }, arch: function(){ return 'arm64'; }, hostname: function(){ return 'localhost'; }, EOL: '\n', cpus: function(){ return []; }, tmpdir: function(){ return '/tmp'; } };

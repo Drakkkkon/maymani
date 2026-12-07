@@ -1,0 +1,1 @@
+module.exports={ join:function(){ return [].slice.call(arguments).join('/'); }, basename:function(p){ return String(p).split('/').pop(); }, extname:function(p){ var m=/\.[^.\/]*$/.exec(p); return m?m[0]:''; }, resolve:function(){ return [].slice.call(arguments).join('/'); }, dirname:function(p){ return String(p).split('/').slice(0,-1).join('/'); }, sep:'/' };
