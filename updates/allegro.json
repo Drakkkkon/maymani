@@ -1,9 +1,9 @@
 {
- "version": "1.6.1",
- "versionCode": 10601,
- "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/allegro/Allegro_v1.6.1.apk",
- "sha256": "251f5755c894263a91fd50fa8d00ccc6c1ab5872fa389e5b24750fb63b2470e5",
- "notes": "Исправлен выбор файла в импорте.",
+ "version": "1.9.1",
+ "versionCode": 10901,
+ "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/allegro/Allegro_v1.9.1.apk",
+ "sha256": "5d19e7a7ebc1de6bc921944c64c33a9badc1e43c69a406159ea9ec5c41f84565",
+ "notes": "Пять уровней, +227 произведений, редактор, 4/6/7 дорожек.",
  "windows": {
   "version": "1.6.0",
   "url": "https://github.com/Drakkkkon/maymani/raw/archives/allegro/Allegro_v1.6.0_Windows.zip",
