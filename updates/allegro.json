@@ -1,13 +1,13 @@
 {
- "version": "2.0.4",
- "versionCode": 20004,
- "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/allegro/Allegro_2.0.4.apk",
- "sha256": "3186f8fb0ffc80ffc2b9fdd4e7f18dbaad4c30ba9dfa6c818e5a701a36b71c3a",
- "notes": "Новые уровни сложности: Лайт — мелодия, остальные — две руки.",
+ "version": "2.0.5",
+ "versionCode": 20005,
+ "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/allegro/Allegro_2.0.5.apk",
+ "sha256": "fc40f4f7edca766caec90b3a5ce9c6aef930bb366c9e7e1bf5fc3fade996d1a1",
+ "notes": "Свайпы, широкие и длинные ноты; Виртуоз сложнее.",
  "windows": {
-  "version": "2.0.4",
-  "url": "https://github.com/Drakkkkon/maymani/raw/archives/allegro/Allegro_2.0.4_Windows.zip",
-  "size": 52360540,
-  "sha256": "9e00e37d798023d1c08a12f077c534a234f1aa452be3469851dfcc43801b08d2"
+  "version": "2.0.5",
+  "url": "https://github.com/Drakkkkon/maymani/raw/archives/allegro/Allegro_2.0.5_Windows.zip",
+  "size": 52365065,
+  "sha256": "02d9f2d43dd5dba7c0354cf5a8cb0d48f2d3bda81f4fbc4fe1e483e0a5aaad46"
  }
 }
