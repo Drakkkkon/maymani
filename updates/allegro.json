@@ -1,9 +1,9 @@
 {
- "version": "1.9.1",
- "versionCode": 10901,
- "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/allegro/Allegro_v1.9.1.apk",
- "sha256": "5d19e7a7ebc1de6bc921944c64c33a9badc1e43c69a406159ea9ec5c41f84565",
- "notes": "Пять уровней, +227 произведений, редактор, 4/6/7 дорожек.",
+ "version": "2.0.0",
+ "versionCode": 20000,
+ "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/allegro/Allegro_2.0.0.apk",
+ "sha256": "59fc5685f4db6767b32458eb7683bd39a666236fe1772410c0420d40110ef0c0",
+ "notes": "Аллегро на Godot: основная версия, портреты композиторов.",
  "windows": {
   "version": "1.6.0",
   "url": "https://github.com/Drakkkkon/maymani/raw/archives/allegro/Allegro_v1.6.0_Windows.zip",
