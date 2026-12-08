@@ -1,9 +1,9 @@
 {
- "version": "2.0.0",
- "versionCode": 20000,
- "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/allegro/Allegro_2.0.0.apk",
- "sha256": "59fc5685f4db6767b32458eb7683bd39a666236fe1772410c0420d40110ef0c0",
- "notes": "Аллегро на Godot: основная версия, портреты композиторов.",
+ "version": "2.0.1",
+ "versionCode": 20001,
+ "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/allegro/Allegro_2.0.1.apk",
+ "sha256": "4edf2f2158fd40de6c2431a86f8a67d508bdc44f2006896ef0eb006d50698689",
+ "notes": "Новый дизайн «Концертный зал», иконка с Бетховеном.",
  "windows": {
   "version": "1.6.0",
   "url": "https://github.com/Drakkkkon/maymani/raw/archives/allegro/Allegro_v1.6.0_Windows.zip",
