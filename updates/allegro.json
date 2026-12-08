@@ -1,13 +1,13 @@
 {
- "version": "2.0.1",
- "versionCode": 20001,
- "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/allegro/Allegro_2.0.1.apk",
- "sha256": "4edf2f2158fd40de6c2431a86f8a67d508bdc44f2006896ef0eb006d50698689",
- "notes": "Новый дизайн «Концертный зал», иконка с Бетховеном.",
+ "version": "2.0.2",
+ "versionCode": 20002,
+ "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/allegro/Allegro_2.0.2.apk",
+ "sha256": "f5b6d74d996c89341842fd40843d00c5287930ac0e3ce57091bd1279e55688e0",
+ "notes": "Золотая перспектива, проверка обновлений, доступ в интернет.",
  "windows": {
-  "version": "1.6.0",
-  "url": "https://github.com/Drakkkkon/maymani/raw/archives/allegro/Allegro_v1.6.0_Windows.zip",
-  "size": 114414726,
-  "sha256": "a4c761a00ceaf6838b6dd70f970d0bf240176f7e0ff759baf4ae7ee3cfb2bc70"
+  "version": "2.0.2",
+  "url": "https://github.com/Drakkkkon/maymani/raw/archives/allegro/Allegro_2.0.2_Windows.zip",
+  "size": 52358174,
+  "sha256": "a3e46b90c61cda98b3d36f58f031cc273d978fde6194457b6898561b9b9caaae"
  }
 }
