@@ -1,13 +1,13 @@
 {
- "version": "2.0.5",
- "versionCode": 20005,
- "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/allegro/Allegro_2.0.5.apk",
- "sha256": "fc40f4f7edca766caec90b3a5ce9c6aef930bb366c9e7e1bf5fc3fade996d1a1",
- "notes": "Свайпы, широкие и длинные ноты; Виртуоз сложнее.",
+ "version": "2.0.6",
+ "versionCode": 20006,
+ "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/allegro/Allegro_2.0.6.apk",
+ "sha256": "3dfbe546dbd6cc759bcb05b66dfdb2a31722e5c36e6d6de5bcf12f798f108b0f",
+ "notes": "Ноты как в Pianista: глиссандо-цепочки, двойные, длинные.",
  "windows": {
-  "version": "2.0.5",
-  "url": "https://github.com/Drakkkkon/maymani/raw/archives/allegro/Allegro_2.0.5_Windows.zip",
-  "size": 52365065,
-  "sha256": "02d9f2d43dd5dba7c0354cf5a8cb0d48f2d3bda81f4fbc4fe1e483e0a5aaad46"
+  "version": "2.0.6",
+  "url": "https://github.com/Drakkkkon/maymani/raw/archives/allegro/Allegro_2.0.6_Windows.zip",
+  "size": 52365727,
+  "sha256": "87df3dfb6da09df4f6bd7abbe5812b75e3dbd5b68816aa28ef947080539df901"
  }
 }
