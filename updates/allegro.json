@@ -1,13 +1,13 @@
 {
- "version": "2.0.7",
- "versionCode": 20007,
- "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/allegro/Allegro_2.0.7.apk",
- "sha256": "f2d207ee296d527959882b7551258f2bc0de84f9f66f9e5e6e2234581c1ce219",
- "notes": "Плейлист Pianista и 20 новых произведений.",
+ "version": "2.0.8",
+ "versionCode": 20008,
+ "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/allegro/Allegro_2.0.8.apk",
+ "sha256": "7de913aafde812cfc880e07613bd852bf2eba2d75659d200fab14e530870708f",
+ "notes": "Ещё 22 произведения.",
  "windows": {
-  "version": "2.0.7",
-  "url": "https://github.com/Drakkkkon/maymani/raw/archives/allegro/Allegro_2.0.7_Windows.zip",
-  "size": 53225663,
-  "sha256": "b2dfba5ccbba6d5e82d01139f2b2aef2aea24046425828c12835776216f5865c"
+  "version": "2.0.8",
+  "url": "https://github.com/Drakkkkon/maymani/raw/archives/allegro/Allegro_2.0.8_Windows.zip",
+  "size": 53792405,
+  "sha256": "a361824ce78acf697cea8bb3e8807cde23546ab4b65f518d43825c70326d24fb"
  }
 }
