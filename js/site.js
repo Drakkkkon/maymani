@@ -14,7 +14,7 @@
   /* Архивы лежат в ветке archives этого репозитория на GitHub: кнопка «Скачать» — обычная ссылка, вход никуда не нужен (2.6.0).
      Закрытый архив с ключами Android — только на Google Диске, туда ведёт простая ссылка. */
   function fileOf(v) { return v.bundle || v.file; }
-  function urlOf(v) { return H.archives.base + v.path.split('/').map(encodeURIComponent).join('/'); }
+  function urlOf(v) { if (v.url) return v.url; return H.archives.base + v.path.split('/').map(encodeURIComponent).join('/'); }
 
   /* ======================= Карточка версии ======================= */
   function dlHtml(v) {
