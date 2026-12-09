@@ -9653,8 +9653,8 @@ window.HUB = {
      ],
      "file": "Allegro_2.3.0_Windows.zip",
      "path": "allegro/Allegro_2.3.0_Windows.zip",
-     "size": 89557420,
-     "sha256": "02dcc92ae1edcdc04b9b881b400c1889db15bbba7ab1d9ea58fc45d2cf01640d"
+     "size": 89557058,
+     "sha256": "8874e1ec507d3235eff29922bf98ea7eb93488384ea2b76aa844d6a033b4358a"
     },
     {
      "v": "2.0.8",
