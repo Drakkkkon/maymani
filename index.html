@@ -4,14 +4,39 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Мое_Сайты</title>
-<meta name="description" content="Все версии моих программ: журнал изменений и скачивание с Google Диска">
+<meta name="description" content="Мои сайты, приложения и версии картинга ToadMeet">
 <link rel="icon" href="icons/hub.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/site.css?v=2.70.0-1">
 </head>
 <body>
 <div class="wrap" id="app"><noscript>Для страницы нужен JavaScript.</noscript></div>
+<template id="toadmeet-links">
+<section id="toadmeet" aria-labelledby="toadmeet-title">
+  <h2 id="toadmeet-title">Место встречи отжабить нельзя</h2>
+  <p>Онлайн-картинг для 2–4 игроков на Windows. Для скачивания войдите в GitHub с аккаунта, у которого есть доступ к приватному репозиторию ToadMeet.</p>
+  <ul class="progs links">
+    <li>
+      <a class="prog" href="https://github.com/Drakkkkon/ToadMeet/releases/tag/v0.2.0">
+        <span aria-hidden="true">0.2.0</span>
+        <span><b>Рыцарь и его карт</b><span class="s">Новая модель и анимации · ZIP для Windows x64</span></span>
+        <span class="go" aria-hidden="true">↗</span>
+      </a>
+    </li>
+    <li>
+      <a class="prog" href="https://github.com/Drakkkkon/ToadMeet/releases/tag/v0.1.0">
+        <span aria-hidden="true">0.1.0</span>
+        <span><b>Онлайн-картинг</b><span class="s">Первая версия с комнатами по коду · ZIP для Windows x64</span></span>
+        <span class="go" aria-hidden="true">↗</span>
+      </a>
+    </li>
+  </ul>
+</section>
+</template>
 <script src="js/data.js?v=2.70.0-1"></script>
 <script src="js/site.js?v=2.70.0-1"></script>
-<script>Hub.renderIndex();</script>
+<script>
+Hub.renderIndex();
+document.querySelector('#app footer').before(document.getElementById('toadmeet-links').content);
+</script>
 </body>
 </html>
