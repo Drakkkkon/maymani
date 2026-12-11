@@ -38,9 +38,10 @@ function home() {
   const list = data.programs.filter((p) => p.site && (!q || (p.name + ' ' + (p.siteBlurb || '') + ' ' + (SHORT[p.id] || '')).toLowerCase().includes(q)));
   return head('Мои сайты', 'Нажмите на карточку — сайт откроется прямо в программе') + '<div class="tiles">' + list.map((p) => {
     const v = p.versions[0] || {};
-    return '<button type="button" class="card tile" data-open="' + esc(p.id) + '"><span class="top"><img src="' + esc(icon(p)) + '" alt=""><span>' + esc(v.v === '—' ? '' : v.v) + '</span></span><b>' + esc(p.name) + '</b><span class="d">' + esc(SHORT[p.id] || p.siteBlurb || '') + '</span></button>';
+    return '<button type="button" class="card tile" data-open="' + esc(p.id) + '"><span class="top"><span class="ico"><img src="' + esc(icon(p)) + '" alt=""></span><span class="vb">' + esc(v.v === '—' ? '' : 'v' + v.v) + '</span></span><b>' + esc(p.name) + '</b><span class="d">' + esc(SHORT[p.id] || p.siteBlurb || '') + '</span><span class="go">Открыть сайт ›</span></button>';
   }).join('') + '</div>' + (list.length ? '' : '<p class="sub">Среди сайтов ничего не найдено. Версии ищутся в разделах APK, Сайты и Windows.</p>');
 }
+const shots = (v) => (v.shots && v.shots.length ? '<div class="shots">' + v.shots.slice(0, 4).map((s) => '<button type="button" class="shot card" title="' + esc(s.cap) + '" data-url="' + esc(SITE + s.src) + '"><img src="' + esc(SITE + s.src) + '" alt="' + esc(s.cap) + '" loading="lazy"></button>').join('') + '</div>' : '');
 function fileCell(v) {
   if (v.private) return '<button type="button" class="btn" data-url="' + esc(data.driveFolder.url) + '">Открыть на Диске</button>';
   if (!v.file || v.missing || !v.path) return '<span>Нет архива</span>';
@@ -63,7 +64,7 @@ function section(id) {
       return '<div class="ver"><div class="t"><b>' + esc(v.v && v.v !== '—' ? v.v : v.name || 'Без номера') + '</b>' + esc([date(v.date), v.time].filter(Boolean).join(', ')) +
         '<ul>' + (full ? items : items.slice(0, 1)).map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>' +
         (items.length > 1 ? '<button type="button" class="more" data-more="' + esc(k) + '">' + (full ? 'Свернуть' : 'Ещё ' + (items.length - 1)) + '</button>' : '') +
-        '</div><div class="dl">' + fileCell(v) + '</div></div>';
+        shots(v) + '</div><div class="dl">' + fileCell(v) + '</div></div>';
     }).join('');
     return '<details class="card" data-group="' + esc(key) + '"' + (open ? ' open' : '') + '><summary><img src="' + esc(icon(p)) + '" alt=""><b>' + esc(p.name) + '</b><span>' + plural(list.length) + '</span></summary>' + rows + '</details>';
   }).join('');

@@ -4,6 +4,8 @@ Unicode true
 !include "nsDialogs.nsh"
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
+!insertmacro GetFileName
+!insertmacro un.GetFileName
 
 !define APP "Мое_Сайты"
 !define EXE "Moe_Sayty.exe"
@@ -42,6 +44,12 @@ Var Update
 Var IconHandle
 Var TitleFont
 
+Page custom WelcomeShow
+!define MUI_PAGE_HEADER_TEXT "Папка установки"
+!define MUI_PAGE_HEADER_SUBTEXT "Программа ставится только для вас, права администратора не нужны"
+!define MUI_DIRECTORYPAGE_TEXT_TOP "Мое_Сайты будет установлено в эту папку. Чтобы выбрать другую, нажмите «Обзор». Программа всегда ставится в подпапку Moe_Sayty."
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE DirLeave
+!insertmacro MUI_PAGE_DIRECTORY
 Page custom OptionsShow OptionsLeave
 !define MUI_PAGE_HEADER_TEXT "Устанавливаю…"
 !define MUI_PAGE_HEADER_SUBTEXT "Копирую файлы"
@@ -53,6 +61,12 @@ Page custom FinishShow FinishLeave
 
 Function .onInit
   StrCpy $INSTDIR "$LOCALAPPDATA\Programs\Moe_Sayty"
+  ; обновление ставится туда же, где программа уже стоит
+  ReadRegStr $0 HKCU "${UNKEY}" "InstallLocation"
+  ${If} $0 != ""
+  ${AndIf} ${FileExists} "$0\${EXE}"
+    StrCpy $INSTDIR "$0"
+  ${EndIf}
   StrCpy $Desk 1
   StrCpy $Menu 1
   StrCpy $Auto 0
@@ -71,6 +85,30 @@ Function .onInit
       StrCpy $Auto 1
     ${EndIf}
   ${EndIf}
+FunctionEnd
+
+; папка всегда оканчивается на Moe_Sayty: так удаление программы не заденет чужие файлы
+Function DirLeave
+  ${GetFileName} "$INSTDIR" $0
+  ${If} $0 != "Moe_Sayty"
+    StrCpy $INSTDIR "$INSTDIR\Moe_Sayty"
+  ${EndIf}
+FunctionEnd
+
+Function WelcomeShow
+  !insertmacro MUI_HEADER_TEXT "${APP}" "Версия ${VERSION}"
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\app.ico" "${ICON}"
+  nsDialogs::Create 1018
+  Pop $0
+  SetCtlColors $0 "" "FFFFFF"
+  StrCpy $R0 "Установка ${APP}"
+  StrCpy $R1 "Мои игры и программы: версии, APK и сборки для Windows."
+  Call BigTitle
+  ${NSD_CreateLabel} 24u 92u 270u 24u "Нажмите «Далее», чтобы выбрать папку и параметры."
+  Pop $0
+  SetCtlColors $0 "5D5A66" "FFFFFF"
+  nsDialogs::Show
 FunctionEnd
 
 Function BigTitle
@@ -220,7 +258,8 @@ Section "Uninstall"
   DeleteRegValue HKCU "${RUNKEY}" "Moe_Sayty"
   DeleteRegKey HKCU "${UNKEY}"
   ; удаляем только свою папку
-  ${If} $INSTDIR == "$LOCALAPPDATA\Programs\Moe_Sayty"
+  ${un.GetFileName} "$INSTDIR" $0
+  ${If} $0 == "Moe_Sayty"
     RMDir /r "$INSTDIR"
   ${EndIf}
 SectionEnd

@@ -1,7 +1,7 @@
 {
   "name": "moe-sayty",
   "productName": "Мое_Сайты",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Все мои сайты и версии программ",
   "author": "Drakkkkon",
   "main": "main.js"

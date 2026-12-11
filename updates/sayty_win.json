@@ -1,10 +1,11 @@
 {
- "version": "1.0.0",
- "date": "4 декабря 2026",
- "url": "https://github.com/Drakkkkon/maymani/raw/archives/hub/Moe_Sayty_Setup_1.0.0.exe",
- "size": 108759907,
- "sha256": "3a1f922e8b4519369c7073618bdba0514b1b33ea70a87fe542be628ffb044075",
+ "version": "1.1.0",
+ "date": "12 декабря 2026",
+ "url": "https://github.com/Drakkkkon/maymani/raw/archives/hub/Moe_Sayty_Setup_1.1.0.exe",
+ "size": 108820158,
+ "sha256": "9297b178cfb6ee1cef509ce0a88b5e3f2527001fcc5efe7f2ac7d727e7918dd2",
  "notes": [
-  "Первая версия программы для Windows."
+  "Новый вид в стиле Windows 11: карточки программ, снимки экрана в списке версий.",
+  "Новый мастер установки."
  ]
 }
