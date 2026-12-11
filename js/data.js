@@ -1,8 +1,8 @@
 // Данные сайта «Мое_Сайты»: программы, версии, журналы. Архивы лежат в ветке archives этого же репозитория (кнопки «Скачать» ведут туда).
 window.HUB ={
  "title": "Мое_Сайты",
- "version": "2.73.0",
- "date": "2026-12-10",
+ "version": "2.74.0",
+ "date": "2026-12-12",
  "driveFolder": {
   "name": "МайМани",
   "url": "https://drive.google.com/drive/folders/1_d8Jh8lwrvkQAbSxkxoCZcSa16lGcpkn"
@@ -12976,6 +12976,408 @@ window.HUB ={
      "path": "allegro/Allegro_v1.0.0_Windows.zip",
      "size": 104221214,
      "sha256": "f9072a0bb24c569a430f5db4a939b4a8b76a5480f124f11180335f158c35b084"
+    }
+   ]
+  },
+  {
+   "id": "medieval",
+   "name": "Medieval Idle",
+   "page": "medieval.html",
+   "icon": "icons/medieval.png",
+   "site": null,
+   "blurb": "Idle-RPG в средневековье в стиле книжной гравюры XIX века, для Android и Windows: ремёсла, поход по карте, эпифании, управляющие, библиотека исследований, башня, гильдии, династия. Время вне игры засчитывается полностью.",
+   "siteBlurb": null,
+   "groups": {
+    "android": "Приложение Android",
+    "win": "Программа для Windows 10/11",
+    "full": "Исходники (открываются в Godot)"
+   },
+   "versions": [
+    {
+     "v": "2.0.0",
+     "name": "Medieval Idle 2.0.0 для Android",
+     "date": "2026-12-12",
+     "time": "00:34",
+     "group": "android",
+     "kind": "apk",
+     "items": [
+      "Версия для ПК: окно 1280×720 и больше, тёмное меню слева, шесть цветов (пергамент, тушь, киноварь, ультрамарин, позолота), крупный шрифт, F11 — полный экран, 1–4 — страницы.",
+      "Вся графика перерисована в Gemini в стиле книжной гравюры XIX века: крепость, заставка, около 36 иконок, 9 клеток карты.",
+      "Время вне игры засчитывается на 100% и без ограничения (три дня считаются примерно за секунду).",
+      "Управление: Староста, Мастер горна, Казначей, Капитан и Летописец медленно растут часами и работают сами, в том числе вне игры.",
+      "Новые страницы: Библиотека (12 исследований), Башня, Гильдии, Снаряжение, Бестиарий, Караваны, Алхимия, Династия, Сезоны, Журнал.",
+      "Цены и сила врагов — первые прикидки, будут подстраиваться.",
+      "На телефоне новые страницы версии 2.0 пока не открываются (только ПК), новая палитра и графика уже есть.",
+      "APK подписан отладочным ключом. Проверено у Claude на Linux (запуск, скриншоты); на телефоне и на Windows у Claude не запускалось."
+     ],
+     "shots": [
+      {
+       "src": "shots/medieval-2.0.0-5.jpg",
+       "cap": "Снимок экрана"
+      }
+     ],
+     "file": "MedievalIdle_v2.0.0_Android.apk",
+     "path": "medieval/MedievalIdle_v2.0.0_Android.apk",
+     "size": 59686811,
+     "sha256": "7987fd7b2d2f7f4042670fb94dbad70492f5fc76fbd2d739c2870fec0e0d6188"
+    },
+    {
+     "v": "2.0.0",
+     "name": "Medieval Idle 2.0.0 для Windows",
+     "date": "2026-12-12",
+     "time": "00:34",
+     "group": "win",
+     "kind": "exe",
+     "items": [
+      "Распаковать zip и открыть MedievalIdle.exe, ставить ничего не нужно.",
+      "Версия для ПК: окно 1280×720 и больше, тёмное меню слева, шесть цветов (пергамент, тушь, киноварь, ультрамарин, позолота), крупный шрифт, F11 — полный экран, 1–4 — страницы.",
+      "Вся графика перерисована в Gemini в стиле книжной гравюры XIX века: крепость, заставка, около 36 иконок, 9 клеток карты.",
+      "Exe не подписан, Windows может предупредить о неизвестном издателе. Проверено у Claude на Linux (запуск, скриншоты); на телефоне и на Windows у Claude не запускалось."
+     ],
+     "shots": [
+      {
+       "src": "shots/medieval-2.0.0-1.jpg",
+       "cap": "Снимок экрана (ПК)"
+      },
+      {
+       "src": "shots/medieval-2.0.0-2.jpg",
+       "cap": "Снимок экрана (ПК)"
+      },
+      {
+       "src": "shots/medieval-2.0.0-3.jpg",
+       "cap": "Снимок экрана (ПК)"
+      },
+      {
+       "src": "shots/medieval-2.0.0-4.jpg",
+       "cap": "Снимок экрана (ПК)"
+      }
+     ],
+     "file": "MedievalIdle_v2.0.0_Windows.zip",
+     "path": "medieval/MedievalIdle_v2.0.0_Windows.zip",
+     "size": 38077917,
+     "sha256": "0562653b18df0254432a769ca04c692106109653e3bd0013fa224ddd725e0c9d"
+    },
+    {
+     "v": "2.0.0",
+     "name": "Исходники 2.0.0 (проект Godot 4.4)",
+     "date": "2026-12-12",
+     "time": "00:34",
+     "group": "full",
+     "kind": "proj",
+     "items": [
+      "Полный проект Godot 4.4.1: открыть project.godot. Также в репозитории Drakkkkon/Medieval_Idle."
+     ],
+     "shots": [
+      {
+       "src": "shots/medieval-2.0.0-1.jpg",
+       "cap": "Снимок экрана"
+      }
+     ],
+     "file": "MedievalIdle_v2.0.0_source.zip",
+     "path": "medieval/MedievalIdle_v2.0.0_source.zip",
+     "size": 4668389,
+     "sha256": "eb542245761a4b6c487c22cdd83c6f75449453fc9ce233167fd1c7bd5c8a9fb7"
+    },
+    {
+     "v": "1.4.0",
+     "name": "Medieval Idle 1.4.0 для Android",
+     "date": "2026-12-11",
+     "time": "23:45",
+     "group": "android",
+     "kind": "apk",
+     "items": [
+      "Офлайн-запас 8 часов, эхо 5%, доп. партия эссенции 10%, хроматические руны 5%.",
+      "Дар казны раз в 16 часов и «Разведка границ» (10 минут в пути, откат 90 минут) — страница «Поручения».",
+      "Трансценденция при Торговле 25+: звёзды, каждая +10% к опыту и добыче навсегда.",
+      "Очарование лучников (до 40%), сохранение текстом через буфер обмена.",
+      "Новые иконки из Gemini: звезда, сундук, компас; три новых достижения.",
+      "APK подписан отладочным ключом. Проверено у Claude на Linux (запуск, скриншоты); на телефоне и на Windows у Claude не запускалось."
+     ],
+     "shots": [
+      {
+       "src": "shots/medieval-1.4.0-1.jpg",
+       "cap": "Снимок экрана"
+      },
+      {
+       "src": "shots/medieval-1.4.0-4.jpg",
+       "cap": "Снимок экрана"
+      }
+     ],
+     "file": "MedievalIdle_v1.4.0_Android.apk",
+     "path": "medieval/MedievalIdle_v1.4.0_Android.apk",
+     "size": 58225322,
+     "sha256": "893c58363ca5d05e83cdd5d25c183e65f304dc329256e984e8d7750d66598285"
+    },
+    {
+     "v": "1.4.0",
+     "name": "Medieval Idle 1.4.0 для Windows",
+     "date": "2026-12-11",
+     "time": "23:45",
+     "group": "win",
+     "kind": "exe",
+     "items": [
+      "Распаковать zip и открыть MedievalIdle.exe, ставить ничего не нужно.",
+      "Офлайн-запас 8 часов, эхо 5%, доп. партия эссенции 10%, хроматические руны 5%.",
+      "Дар казны раз в 16 часов и «Разведка границ» (10 минут в пути, откат 90 минут) — страница «Поручения».",
+      "Exe не подписан, Windows может предупредить о неизвестном издателе. Проверено у Claude на Linux (запуск, скриншоты); на телефоне и на Windows у Claude не запускалось."
+     ],
+     "shots": [
+      {
+       "src": "shots/medieval-1.4.0-1.jpg",
+       "cap": "Снимок экрана"
+      },
+      {
+       "src": "shots/medieval-1.4.0-2.jpg",
+       "cap": "Снимок экрана"
+      }
+     ],
+     "file": "MedievalIdle_v1.4.0_Windows.zip",
+     "path": "medieval/MedievalIdle_v1.4.0_Windows.zip",
+     "size": 35907020,
+     "sha256": "67390d967f01487cfd4e8469ddb212b67a10697f78d00cbb448978fbc6ddafe5"
+    },
+    {
+     "v": "1.4.0",
+     "name": "Исходники 1.4.0 (проект Godot 4.4)",
+     "date": "2026-12-11",
+     "time": "23:45",
+     "group": "full",
+     "kind": "proj",
+     "items": [
+      "Полный проект Godot 4.4.1: открыть project.godot. Также в репозитории Drakkkkon/Medieval_Idle."
+     ],
+     "shots": [
+      {
+       "src": "shots/medieval-1.4.0-1.jpg",
+       "cap": "Снимок экрана"
+      }
+     ],
+     "file": "MedievalIdle_v1.4.0_source.zip",
+     "path": "medieval/MedievalIdle_v1.4.0_source.zip",
+     "size": 1509749,
+     "sha256": "a2267adfff091608e526a9a6e56c59859a8587e1a995d1ccc4c3c9563fe3082a"
+    },
+    {
+     "v": "1.3.0",
+     "name": "Medieval Idle 1.3.0 для Android",
+     "date": "2026-12-11",
+     "time": "23:37",
+     "group": "android",
+     "kind": "apk",
+     "items": [
+      "Страницы Эпифании, Достижения и Книга учёта, кнопки-медальоны на странице замка.",
+      "Анимации: появление страниц, нажатия, всплывающие цифры, вспышки.",
+      "Входят изменения 1.2 (отдельной сборки 1.2 не сохранилось): шестерёнка настроек, лесной гекс, песочные часы, ночной бонус ×1,2, бонус эссенции.",
+      "APK подписан отладочным ключом. Проверено у Claude на Linux (запуск, скриншоты); на телефоне и на Windows у Claude не запускалось."
+     ],
+     "shots": [
+      {
+       "src": "shots/medieval-1.3.0-1.jpg",
+       "cap": "Снимок экрана"
+      },
+      {
+       "src": "shots/medieval-1.3.0-4.jpg",
+       "cap": "Снимок экрана"
+      }
+     ],
+     "file": "MedievalIdle_v1.3.0_Android.apk",
+     "path": "medieval/MedievalIdle_v1.3.0_Android.apk",
+     "size": 58142208,
+     "sha256": "b4cd880e77307bf63afeb3b350ccd217bc59b22282a5505344568d8de4d57bf2"
+    },
+    {
+     "v": "1.3.0",
+     "name": "Medieval Idle 1.3.0 для Windows",
+     "date": "2026-12-11",
+     "time": "23:37",
+     "group": "win",
+     "kind": "exe",
+     "items": [
+      "Распаковать zip и открыть MedievalIdle.exe, ставить ничего не нужно.",
+      "Страницы Эпифании, Достижения и Книга учёта, кнопки-медальоны на странице замка.",
+      "Анимации: появление страниц, нажатия, всплывающие цифры, вспышки.",
+      "Exe не подписан, Windows может предупредить о неизвестном издателе. Проверено у Claude на Linux (запуск, скриншоты); на телефоне и на Windows у Claude не запускалось."
+     ],
+     "shots": [
+      {
+       "src": "shots/medieval-1.3.0-1.jpg",
+       "cap": "Снимок экрана"
+      },
+      {
+       "src": "shots/medieval-1.3.0-2.jpg",
+       "cap": "Снимок экрана"
+      }
+     ],
+     "file": "MedievalIdle_v1.3.0_Windows.zip",
+     "path": "medieval/MedievalIdle_v1.3.0_Windows.zip",
+     "size": 35825746,
+     "sha256": "b2a03f0a49bbdf69bce6d4ff212c6a5270be052da9672c84e0fedbe2a140b3a0"
+    },
+    {
+     "v": "1.3.0",
+     "name": "Исходники 1.3.0 (проект Godot 4.4)",
+     "date": "2026-12-11",
+     "time": "23:37",
+     "group": "full",
+     "kind": "proj",
+     "items": [
+      "Полный проект Godot 4.4.1: открыть project.godot. Также в репозитории Drakkkkon/Medieval_Idle."
+     ],
+     "shots": [
+      {
+       "src": "shots/medieval-1.3.0-1.jpg",
+       "cap": "Снимок экрана"
+      }
+     ],
+     "file": "MedievalIdle_v1.3.0_source.zip",
+     "path": "medieval/MedievalIdle_v1.3.0_source.zip",
+     "size": 1405984,
+     "sha256": "c569e5c59e2aaf1fac02dc54d78543edc8f12b199c425d6f50dcf2f1f2760548"
+    },
+    {
+     "v": "1.1.0",
+     "name": "Medieval Idle 1.1.0 для Android",
+     "date": "2026-12-11",
+     "time": "18:36",
+     "group": "android",
+     "kind": "apk",
+     "items": [
+      "Механика занятий: одно активное умение, связь со вторым, фоновые ремёсла растут сами.",
+      "Постройки, рубежи каждые 10 уровней, страница настроек, графика сжата под экраны HD+.",
+      "Кликер убран.",
+      "APK подписан отладочным ключом. Проверено у Claude на Linux (запуск, скриншоты); на телефоне и на Windows у Claude не запускалось."
+     ],
+     "shots": [
+      {
+       "src": "shots/medieval-1.1.0-1.jpg",
+       "cap": "Снимок экрана"
+      }
+     ],
+     "file": "MedievalIdle_v1.1.0_Android.apk",
+     "path": "medieval/MedievalIdle_v1.1.0_Android.apk",
+     "size": 65909192,
+     "sha256": "79b9fc84e66f30a2a1dc3acf3e8b98a9655c12a8c22e5b42417f8aa545a57e8b"
+    },
+    {
+     "v": "1.1.0",
+     "name": "Medieval Idle 1.1.0 для Windows",
+     "date": "2026-12-11",
+     "time": "18:36",
+     "group": "win",
+     "kind": "exe",
+     "items": [
+      "Распаковать zip и открыть MedievalIdle.exe, ставить ничего не нужно.",
+      "Механика занятий: одно активное умение, связь со вторым, фоновые ремёсла растут сами.",
+      "Постройки, рубежи каждые 10 уровней, страница настроек, графика сжата под экраны HD+.",
+      "Exe не подписан, Windows может предупредить о неизвестном издателе. Проверено у Claude на Linux (запуск, скриншоты); на телефоне и на Windows у Claude не запускалось."
+     ],
+     "shots": [
+      {
+       "src": "shots/medieval-1.1.0-1.jpg",
+       "cap": "Снимок экрана"
+      },
+      {
+       "src": "shots/medieval-1.1.0-2.jpg",
+       "cap": "Снимок экрана"
+      }
+     ],
+     "file": "MedievalIdle_v1.1.0_Windows.zip",
+     "path": "medieval/MedievalIdle_v1.1.0_Windows.zip",
+     "size": 43555974,
+     "sha256": "1c1e9a94642a24e0fc5726a805ce8d2ae48c8e5091ab3d6186e0c48541a80e38"
+    },
+    {
+     "v": "1.1.0",
+     "name": "Исходники 1.1.0 (проект Godot 4.4)",
+     "date": "2026-12-11",
+     "time": "18:36",
+     "group": "full",
+     "kind": "proj",
+     "items": [
+      "Полный проект Godot 4.4.1: открыть project.godot. Также в репозитории Drakkkkon/Medieval_Idle."
+     ],
+     "shots": [
+      {
+       "src": "shots/medieval-1.1.0-1.jpg",
+       "cap": "Снимок экрана"
+      }
+     ],
+     "file": "MedievalIdle_v1.1.0_source.zip",
+     "path": "medieval/MedievalIdle_v1.1.0_source.zip",
+     "size": 10729129,
+     "sha256": "80ef57a04d25fc5020f02c3dda9f99361ec18747bd4eda2bee1a7006b3f7a695"
+    },
+    {
+     "v": "1.0.0",
+     "name": "Medieval Idle 1.0.0 для Android",
+     "date": "2026-12-11",
+     "time": "18:23",
+     "group": "android",
+     "kind": "apk",
+     "items": [
+      "Первая версия: idle-игра на Godot 4.4 в стиле гравюры.",
+      "Замок, ремёсла, поход по карте из гексов, рынок; ресурсы растут сами.",
+      "APK подписан отладочным ключом. Проверено у Claude на Linux (запуск, скриншоты); на телефоне и на Windows у Claude не запускалось."
+     ],
+     "shots": [
+      {
+       "src": "shots/medieval-1.0.0-1.jpg",
+       "cap": "Снимок экрана"
+      }
+     ],
+     "file": "MedievalIdle_v1.0.0_Android.apk",
+     "path": "medieval/MedievalIdle_v1.0.0_Android.apk",
+     "size": 65909192,
+     "sha256": "6fa0d3855f30866138a3adde0cd38184ed851f9c1f364ec589c12174e55b6332"
+    },
+    {
+     "v": "1.0.0",
+     "name": "Medieval Idle 1.0.0 для Windows",
+     "date": "2026-12-11",
+     "time": "18:23",
+     "group": "win",
+     "kind": "exe",
+     "items": [
+      "Распаковать zip и открыть MedievalIdle.exe, ставить ничего не нужно.",
+      "Первая версия: idle-игра на Godot 4.4 в стиле гравюры.",
+      "Замок, ремёсла, поход по карте из гексов, рынок; ресурсы растут сами.",
+      "Exe не подписан, Windows может предупредить о неизвестном издателе. Проверено у Claude на Linux (запуск, скриншоты); на телефоне и на Windows у Claude не запускалось."
+     ],
+     "shots": [
+      {
+       "src": "shots/medieval-1.0.0-1.jpg",
+       "cap": "Снимок экрана"
+      },
+      {
+       "src": "shots/medieval-1.0.0-2.jpg",
+       "cap": "Снимок экрана"
+      }
+     ],
+     "file": "MedievalIdle_v1.0.0_Windows.zip",
+     "path": "medieval/MedievalIdle_v1.0.0_Windows.zip",
+     "size": 43555980,
+     "sha256": "703a540d5efb103bfcc30e8394cebd0acfbbffbe1ad1ee637d85f389dff0b9a4"
+    },
+    {
+     "v": "1.0.0",
+     "name": "Исходники 1.0.0 (проект Godot 4.4)",
+     "date": "2026-12-11",
+     "time": "18:23",
+     "group": "full",
+     "kind": "proj",
+     "items": [
+      "Полный проект Godot 4.4.1: открыть project.godot. Также в репозитории Drakkkkon/Medieval_Idle."
+     ],
+     "shots": [
+      {
+       "src": "shots/medieval-1.0.0-1.jpg",
+       "cap": "Снимок экрана"
+      }
+     ],
+     "file": "MedievalIdle_v1.0.0_source.zip",
+     "path": "medieval/MedievalIdle_v1.0.0_source.zip",
+     "size": 10727208,
+     "sha256": "cbad87939cd55da9168907fc6d49df15321f93bd3d14963c7fc5f8b3536a3f2d"
     }
    ]
   }
