@@ -219,19 +219,20 @@ func sync() -> void:
 var busy_sync := false
 
 # ---------------------------------------------------------------- updates
-func check_update() -> void:
+func check_update() -> bool:
 	var r := await _http(update_url, HTTPClient.METHOD_GET)
 	if r.code != 200 or not (r.data is Dictionary):
-		return
+		return false
 	var d: Dictionary = r.data
 	var win := OS.has_feature("windows")
 	var info: Dictionary = d.get("windows", {}) if win else d
 	if info.is_empty() or not info.has("url"):
-		return
+		return true
 	var code := int(info.get("versionCode", d.get("versionCode", 0)))
 	if code > G.VERSION_CODE:
 		update_info = {"version": str(info.get("version", d.get("version", ""))), "url": str(info.url), "notes": str(d.get("notes", "")), "size": int(info.get("size", 0))}
 		update_found.emit(update_info)
+	return true
 
 func open_update() -> void:
 	if update_info.has("url"):

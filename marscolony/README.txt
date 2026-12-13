@@ -26,7 +26,7 @@
   Android: ссылка на APK, скачивается через браузер, ставится поверх (подпись должна быть та же!). Windows: ссылка на zip с .exe.
 - Новая версия: поднять VERSION и VERSION_CODE в scripts/G.gd и version/code, version/name в export_presets.cfg,
   собрать (Godot 4.7.2, шаблоны экспорта), создать релиз marscolony-vX.Y.Z в этом репозитории
-  (Releases → Draft a new release), приложить Mars-Colony-Android.apk и Mars-Colony-Windows.zip, затем обновить updates/marscolony.json
+  (Releases → Draft a new release), приложить Mars-Colony-Android.apk и Mars-Colony-Windows.zip (внутри Mars-Colony.exe), затем обновить updates/marscolony.json
   (versionCode, version, url, sha256, notes; для Windows — блок windows).
 
 Сборка

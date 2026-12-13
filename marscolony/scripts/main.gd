@@ -93,6 +93,7 @@ func _ready() -> void:
 	add_child(cloud)
 	cloud.setup(self)
 	cloud.remote_newer.connect(func(): get_tree().reload_current_scene())
+	ui.bind_cloud(cloud)
 	load_local()
 	if "--shot" in ua:
 		_shot_run()

@@ -60,6 +60,17 @@ var last_types := {}
 var last_order := []
 var last_ore := 0.0
 var settings: SettingsUI = null
+var cloud: Cloud = null
+var pill: PanelContainer
+var pill_txt: Label
+var pill_btn: Button
+var upd_dim: ColorRect
+var upd_sheet: PanelContainer
+var u_title: Label
+var u_cur: Label
+var u_notes: Label
+var u_info: Label
+var upd_dismissed := false
 
 func sb(bg: Color, border: Color = Color(0, 0, 0, 0), bw: int = 0, r: int = 12, m: Array = [0, 0, 0, 0]) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -127,6 +138,7 @@ func setup(m) -> void:
 	_build_fab()
 	_build_panel()
 	_build_fps()
+	_build_update()
 	settings = SettingsUI.new()
 	ctl.add_child(settings)
 	settings.setup()
@@ -233,6 +245,133 @@ func _build_fps() -> void:
 func set_fps(f: float) -> void:
 	fps_label.visible = G.cfg.fps
 	fps_label.text = "FPS %d" % int(f)
+
+
+# ---------------------------------------------------------------- update pill + sheet
+func _gbtn(t: String, primary: bool) -> Button:
+	var b := Button.new()
+	b.text = t
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_override("font", bold)
+	var bg := GOLD if primary else CARD
+	var bd := GOLD if primary else LINE
+	b.add_theme_stylebox_override("normal", sb(bg, bd, 1, 12))
+	b.add_theme_stylebox_override("hover", sb(bg, bd, 1, 12))
+	b.add_theme_stylebox_override("pressed", sb(bg.lightened(.15), GOLD, 1, 12))
+	for c in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(c, Color("1a0f06") if primary else TXT)
+	return b
+
+func _build_update() -> void:
+	pill = PanelContainer.new()
+	pill.visible = false
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.add_child(h)
+	var dot := lbl("●", 12, GOLD)
+	dot.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	h.add_child(dot)
+	pill_txt = lbl("", 13, TXT)
+	pill_txt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	h.add_child(pill_txt)
+	pill_btn = _gbtn("Подробнее", true)
+	pill_btn.pressed.connect(_open_sheet)
+	h.add_child(pill_btn)
+	ctl.add_child(pill)
+	upd_dim = ColorRect.new()
+	upd_dim.color = Color(0, 0, 0, .55)
+	upd_dim.visible = false
+	upd_dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	ctl.add_child(upd_dim)
+	upd_sheet = PanelContainer.new()
+	upd_sheet.visible = false
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	upd_sheet.add_child(v)
+	var hh := HBoxContainer.new()
+	u_title = lbl("", 19, Color.WHITE, true)
+	u_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hh.add_child(u_title)
+	u_cur = lbl("", 12, DIM)
+	hh.add_child(u_cur)
+	v.add_child(hh)
+	u_notes = lbl("", 13, Color("d8c6b8"))
+	u_notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	u_notes.custom_minimum_size = Vector2(10, 0)
+	v.add_child(u_notes)
+	u_info = lbl("", 11, DIM)
+	u_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	u_info.custom_minimum_size = Vector2(10, 0)
+	v.add_child(u_info)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var later := _gbtn("Позже", false)
+	later.custom_minimum_size = Vector2(0, 48)
+	later.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	later.pressed.connect(func():
+		upd_dismissed = true
+		_close_sheet()
+		pill.visible = false
+		relayout())
+	var dl := _gbtn("Скачать", true)
+	dl.custom_minimum_size = Vector2(0, 48)
+	dl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dl.size_flags_stretch_ratio = 1.6
+	dl.pressed.connect(func():
+		if cloud != null:
+			cloud.open_update())
+	row.add_child(later)
+	row.add_child(dl)
+	v.add_child(row)
+	ctl.add_child(upd_sheet)
+
+func bind_cloud(c: Cloud) -> void:
+	cloud = c
+	settings.bind_cloud(c)
+	cloud.update_found.connect(func(_i): _show_pill())
+	if not cloud.update_info.is_empty():
+		_show_pill()
+
+func _show_pill() -> void:
+	if upd_dismissed or cloud == null or cloud.update_info.is_empty():
+		return
+	pill_txt.text = "Доступна версия " + str(cloud.update_info.version)
+	pill.visible = true
+	relayout()
+
+func _open_sheet() -> void:
+	if cloud == null or cloud.update_info.is_empty():
+		return
+	var i: Dictionary = cloud.update_info
+	u_title.text = "Новая версия " + str(i.version)
+	u_cur.text = "у вас " + G.VERSION
+	u_notes.text = "Что нового:\n" + str(i.notes) if str(i.notes) != "" else ""
+	u_notes.visible = str(i.notes) != ""
+	var sz := ""
+	if int(i.get("size", 0)) > 0:
+		sz = " (около %d МБ)" % ceili(int(i.size) / 1048576.0)
+	var where := "в облаке и на устройстве" if cloud.signed_in() else "на устройстве"
+	u_info.text = "Файл скачается через браузер%s. Колония сохранена %s, после установки всё останется на месте." % [sz, where]
+	_close_menu()
+	upd_dim.visible = true
+	upd_sheet.visible = true
+	relayout()
+
+func _place_sheet() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	var sw := vp.x if G.portrait else minf(vp.x, 560.0)
+	upd_sheet.modulate.a = 0.0
+	upd_sheet.custom_minimum_size = Vector2(sw, 0)
+	upd_sheet.size = Vector2(sw, 10)
+	await get_tree().process_frame
+	upd_sheet.size = Vector2(sw, upd_sheet.get_combined_minimum_size().y)
+	upd_sheet.position = Vector2((vp.x - sw) / 2.0, vp.y - upd_sheet.size.y)
+	upd_sheet.modulate.a = 1.0
+
+func _close_sheet() -> void:
+	upd_dim.visible = false
+	upd_sheet.visible = false
 
 # ---------------------------------------------------------------- left side buttons
 func _build_side() -> void:
@@ -531,7 +670,7 @@ func relayout() -> void:
 	pop_txt.position = Vector2(0, 50.0 * u)
 	pop_txt.size = Vector2(vp.x, 16.0 * u)
 	hint.add_theme_font_size_override("font_size", int(12.0 * u))
-	hint.position = Vector2(0, 78.0 * u)
+	hint.position = Vector2(0, (122.0 if pill.visible else 78.0) * u)
 	hint.size = Vector2(vp.x, 20)
 	# left side buttons
 	var bs := 42.0 * u
@@ -559,6 +698,26 @@ func relayout() -> void:
 	gear.position = Vector2(vp.x - 12.0 * u - gd, 12.0 * u)
 	scrim.position = Vector2.ZERO
 	scrim.size = vp
+	# update pill + sheet
+	pill.add_theme_stylebox_override("panel", sb(Color(14 / 255.0, 10 / 255.0, 8 / 255.0, .86), GOLD, 1, 999, [int(14.0 * u), int(5.0 * u), int(6.0 * u), int(5.0 * u)]))
+	pill_txt.add_theme_font_size_override("font_size", int(13.0 * u))
+	pill_btn.add_theme_font_size_override("font_size", int(13.0 * u))
+	pill_btn.custom_minimum_size = Vector2(0, 28.0 * u)
+	pill_btn.add_theme_stylebox_override("normal", sb(GOLD, GOLD, 1, 999, [int(14.0 * u), 2, int(14.0 * u), 2]))
+	pill_btn.add_theme_stylebox_override("hover", sb(GOLD, GOLD, 1, 999, [int(14.0 * u), 2, int(14.0 * u), 2]))
+	pill_btn.add_theme_stylebox_override("pressed", sb(GOLD.lightened(.15), GOLD, 1, 999, [int(14.0 * u), 2, int(14.0 * u), 2]))
+	pill.reset_size()
+	var ps := pill.get_combined_minimum_size()
+	pill.size = ps
+	pill.position = Vector2((vp.x - ps.x) / 2.0, 70.0 * u)
+	upd_dim.position = Vector2.ZERO
+	upd_dim.size = vp
+	upd_sheet.add_theme_stylebox_override("panel", sb(Color("140c08"), GOLD, 1, int(20.0 * u), [int(18.0 * u), int(20.0 * u), int(18.0 * u), int(22.0 * u + safe_b)]))
+	u_title.add_theme_font_size_override("font_size", int(19.0 * u))
+	u_cur.add_theme_font_size_override("font_size", int(12.0 * u))
+	u_notes.add_theme_font_size_override("font_size", int(13.0 * u))
+	u_info.add_theme_font_size_override("font_size", int(11.0 * u))
+	_place_sheet()
 	# fab + fan
 	_refresh(false, false)
 	# build panel
@@ -576,9 +735,9 @@ func relayout() -> void:
 func blocks(pos: Vector2) -> bool:
 	if settings != null and settings.visible:
 		return true
-	if menu_open:
+	if menu_open or upd_sheet.visible:
 		return true
-	for c in [side, fab, gear, panel]:
+	for c in [side, fab, gear, panel, pill]:
 		if c.visible and c.get_global_rect().has_point(pos):
 			return true
 	return false
