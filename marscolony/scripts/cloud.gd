@@ -10,7 +10,7 @@ signal remote_newer
 
 const API_KEY := "AIzaSyB27Rqisiz2OyavjImphW-M0PBg5hbIdiE"
 const DB_URL := "https://money99774-default-rtdb.firebaseio.com"
-const APP := "marscolony"
+var app := "marscolony"
 const UPDATE_URL := "https://raw.githubusercontent.com/Drakkkkon/maymani/main/updates/marscolony.json"
 const ACCOUNT_PATH := "user://account.cfg"
 const PERIOD := 60.0
@@ -36,6 +36,7 @@ var started := false
 
 func setup(m) -> void:
 	main = m
+	app = str(G.world.get("cloud", "marscolony"))
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--fb-mock="):
 			var u := a.substr(10)
@@ -159,7 +160,7 @@ func _ensure_token() -> bool:
 
 # ---------------------------------------------------------------- cloud save
 func _node_url() -> String:
-	return "%s/users/%s/apps/%s.json?auth=%s" % [db_base, uid, APP, id_token]
+	return "%s/users/%s/apps/%s.json?auth=%s" % [db_base, uid, app, id_token]
 
 func pull() -> Variant:
 	# null — в облаке ничего нет; false — ошибка связи

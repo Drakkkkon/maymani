@@ -3,6 +3,9 @@ class_name SettingsUI
 # Settings screen (same look as the design mockups: quality, 3D resolution, FPS, grid, rotation speed...)
 signal closed
 signal changed
+signal saves_pressed
+signal worlds_pressed
+var in_game := false
 
 const GOLD := Color("f0b845")
 const LINE := Color("5a3425")
@@ -263,6 +266,25 @@ func _build_rows() -> void:
 	var right := VBoxContainer.new()
 	right.add_theme_constant_override("separation", 0)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if in_game:
+		left.add_child(_section("МИР"))
+		var wn := lbl(str(G.world.get("name", "")), 15, Color("f2e3d6"), true)
+		wn.clip_text = true
+		wn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		var wm := MarginContainer.new()
+		wm.add_theme_constant_override("margin_top", 6)
+		wm.add_theme_constant_override("margin_bottom", 8)
+		wm.add_child(wn)
+		left.add_child(wm)
+		var wr := HBoxContainer.new()
+		wr.add_theme_constant_override("separation", 8)
+		var b1 := _abtn("Сохранения", true)
+		b1.pressed.connect(func(): saves_pressed.emit())
+		wr.add_child(b1)
+		var b2 := _abtn("К мирам", false)
+		b2.pressed.connect(func(): worlds_pressed.emit())
+		wr.add_child(b2)
+		left.add_child(wr)
 	if cloud != null:
 		_build_account(left)
 	left.add_child(_section("ГРАФИКА"))

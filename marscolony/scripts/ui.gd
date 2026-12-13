@@ -11,6 +11,8 @@ signal no_pressed
 signal menu_opened
 signal settings_pressed
 signal settings_changed
+signal worlds_pressed
+signal back_pressed
 
 
 const GOLD := Color("f0b845")
@@ -40,6 +42,7 @@ var cross: Control
 var scrim: Control
 var side: Control
 var gear: Button
+var back_btn: Button
 var fan: Control
 var card: PanelContainer
 var c_name: Label
@@ -60,6 +63,7 @@ var last_types := {}
 var last_order := []
 var last_ore := 0.0
 var settings: SettingsUI = null
+var saves: SavesUI = null
 var cloud: Cloud = null
 var pill: PanelContainer
 var pill_txt: Label
@@ -140,9 +144,20 @@ func setup(m) -> void:
 	_build_fps()
 	_build_update()
 	settings = SettingsUI.new()
+	settings.in_game = true
 	ctl.add_child(settings)
 	settings.setup()
 	settings.changed.connect(func(): emit_signal("settings_changed"))
+	saves = SavesUI.new()
+	ctl.add_child(saves)
+	saves.setup(main)
+	saves.to_worlds.connect(func(): worlds_pressed.emit())
+	settings.saves_pressed.connect(func():
+		settings.close()
+		saves.open())
+	settings.worlds_pressed.connect(func():
+		settings.close()
+		worlds_pressed.emit())
 	relayout()
 
 # ---------------------------------------------------------------- round glass buttons
@@ -197,6 +212,16 @@ func _build_hud() -> void:
 	gear = _circ("gear", 34, GLASS, GLASS_LINE, Color.WHITE, 18)
 	gear.pressed.connect(func(): _close_menu(); settings.open())
 	ctl.add_child(gear)
+	back_btn = Button.new()
+	back_btn.text = "‹  К планете"
+	back_btn.focus_mode = Control.FOCUS_NONE
+	back_btn.visible = false
+	back_btn.pressed.connect(func(): back_pressed.emit())
+	ctl.add_child(back_btn)
+
+func show_back(on: bool) -> void:
+	back_btn.visible = on
+	relayout()
 
 func set_hud(rock: float, ore: float, water: float, food: float, ox: float, pop: int, life: float) -> void:
 	var changed := false
@@ -670,7 +695,16 @@ func relayout() -> void:
 	pop_txt.position = Vector2(0, 50.0 * u)
 	pop_txt.size = Vector2(vp.x, 16.0 * u)
 	hint.add_theme_font_size_override("font_size", int(12.0 * u))
-	hint.position = Vector2(0, (122.0 if pill.visible else 78.0) * u)
+	hint.position = Vector2(0, ((122.0 if pill.visible else 78.0) + (38.0 if back_btn.visible else 0.0)) * u)
+	back_btn.add_theme_font_size_override("font_size", int(13.0 * u))
+	back_btn.add_theme_font_override("font", bold)
+	for st in ["normal", "hover", "focus"]:
+		back_btn.add_theme_stylebox_override(st, sb(GLASS, GLASS_LINE, 1, 999, [int(14.0 * u), int(6.0 * u), int(14.0 * u), int(6.0 * u)]))
+	back_btn.add_theme_stylebox_override("pressed", sb(GLASS.lightened(.22), Color.WHITE, 1, 999, [int(14.0 * u), int(6.0 * u), int(14.0 * u), int(6.0 * u)]))
+	for cn in ["font_color", "font_hover_color", "font_pressed_color"]:
+		back_btn.add_theme_color_override(cn, Color.WHITE)
+	back_btn.reset_size()
+	back_btn.position = Vector2(12.0 * u, 70.0 * u)
 	hint.size = Vector2(vp.x, 20)
 	# left side buttons
 	var bs := 42.0 * u
@@ -731,19 +765,21 @@ func relayout() -> void:
 	fps_label.position = Vector2(10, vp.y - 24) if portrait else Vector2(10, vp.y - 26)
 	if settings != null:
 		settings.relayout()
+	if saves != null:
+		saves.relayout()
 
 func blocks(pos: Vector2) -> bool:
-	if settings != null and settings.visible:
+	if settings != null and (settings.visible or saves.visible):
 		return true
 	if menu_open or upd_sheet.visible:
 		return true
-	for c in [side, fab, gear, panel, pill]:
+	for c in [side, fab, gear, panel, pill, back_btn]:
 		if c.visible and c.get_global_rect().has_point(pos):
 			return true
 	return false
 
 func settings_visible() -> bool:
-	return settings != null and settings.visible
+	return settings != null and (settings.visible or saves.visible)
 
 class LifeBar extends Control:
 	var v := 0.0

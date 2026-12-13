@@ -1,15 +1,15 @@
 {
- "version": "0.2.0",
- "versionCode": 2,
- "url": "https://github.com/Drakkkkon/maymani/releases/download/marscolony-v0.2.0/Mars-Colony-Android.apk",
- "sha256": "2a3e140c60c7e0026fc3aed948d25b20f0a2617e085547524399557f256b436a",
- "notes": "Аккаунт, облачные сохранения, обновление через интернет, новый интерфейс «Чистый экран».",
+ "version": "0.3.0",
+ "versionCode": 3,
+ "url": "https://github.com/Drakkkkon/maymani/releases/download/marscolony-v0.3.0/Mars-Colony-Android.apk",
+ "sha256": "ebeda0b16d45c2bfdf9244277766d125528aac8bec571f1427ac832f47527875",
+ "notes": "Миры и сохранения (слоты, экспорт и импорт файла), режим «Колонии»: планета с участками 500×500 и изометрический вид.",
  "windows": {
-  "version": "0.2.0",
-  "versionCode": 2,
-  "url": "https://github.com/Drakkkkon/maymani/releases/download/marscolony-v0.2.0/Mars-Colony-Windows.zip",
-  "size": 59222739,
-  "sha256": "a4c446ead3d1b94d175a09a5622289b8286d056b9ef471fcbacb984a1447d404"
+  "version": "0.3.0",
+  "versionCode": 3,
+  "url": "https://github.com/Drakkkkon/maymani/releases/download/marscolony-v0.3.0/Mars-Colony-Windows.zip",
+  "size": 59336588,
+  "sha256": "8e36f7f90ddf7d638e62b7a240128c369f6fb17b6535e0d0bb8e0c0d1fc2d04b"
  },
- "size": 73847923
+ "size": 73972751
 }

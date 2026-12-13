@@ -55,6 +55,9 @@ var truck: Dictionary
 var occ := {}
 
 func _ready() -> void:
+	if G.world.is_empty():
+		G.world = Worlds.default_world()
+	save_path = Worlds.auto_path(str(G.world.id))
 	A = Assets.new()
 	A.setup()
 	_setup_view()
@@ -93,6 +96,7 @@ func _ready() -> void:
 	add_child(cloud)
 	cloud.setup(self)
 	cloud.remote_newer.connect(func(): get_tree().reload_current_scene())
+	ui.worlds_pressed.connect(to_worlds)
 	ui.bind_cloud(cloud)
 	load_local()
 	if "--shot" in ua:
@@ -1422,7 +1426,8 @@ func _on_home() -> void:
 	vx = 0.0; vy = 0.0
 
 # ------------------------------------------------------------------ save / cloud
-const SAVE_PATH := "user://save.json"
+var save_path := ""
+var played_acc := 0.0
 var cloud: Cloud
 var no_save := false
 var save_time := 0
@@ -1496,9 +1501,9 @@ func apply_state(d: Dictionary) -> void:
 	oxygen = float(d.get("oxygen", 0.0))
 
 func load_local() -> void:
-	if no_save or not FileAccess.file_exists(SAVE_PATH):
+	if no_save or not FileAccess.file_exists(save_path):
 		return
-	var w = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	var w = JSON.parse_string(FileAccess.get_file_as_string(save_path))
 	if not (w is Dictionary) or not w.has("json"):
 		return
 	var d = JSON.parse_string(str(w.json))
@@ -1516,24 +1521,44 @@ func save_local() -> void:
 		return
 	save_hash = h
 	save_time = int(Time.get_unix_time_from_system() * 1000.0)
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify({"v": 1, "updatedAt": save_time, "json": js}))
-		f.close()
+	Worlds.write_wrapper(save_path, js, save_time, int(G.world.get("played", 0)))
+
+# записать текущее состояние сейчас (для окна сохранений / выхода)
+func flush_save() -> void:
+	if no_save:
+		return
+	save_hash = 0
+	save_local()
+	_touch_world()
+
+func _touch_world() -> void:
+	if no_save:
+		return
+	Worlds.touch(G.world, played_acc)
+	played_acc = 0.0
+
+func reload_world() -> void:
+	get_tree().reload_current_scene()
+
+func to_worlds() -> void:
+	if not no_save:
+		save_local()
+		_touch_world()
+		if cloud != null and cloud.signed_in():
+			cloud.sync()
+	get_tree().change_scene_to_file("res://menu.tscn")
 
 # Сохранение из облака новее: кладём его на место локального (старое — в save_prev.json) и перезапускаем сцену
 func stash_remote(js: String, ts: int) -> void:
-	if FileAccess.file_exists(SAVE_PATH):
-		DirAccess.copy_absolute(ProjectSettings.globalize_path(SAVE_PATH), ProjectSettings.globalize_path("user://save_prev.json"))
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify({"v": 1, "updatedAt": ts, "json": js}))
-		f.close()
+	if FileAccess.file_exists(save_path):
+		Worlds.copy_file(save_path, Worlds.dir(str(G.world.id)) + "/auto_prev.json")
+	Worlds.write_wrapper(save_path, js, ts, int(G.world.get("played", 0)))
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		if cloud != null and not no_save:
 			save_local()
+			_touch_world()
 			if cloud.signed_in():
 				cloud.sync()
 
@@ -1587,9 +1612,11 @@ func _process_body(delta: float) -> void:
 			b.badge.sp.visible = show_b and b.get("vis", true)
 	update_ghost()
 	save_t += dt
+	played_acc += dt
 	if save_t > 20.0:
 		save_t = 0.0
 		save_local()
+		_touch_world()
 
 var cull_dirty := true
 var cull_key := Vector4()
@@ -1761,3 +1788,6 @@ func dbg_stats() -> String:
 		p.get_monitor(p.TIME_PROCESS) * 1000.0,
 		p.get_monitor(p.OBJECT_NODE_COUNT),
 		p.get_monitor(p.RENDER_VIDEO_MEM_USED) / 1048576.0]
+
+func load_slot_test() -> bool:
+	return Worlds.slot_load(str(G.world.id), 1)

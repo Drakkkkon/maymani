@@ -6,8 +6,8 @@ const CELL := R * PI / 2.0 / N
 const M := 256
 const MS := M + 1
 const NCELLS := 6 * N * N
-const VERSION := "0.2.0"
-const VERSION_CODE := 2
+const VERSION := "0.3.0"
+const VERSION_CODE := 3
 
 var FN: Array[Vector3] = [Vector3(1,0,0), Vector3(-1,0,0), Vector3(0,1,0), Vector3(0,-1,0), Vector3(0,0,1), Vector3(0,0,-1)]
 var FU: Array[Vector3] = [Vector3(0,0,-1), Vector3(0,0,1), Vector3(1,0,0), Vector3(1,0,0), Vector3(1,0,0), Vector3(-1,0,0)]
@@ -23,6 +23,8 @@ var nbs: PackedInt32Array
 var cfg := {}
 const CFG_PATH := "user://settings.cfg"
 var portrait := false
+var world := {}   # выбранный мир (см. worlds.gd)
+var plot := [0, 0, 0]   # открытый участок в режиме «Колонии»: грань, i, j
 
 func default_cfg() -> Dictionary:
 	var mobile := OS.has_feature("android") or OS.has_feature("ios")

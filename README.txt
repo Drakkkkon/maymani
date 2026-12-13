@@ -80,8 +80,11 @@ icons/ (иконки), shots/ (скриншоты версий), .nojekyll, .git
 - Обновление: поднять version в windows-app/app/package.json, собрать, положить установщик в hub/, обновить updates/sayty_win.json
   (версия, ссылка, размер, SHA-256) и добавить запись в js/data.js. Программа проверяет файл раз в час и ставит новую версию сама.
 
-Mars Colony «Марс — колония» 0.2.0 (marscolony/)
+Mars Colony «Марс — колония» 0.3.0 (marscolony/)
 - 3D-игра на Godot 4.7.2: Android (только вертикально) и Windows (только горизонтально). Исходники — папка marscolony/ (описание: marscolony/README.txt, лицензии: marscolony/CREDITS.txt).
 - Аккаунт и облако: общий аккаунт (проект Firebase money99774), ветка users/<uid>/apps/marscolony; код — marscolony/scripts/cloud.gd.
 - Обновление через интернет: updates/marscolony.json (versionCode, version, url, sha256, notes; для Windows — блок windows). Сборки лежат в релизах этого репозитория (marscolony-vX.Y.Z).
+- С 0.3.0: миры (user://worlds/<id>/: meta.json, auto.json, slot1-3.json, plot_*.json), экран «Миры», слоты, экспорт/импорт .marsworld; код — scripts/worlds.gd, menu.gd, saves_ui.gd, filepick.gd.
+- Режимы: «Планета» (как раньше, main.gd) и «Колонии» (colony_planet.gd — планета с участками, colony.gd — изометрический участок 500×500, flat.gd, ground.gdshader, cplanet.gdshader). Занимать можно только участки рядом с занятыми.
+- Облако: у каждого мира своя ветка apps/marscolony_<id> (у первого мира — apps/marscolony); в режиме «Колонии» синхронизируется открытый участок (apps/marscolony_<id>_p<грань>_<i>_<j>).
 - Ключ подписи APK на GitHub не хранится.
