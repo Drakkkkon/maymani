@@ -6,8 +6,8 @@ const CELL := R * PI / 2.0 / N
 const M := 256
 const MS := M + 1
 const NCELLS := 6 * N * N
-const VERSION := "0.3.0"
-const VERSION_CODE := 3
+const VERSION := "0.3.1"
+const VERSION_CODE := 4
 
 var FN: Array[Vector3] = [Vector3(1,0,0), Vector3(-1,0,0), Vector3(0,1,0), Vector3(0,-1,0), Vector3(0,0,1), Vector3(0,0,-1)]
 var FU: Array[Vector3] = [Vector3(0,0,-1), Vector3(0,0,1), Vector3(1,0,0), Vector3(1,0,0), Vector3(1,0,0), Vector3(-1,0,0)]

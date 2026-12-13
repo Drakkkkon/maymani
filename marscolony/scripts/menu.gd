@@ -62,6 +62,7 @@ func _build() -> void:
 	layer.add_child(root)
 	var bg := ColorRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bg.color = Color("0d0705")
 	root.add_child(bg)
 	var sky := StarSky.new()

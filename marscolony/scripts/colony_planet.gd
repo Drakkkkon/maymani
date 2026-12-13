@@ -140,6 +140,7 @@ func _ready() -> void:
 	add_child(bg)
 	var back := ColorRect.new()
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	back.color = Color(0.027, 0.02, 0.039)
 	bg.add_child(back)
 	var sky := StarSky.new()
@@ -407,6 +408,16 @@ func _ui_blocks(pos: Vector2) -> bool:
 	return false
 
 func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE:
+		if settings.visible:
+			settings.close()
+		elif saves.visible:
+			saves.close()
+		elif card.visible:
+			_select(Vector3i(-1, -1, -1))
+		else:
+			settings.open()
+		return
 	if settings.visible or saves.visible:
 		return
 	if e is InputEventScreenTouch:
@@ -548,3 +559,13 @@ func _shot_run() -> void:
 
 func dbg_pick(x: float, y: float) -> void:
 	_tap(Vector2(x, y))
+
+func dbg_click(x: float, y: float) -> void:
+	for pr in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = pr
+		ev.position = Vector2(x, y)
+		ev.global_position = Vector2(x, y)
+		Input.parse_input_event(ev)
+		await get_tree().process_frame

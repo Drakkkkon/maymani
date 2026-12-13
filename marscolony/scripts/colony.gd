@@ -118,6 +118,7 @@ func _setup_view() -> void:
 	add_child(bg)
 	var sky := ColorRect.new()
 	sky.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sky.color = Color(0.027, 0.02, 0.039)
 	bg.add_child(sky)
 	sv = SubViewport.new()
