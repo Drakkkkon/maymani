@@ -79,3 +79,9 @@ icons/ (иконки), shots/ (скриншоты версий), .nojekyll, .git
 - Готовый установщик: ветка archives, hub/Moe_Sayty_Setup_X.exe (через Git LFS).
 - Обновление: поднять version в windows-app/app/package.json, собрать, положить установщик в hub/, обновить updates/sayty_win.json
   (версия, ссылка, размер, SHA-256) и добавить запись в js/data.js. Программа проверяет файл раз в час и ставит новую версию сама.
+
+Mars Colony «Марс — колония» 0.2.0 (marscolony/)
+- 3D-игра на Godot 4.7.2: Android (только вертикально) и Windows (только горизонтально). Исходники — папка marscolony/ (описание: marscolony/README.txt, лицензии: marscolony/CREDITS.txt).
+- Аккаунт и облако: общий аккаунт (проект Firebase money99774), ветка users/<uid>/apps/marscolony; код — marscolony/scripts/cloud.gd.
+- Обновление через интернет: updates/marscolony.json (versionCode, version, url, sha256, notes; для Windows — блок windows). Сборки лежат в релизах этого репозитория (marscolony-vX.Y.Z).
+- Ключ подписи APK на GitHub не хранится.
