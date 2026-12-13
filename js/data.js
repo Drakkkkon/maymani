@@ -1,8 +1,8 @@
 // Данные сайта «Мое_Сайты»: программы, версии, журналы. Архивы лежат в ветке archives этого же репозитория (кнопки «Скачать» ведут туда).
 window.HUB ={
  "title": "Мое_Сайты",
- "version": "2.74.0",
- "date": "2026-12-12",
+ "version": "2.75.0",
+ "date": "2026-12-13",
  "driveFolder": {
   "name": "МайМани",
   "url": "https://drive.google.com/drive/folders/1_d8Jh8lwrvkQAbSxkxoCZcSa16lGcpkn"
@@ -13378,6 +13378,236 @@ window.HUB ={
      "path": "medieval/MedievalIdle_v1.0.0_source.zip",
      "size": 10727208,
      "sha256": "cbad87939cd55da9168907fc6d49df15321f93bd3d14963c7fc5f8b3536a3f2d"
+    }
+   ]
+  },
+  {
+   "id": "marscolony",
+   "name": "Mars Colony",
+   "page": "marscolony.html",
+   "icon": "icons/marscolony.png",
+   "site": null,
+   "blurb": "3D-игра про колонию на Марсе (Godot 4.7.2): планета, 12 зданий, дроны и роверы; миры и сохранения офлайн, режим «Колонии» с участками 500×500. Android (вертикально) и Windows (горизонтально).",
+   "siteBlurb": null,
+   "groups": {
+    "android": "Приложение Android",
+    "win": "Программа для Windows 10/11",
+    "full": "Исходники (открываются в Godot)"
+   },
+   "versions": [
+    {
+     "v": "0.3.1",
+     "name": "Mars Colony 0.3.1 для Android",
+     "date": "2026-12-13",
+     "time": "21:31",
+     "group": "android",
+     "kind": "apk",
+     "items": [
+      "Исправлено: в режиме «Колонии» на ПК не работала мышь (фон перехватывал клики); Esc открывает настройки или закрывает окно.",
+      "Значок планеты в меню — готовая текстура, а не рисунок кодом.",
+      "APK подписан отладочным ключом. Проверено у Claude на Linux (запуск, снимки экрана, сохранение и загрузка); на телефоне и на Windows у Claude не запускалось."
+     ],
+     "shots": [
+      {
+       "src": "shots/marscolony-overview.jpg",
+       "cap": "Планета с участками: соседние с колонией можно занять"
+      },
+      {
+       "src": "shots/marscolony-colony.jpg",
+       "cap": "Участок 500×500 в изометрии"
+      }
+     ],
+     "file": "MarsColony_v0.3.1_Android.apk",
+     "path": "marscolony/MarsColony_v0.3.1_Android.apk",
+     "size": 73972751,
+     "sha256": "b7a915ef49a2c38310585acfb73bf4b260bd3bfeaa07c9a981dc56b2a79399c0"
+    },
+    {
+     "v": "0.3.1",
+     "name": "Mars Colony 0.3.1 для Windows",
+     "date": "2026-12-13",
+     "time": "21:31",
+     "group": "win",
+     "kind": "exe",
+     "items": [
+      "Исправлено: в режиме «Колонии» на ПК не работала мышь (фон перехватывал клики); Esc открывает настройки или закрывает окно.",
+      "Значок планеты в меню — готовая текстура, а не рисунок кодом.",
+      "Распаковать zip и открыть Mars-Colony.exe. Exe не подписан, Windows может предупредить о неизвестном издателе. Проверено у Claude на Linux (запуск, снимки экрана, сохранение и загрузка); на телефоне и на Windows у Claude не запускалось."
+     ],
+     "shots": [
+      {
+       "src": "shots/marscolony-overview.jpg",
+       "cap": "Планета с участками: соседние с колонией можно занять"
+      },
+      {
+       "src": "shots/marscolony-colony.jpg",
+       "cap": "Участок 500×500 в изометрии"
+      }
+     ],
+     "file": "MarsColony_v0.3.1_Windows.zip",
+     "path": "marscolony/MarsColony_v0.3.1_Windows.zip",
+     "size": 59336621,
+     "sha256": "a6a03b000bf8f438465cac3c3cd40c0c474c369e9a1b4d5d1b78d95367e9766a"
+    },
+    {
+     "v": "0.3.1",
+     "name": "Исходники 0.3.1 (проект Godot 4.7.2)",
+     "date": "2026-12-13",
+     "time": "21:31",
+     "group": "full",
+     "kind": "proj",
+     "items": [
+      "Полный проект Godot 4.7.2: открыть project.godot. Также в репозитории Drakkkkon/marscolony."
+     ],
+     "shots": [
+      {
+       "src": "shots/marscolony-overview.jpg",
+       "cap": "Планета с участками: соседние с колонией можно занять"
+      }
+     ],
+     "file": "MarsColony_v0.3.1_source.zip",
+     "path": "marscolony/MarsColony_v0.3.1_source.zip",
+     "size": 10168589,
+     "sha256": "954d699cb08be5b50c83ca17b9beb04ed29cc769a0773c8fd8fdb44e7ab34a20"
+    },
+    {
+     "v": "0.3.0",
+     "name": "Mars Colony 0.3.0 для Android",
+     "date": "2026-12-13",
+     "time": "13:17",
+     "group": "android",
+     "kind": "apk",
+     "items": [
+      "Миры: список, создание (имя, режим, размер, зерно), переименование, удаление, экспорт и импорт файла .marsworld.",
+      "3 слота сохранений на мир плюс автосохранение; работает без интернета.",
+      "Новый режим «Колонии»: планета с участками 500×500 клеток, новый участок можно занять только рядом с уже занятыми; на участке все 12 зданий и изометрический вид.",
+      "APK подписан отладочным ключом. Проверено у Claude на Linux (запуск, снимки экрана, сохранение и загрузка); на телефоне и на Windows у Claude не запускалось. Сборка пересобрана из коммита версии, а не прежний файл."
+     ],
+     "shots": [
+      {
+       "src": "shots/marscolony-worlds.jpg",
+       "cap": "Экран «Миры»"
+      },
+      {
+       "src": "shots/marscolony-overview.jpg",
+       "cap": "Планета с участками: соседние с колонией можно занять"
+      },
+      {
+       "src": "shots/marscolony-colony.jpg",
+       "cap": "Участок 500×500 в изометрии"
+      }
+     ],
+     "file": "MarsColony_v0.3.0_Android.apk",
+     "path": "marscolony/MarsColony_v0.3.0_Android.apk",
+     "size": 73972751,
+     "sha256": "29a8c7360c93e09f751bef336e2b9143032292f156b72cd4ff497441e5a0c6c9"
+    },
+    {
+     "v": "0.3.0",
+     "name": "Mars Colony 0.3.0 для Windows",
+     "date": "2026-12-13",
+     "time": "13:17",
+     "group": "win",
+     "kind": "exe",
+     "items": [
+      "Миры: список, создание (имя, режим, размер, зерно), переименование, удаление, экспорт и импорт файла .marsworld.",
+      "3 слота сохранений на мир плюс автосохранение; работает без интернета.",
+      "Новый режим «Колонии»: планета с участками 500×500 клеток, новый участок можно занять только рядом с уже занятыми; на участке все 12 зданий и изометрический вид.",
+      "Распаковать zip и открыть Mars-Colony.exe. Exe не подписан, Windows может предупредить о неизвестном издателе. Проверено у Claude на Linux (запуск, снимки экрана, сохранение и загрузка); на телефоне и на Windows у Claude не запускалось. Сборка пересобрана из коммита версии, а не прежний файл."
+     ],
+     "shots": [
+      {
+       "src": "shots/marscolony-worlds.jpg",
+       "cap": "Экран «Миры»"
+      },
+      {
+       "src": "shots/marscolony-overview.jpg",
+       "cap": "Планета с участками: соседние с колонией можно занять"
+      },
+      {
+       "src": "shots/marscolony-colony.jpg",
+       "cap": "Участок 500×500 в изометрии"
+      }
+     ],
+     "file": "MarsColony_v0.3.0_Windows.zip",
+     "path": "marscolony/MarsColony_v0.3.0_Windows.zip",
+     "size": 59336590,
+     "sha256": "5a9110bbecdbe5efd64e22c48f8fd4c4b3da7ee40e0c163b555c43e4b4c425f9"
+    },
+    {
+     "v": "0.3.0",
+     "name": "Исходники 0.3.0 (проект Godot 4.7.2)",
+     "date": "2026-12-13",
+     "time": "13:17",
+     "group": "full",
+     "kind": "proj",
+     "items": [
+      "Полный проект Godot 4.7.2: открыть project.godot. Также в репозитории Drakkkkon/marscolony."
+     ],
+     "shots": [
+      {
+       "src": "shots/marscolony-worlds.jpg",
+       "cap": "Экран «Миры»"
+      }
+     ],
+     "file": "MarsColony_v0.3.0_source.zip",
+     "path": "marscolony/MarsColony_v0.3.0_source.zip",
+     "size": 10168444,
+     "sha256": "db13fad590484e904dc3b56588e138b2bad25e13ecc819193659ba36579d5b5e"
+    },
+    {
+     "v": "0.2.0",
+     "name": "Mars Colony 0.2.0 для Android",
+     "date": "2026-12-13",
+     "time": "10:38",
+     "group": "android",
+     "kind": "apk",
+     "items": [
+      "Первая версия на Godot 4.7.2: планета-шар, 12 зданий, дроны и роверы.",
+      "Экран аккаунта (Firebase) с облачным сохранением и проверка обновлений по updates/marscolony.json.",
+      "Android только вертикально, Windows только горизонтально; экран настроек во всех версиях.",
+      "APK подписан отладочным ключом. Проверено у Claude на Linux (запуск, снимки экрана, сохранение и загрузка); на телефоне и на Windows у Claude не запускалось. Сборка пересобрана из коммита версии, а не прежний файл."
+     ],
+     "shots": [],
+     "file": "MarsColony_v0.2.0_Android.apk",
+     "path": "marscolony/MarsColony_v0.2.0_Android.apk",
+     "size": 73847923,
+     "sha256": "0cb7295ab4bfbf531a05a158ee45a9dbf90d4d5ec1974b71c29505afbf60a81c"
+    },
+    {
+     "v": "0.2.0",
+     "name": "Mars Colony 0.2.0 для Windows",
+     "date": "2026-12-13",
+     "time": "10:38",
+     "group": "win",
+     "kind": "exe",
+     "items": [
+      "Первая версия на Godot 4.7.2: планета-шар, 12 зданий, дроны и роверы.",
+      "Экран аккаунта (Firebase) с облачным сохранением и проверка обновлений по updates/marscolony.json.",
+      "Android только вертикально, Windows только горизонтально; экран настроек во всех версиях.",
+      "Распаковать zip и открыть Mars-Colony.exe. Exe не подписан, Windows может предупредить о неизвестном издателе. Проверено у Claude на Linux (запуск, снимки экрана, сохранение и загрузка); на телефоне и на Windows у Claude не запускалось. Сборка пересобрана из коммита версии, а не прежний файл."
+     ],
+     "shots": [],
+     "file": "MarsColony_v0.2.0_Windows.zip",
+     "path": "marscolony/MarsColony_v0.2.0_Windows.zip",
+     "size": 59222739,
+     "sha256": "73f6559cd17b92dd01e3b635217ea68d14c123af614414a332de4b9d54e807c4"
+    },
+    {
+     "v": "0.2.0",
+     "name": "Исходники 0.2.0 (проект Godot 4.7.2)",
+     "date": "2026-12-13",
+     "time": "10:38",
+     "group": "full",
+     "kind": "proj",
+     "items": [
+      "Полный проект Godot 4.7.2: открыть project.godot. Также в репозитории Drakkkkon/marscolony."
+     ],
+     "shots": [],
+     "file": "MarsColony_v0.2.0_source.zip",
+     "path": "marscolony/MarsColony_v0.2.0_source.zip",
+     "size": 10122298,
+     "sha256": "5690cb2e103d61f6942bda64ad8860f1bf0924c00783c3b4cfa35503b500742f"
     }
    ]
   }
