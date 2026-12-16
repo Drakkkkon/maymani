@@ -1,7 +1,7 @@
 {
-  "versionCode": 42900,
-  "version": "4.29.0",
-  "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/money/MyMoney_Android_v4.29.0.apk",
-  "sha256": "d903653b1e5ffa1b328c07ba1bbd3d98f7bbe850f922864b69a44d99af007a40",
-  "notes": "То же приложение под новым номером. Оно открывает сайт My Money, сейчас это версия 4.16.0."
+  "versionCode": 43000,
+  "version": "4.30.0",
+  "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/money/MyMoney_Android_v4.30.0.apk",
+  "sha256": "9c028fffaf079607588667397f6febfdbdd79f81139d505acc2600151982f36d",
+  "notes": "Новый вид Windows 95: значки, «Пуск» внизу, светодиодная панель суммы. Приложение открывает сайт My Money 4.30.0."
 }
