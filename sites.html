@@ -11,7 +11,9 @@
 <body>
 <div class="wrap" id="app"><noscript>Для страницы нужен JavaScript.</noscript></div>
 <script src="js/data.js?v=2.86.0-1"></script>
+<script src="js/mira.js?v=0.2.0"></script>
 <script src="js/site.js?v=2.86.0-1"></script>
-<script>Hub.renderSection('web');</script>
+<template id="mira-site-card"><section><h2>Мира — Local AI Companion</h2><ul class="progs links"><li><a class="prog" href="https://mira-local-ai-companion.workspace-176834.chatgpt.site" target="_blank" rel="noopener"><img src="icons/mira.svg" alt="" width="56" height="56"><span><b>Сайт проекта 0.2 Alpha</b><span class="s">Описание, демонстрация персонажей и загрузки. Закрытый доступ.</span></span><span class="go" aria-hidden="true">↗</span></a></li></ul><p class="note"><a href="mira.html">Журнал версий Windows и Android →</a></p></section></template>
+<script>Hub.renderSection('web');document.querySelector('#app .tools').after(document.getElementById('mira-site-card').content);</script>
 </body>
 </html>
