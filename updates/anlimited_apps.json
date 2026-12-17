@@ -234,12 +234,12 @@
    "name": "Моя очистка",
    "kind": "apps",
    "pkg": "ru.drakkkkon.moeochistka",
-   "versionCode": 6,
-   "version": "1.2.0",
-   "url": "https://github.com/Drakkkkon/Ochischenie/releases/download/v1.2.0/Moe_ochistka.apk",
-   "size": 749669,
-   "sha256": "e81b7c0c700d4495c00874fa607020ea72dbde90854af9643a6d2eb835179ecb",
-   "date": "2026-12-10"
+   "versionCode": 7,
+   "version": "1.2.1",
+   "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/ochistka/Moe_ochistka_v1.2.1.apk",
+   "size": 788246,
+   "sha256": "831664fb704b3f69e2a342d60ff1384c033c2348279c12cf4e13c331e14fa8e5",
+   "date": "2026-12-17"
   },
   {
    "id": "anlimited",

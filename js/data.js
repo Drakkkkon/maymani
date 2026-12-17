@@ -1,7 +1,7 @@
 // Данные сайта «Мое_Сайты»: программы, версии, журналы. Архивы лежат в ветке archives этого же репозитория (кнопки «Скачать» ведут туда).
 window.HUB ={
  "title": "Мое_Сайты",
- "version": "2.85.0",
+ "version": "2.86.0",
  "date": "2026-12-17",
  "driveFolder": {
   "name": "МайМани",
@@ -10065,6 +10065,23 @@ window.HUB ={
      "url": "https://github.com/Drakkkkon/Ochischenie/releases/download/win-v1.0.0/Moe_ochistka.exe",
      "size": 66396302,
      "sha256": "2c485fcd7153a287b6cb746a170fb6b0bf4ecc51170104349edb7e876a8f1025"
+    },
+    {
+     "v": "1.2.1",
+     "name": "Новый ключ подписи",
+     "date": "2026-12-17",
+     "group": "main",
+     "kind": "apk",
+     "items": [
+      "Приложение подписано новым ключом (ротация, APK Signature Scheme v3). Код приложения тот же, что в 1.2.0",
+      "С 1.2.0 поставить один раз вручную поверх (кнопка «Скачать» или Анлимитед): встроенное обновление версии 1.2.0 смену ключа не примет. Удалять приложение не нужно",
+      "Подпись проверена инструментом apksigner; на телефоне не запускалось"
+     ],
+     "file": "Moe_ochistka_v1.2.1.apk",
+     "path": "ochistka/Moe_ochistka_v1.2.1.apk",
+     "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/ochistka/Moe_ochistka_v1.2.1.apk",
+     "size": 788246,
+     "sha256": "831664fb704b3f69e2a342d60ff1384c033c2348279c12cf4e13c331e14fa8e5"
     },
     {
      "v": "1.2.0",
