@@ -1,0 +1,46 @@
+name: Анлимитед APK
+# Сборка и подпись APK ключом из GitHub Secrets. Запуск: Actions → Анлимитед APK → Run workflow,
+# или автоматически при изменении исходников. Готовый APK — в артефактах запуска.
+on:
+  push:
+    branches: [main]
+    paths: ['anlimited/android/**', '.github/workflows/anlimited-apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEY: ${{ secrets.ANLIMITED_KEY_B64 != '' }}
+    steps:
+      - if: env.HAS_KEY != 'true'
+        run: echo "::warning::Секрет ANLIMITED_KEY_B64 не задан, сборка пропущена."
+      - if: env.HAS_KEY == 'true'
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: anlimited/android
+      - if: env.HAS_KEY == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - if: env.HAS_KEY == 'true'
+        name: Сборка и подпись
+        env:
+          KEY_B64: ${{ secrets.ANLIMITED_KEY_B64 }}
+          KEYPASS: ${{ secrets.ANLIMITED_KEY_PASSWORD }}
+        run: |
+          export KEYSTORE="$RUNNER_TEMP/anlimited.jks"
+          printf '%s' "$KEY_B64" | base64 -d > "$KEYSTORE"
+          export SDK_BT=$(ls -d "$ANDROID_HOME"/build-tools/35.* | sort -V | tail -1)
+          export SDK_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+          sh anlimited/android/build.sh "$GITHUB_WORKSPACE/Anlimited.apk"
+          rm -f "$KEYSTORE"
+      - if: env.HAS_KEY == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Anlimited
+          path: Anlimited.apk
