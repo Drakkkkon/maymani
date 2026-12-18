@@ -1,7 +1,7 @@
 // Данные сайта «Мое_Сайты»: программы, версии, журналы. Архивы лежат в ветке archives этого же репозитория (кнопки «Скачать» ведут туда).
 window.HUB ={
  "title": "Мое_Сайты",
- "version": "2.87.0",
+ "version": "2.88.0",
  "date": "2026-12-18",
  "driveFolder": {
   "name": "МайМани",
@@ -13986,6 +13986,91 @@ window.HUB ={
     "src": "Исходники"
    },
    "versions": [
+    {
+     "v": "0.4.0",
+     "name": "Установщик для Windows",
+     "date": "2026-12-18",
+     "time": "08:20",
+     "group": "server",
+     "kind": "exe",
+     "items": [
+      "Установщик Moe_youtube_server_Setup: ставится для текущего пользователя без прав администратора, значок «Мое_ютуб сервер» на рабочем столе и в меню «Пуск», автозапуск при входе в Windows — по желанию, удаление через «Приложения»",
+      "Облачное сохранение: подписки и «Смотреть позже» хранятся в файле в папке Google Диска, OneDrive, Dropbox или Яндекс Диска и переносятся на другие компьютеры, удаления тоже; настройка — http://localhost:8765/settings",
+      "Автообновление: раз в 6 часов сервер проверяет новую версию (updates/youtube.json) и ставит её сам, с проверкой SHA-256",
+      "Данные установленной программы лежат в %LOCALAPPDATA%\\Moe_youtube и не удаляются вместе с программой",
+      "Проверено на настоящей Windows в GitHub Actions: exe запускается и отвечает, установщик ставит программу, создаёт значок на рабочем столе и полностью удаляется. 49 автотестов сервера. Вручную на вашем компьютере и вместе с iPad ещё не проверялось",
+      "Файл не подписан платным сертификатом: Windows SmartScreen может предупредить («Подробнее» → «Выполнить в любом случае»)"
+     ],
+     "flag": "основной файл",
+     "file": "Moe_youtube_server_Setup_v0.4.0.exe",
+     "url": "https://github.com/Drakkkkon/maymani/releases/download/youtube-v0.4.0/Moe_youtube_server_Setup_v0.4.0.exe",
+     "size": 12975848,
+     "sha256": "7db988ba0b1c9beb8db25bff93c5ce3f1ef6a7d3e78d1fd4848cd14741ca00b6"
+    },
+    {
+     "v": "0.4.0",
+     "name": "Сервер для Windows одним файлом (без установки)",
+     "date": "2026-12-18",
+     "time": "08:19",
+     "group": "server",
+     "kind": "exe",
+     "items": [
+      "Тот же сервер одним файлом exe: запустить двойным щелчком, ничего не устанавливая. Данные — в %LOCALAPPDATA%\\Moe_youtube",
+      "Облако и автообновление работают так же, как в установщике (страница http://localhost:8765/settings)"
+     ],
+     "file": "Moe_youtube_server_v0.4.0.exe",
+     "url": "https://github.com/Drakkkkon/maymani/releases/download/youtube-v0.4.0/Moe_youtube_server_v0.4.0.exe",
+     "size": 11059895,
+     "sha256": "875c1f44e57305607a9567bb522779a79c230de448fc999bb26547d52e301cbd"
+    },
+    {
+     "v": "0.4.0",
+     "name": "Сервер для Windows (переносная папка, Python внутри)",
+     "date": "2026-12-18",
+     "time": "08:18",
+     "group": "server",
+     "kind": "exe",
+     "items": [
+      "Папка со встроенным Python для флешки: распаковать, запустить start.bat",
+      "Облако и автообновление — как в установщике; обновляется файл сервера"
+     ],
+     "file": "Moe_youtube_server_windows_v0.4.0.zip",
+     "path": "youtube/Moe_youtube_server_windows_v0.4.0.zip",
+     "size": 11230220,
+     "sha256": "7c9bde9631907c36cdc6e6991732a1f1a65751d8d42327bb6ef9165611261abd"
+    },
+    {
+     "v": "0.4.0",
+     "name": "Сервер для Android (Termux)",
+     "date": "2026-12-18",
+     "time": "08:17",
+     "group": "server",
+     "kind": "exe",
+     "items": [
+      "Сервер на телефоне для просмотра вдали от дома; облако и автообновление добавлены",
+      "Не запускалось на телефоне"
+     ],
+     "flag": "не проверено на Android",
+     "file": "Moe_youtube_server_android_v0.4.0.zip",
+     "path": "youtube/Moe_youtube_server_android_v0.4.0.zip",
+     "size": 29211,
+     "sha256": "196900ee22ce8a6b382ac22ea644d8fd4a7cf64a2bd1d5d43cd32d7b2a8f3215"
+    },
+    {
+     "v": "0.4.0",
+     "name": "Исходники",
+     "date": "2026-12-18",
+     "time": "08:16",
+     "group": "src",
+     "kind": "proj",
+     "items": [
+      "Исходники приложения и сервера, установщик (Inno Setup), сборка exe; сборка идёт в GitHub Actions: moe_youtube/ и .github/workflows/youtube-exe.yml в этом репозитории"
+     ],
+     "file": "Moe_youtube_source_v0.4.0.zip",
+     "path": "youtube/Moe_youtube_source_v0.4.0.zip",
+     "size": 150715,
+     "sha256": "e3ff4358d1f09902b7bd172f294b673ee181d693c7e7ea449bbeb6d820ffce2d"
+    },
     {
      "v": "0.3.0",
      "name": "Приложение для iPad 1 (ipa)",
