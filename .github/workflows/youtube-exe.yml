@@ -87,7 +87,7 @@ jobs:
           curl -sf $B/settings | grep -q "Облачное сохранение" || { echo "::error::нет страницы настроек"; exit 1; }
           curl -sf $B/api/cloud > /dev/null || { echo "::error::нет /api/cloud"; exit 1; }
           echo "--- защита: запрос «с чужого сайта» должен быть отклонён"
-          code=$(curl -s -o /dev/null -w "%{http_code}" -H "Sec-Fetch-Site: cross-site" $B/api/app/stop)
+          code=$(curl -s -o resp.txt -w "%{http_code}" -H "Sec-Fetch-Site: cross-site" $B/api/app/stop)
           [ "$code" = 403 ] || { echo "::error::чужой сайт смог бы остановить программу ($code)"; exit 1; }
           echo "--- автозапуск и тема (реестр Windows)"
           curl -sf "$B/api/app/settings?startup=1" | grep -q '"startup": true' || { echo "::error::автозапуск не включился"; exit 1; }
