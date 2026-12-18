@@ -1,0 +1,2 @@
+plugins { id 'com.android.application' }
+android { namespace 'kz.klik.game'; compileSdk 35; defaultConfig { applicationId 'kz.klik.game'; minSdk 23; targetSdk 32; versionCode 1; versionName '0.1.0-alpha' } }
