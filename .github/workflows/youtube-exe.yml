@@ -90,8 +90,10 @@ jobs:
           code=$(curl -s -o resp.txt -w "%{http_code}" -H "Sec-Fetch-Site: cross-site" $B/api/app/stop)
           [ "$code" = 403 ] || { echo "::error::чужой сайт смог бы остановить программу ($code)"; exit 1; }
           echo "--- автозапуск и тема (реестр Windows)"
-          curl -sf "$B/api/app/settings?startup=1" | grep -q '"startup": true' || { echo "::error::автозапуск не включился"; exit 1; }
-          curl -sf "$B/api/app/settings?startup=0" | grep -q '"startup": false' || { echo "::error::автозапуск не выключился"; exit 1; }
+          r=$(curl -s "$B/api/app/settings?startup=1"); echo "ответ: $r"
+          echo "$r" | grep -q '"startup": true' || { echo "::error::автозапуск не включился"; tail -n 30 "$(cygpath -u "$LOCALAPPDATA")/Moe_youtube/server.log"; exit 1; }
+          r=$(curl -s "$B/api/app/settings?startup=0"); echo "ответ: $r"
+          echo "$r" | grep -q '"startup": false' || { echo "::error::автозапуск не выключился"; exit 1; }
           curl -sf "$B/api/app/settings?theme=system" > /dev/null
           LOG="$(cygpath -u "$LOCALAPPDATA")/Moe_youtube/server.log"
           echo "--- журнал программы"; tail -n 25 "$LOG" || true
