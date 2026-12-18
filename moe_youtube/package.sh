@@ -22,11 +22,11 @@ bom pkg/android/README_Android.txt "$A/README_Android.txt"
 (cd "$T" && rm -f "$OUT/Moe_youtube_server_android_v$VER.zip" && zip -qr -X "$OUT/Moe_youtube_server_android_v$VER.zip" Moe_youtube_server_android)
 
 # --- iPad ---
-cp ios/Moe_youtube_ipad1_v$VER.ipa ios/Moe_youtube_ipad1_v$VER.deb "$OUT/"
+for f in ios/Moe_youtube_ipad1_v*.ipa ios/Moe_youtube_ipad1_v*.deb; do [ -f "$f" ] && cp "$f" "$OUT/"; done  # приложение для iPad не менялось: остаётся 0.3.0
 
 # --- исходники ---
 S="$T/Moe_youtube"; mkdir -p "$S"
-cp -R VERSION README.md server tests pkg .github package.sh "$S/"
+cp -R VERSION README.md server ui tests tools pkg .github package.sh "$S/"
 mkdir -p "$S/ios" && cp -R ios/Sources ios/Resources ios/tools ios/build.sh "$S/ios/"
 find "$S" -name "__pycache__" -prune -exec rm -rf {} \; 2>/dev/null || true
 (cd "$T" && rm -f "$OUT/Moe_youtube_source_v$VER.zip" && zip -qr -X "$OUT/Moe_youtube_source_v$VER.zip" Moe_youtube)

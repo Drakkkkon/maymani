@@ -7,4 +7,4 @@
 * `ios/` — исходники приложения и скрипт кросс-сборки под iOS 5 на Linux
 * `tests/` — локальные тесты сервера
 * `pkg/` — файлы для переносной папки Windows и набора для Android (Termux)
-* Сборка exe и установщика — `.github/workflows/youtube-exe.yml` в репозитории МайМани
+* `.github/workflows/build-exe.yml` — сборка одного exe для Windows

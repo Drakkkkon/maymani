@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Локальные тесты сервера Мое_ютуб 0.4.0 (без YouTube): python3 test_server.py /путь/к/moe_youtube_server.py"""
+"""Локальные тесты сервера Мое_ютуб 0.5.0 (без YouTube): python3 test_server.py /путь/к/moe_youtube_server.py"""
 import json, os, shutil, subprocess, sys, tempfile, threading, time, http.server, functools
 
 src = os.path.abspath(sys.argv[1])
@@ -188,6 +188,42 @@ open(os.path.join(tmp, "moe_youtube_server.py"), "wb").write(open(src, "rb").rea
 r = s.check_update(apply=True)
 check("обновление: неверная контрольная сумма отвергается", "контрольная сумма" in r["error"] and open(os.path.join(tmp, "moe_youtube_server.py"), "rb").read() == open(src, "rb").read(), r)
 usrv.shutdown()
+
+
+# --- окно программы: состояние, настройки, защита ---
+import urllib.request, urllib.error
+s.IPAD["ip"], s.IPAD["t"] = "192.168.1.40", time.time() - 60
+s.set_job("abcdefghijk_720", state="downloading", percent=40, title="Тестовое видео")
+s.set_job("abcdefghijk_0:full", state="ready", percent=100, title="Звук")
+st = s.app_state()
+check("окно: состояние содержит всё нужное", all(k in st for k in ("version", "ips", "subs", "jobs", "cloud", "update", "settings", "cache", "ipad", "prep")), list(st))
+check("окно: версия 0.5.0", st["version"] == "0.5.0")
+jobs = {j["id"]: j for j in st["jobs"]}
+check("окно: задачи с подписью и процентом", jobs.get("abcdefghijk") and "Скачиваю" in jobs["abcdefghijk"]["label"] or any("Только звук" in j["label"] for j in st["jobs"]), st["jobs"])
+check("окно: iPad запомнен", st["ipad"]["ip"] == "192.168.1.40" and 50 < st["ipad"]["ago"] < 90, st["ipad"])
+r = s.set_app_settings({"theme": "dark", "tray": "0", "auto_update": "0"})
+check("настройки: тема/трей/автообновление сохраняются", r["settings"]["theme"] == "dark" and r["settings"]["tray"] is False and r["settings"]["auto_update"] is False, r)
+check("настройки: автообновление выключено", s.app_update_enabled() is False)
+s.set_app_settings({"theme": "bogus", "tray": "1", "auto_update": "1"})
+check("настройки: мусорная тема отвергается", s.app_settings()["theme"] == "dark" and s.app_update_enabled() is True)
+httpd = s.Server(("127.0.0.1", 0), s.Handler)
+threading.Thread(target=httpd.serve_forever, daemon=True).start()
+base = "http://127.0.0.1:%d" % httpd.server_address[1]
+def hget(path, headers=None):
+    try:
+        with urllib.request.urlopen(urllib.request.Request(base + path, headers=headers or {}), timeout=5) as x:
+            return x.status, x.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+code, body = hget("/app")
+check("окно: страница /app отдаётся", code == 200 and b"navl" in body and "Мое_ютуб сервер".encode() in body)
+code, body = hget("/api/app/state")
+check("окно: /api/app/state отвечает JSON", code == 200 and json.loads(body)["version"] == "0.5.0")
+check("защита: чужой сайт не может управлять", hget("/api/app/stop", {"Sec-Fetch-Site": "cross-site"})[0] == 403)
+check("защита: чужой Host (DNS rebinding) отвергнут", hget("/api/app/state", {"Host": "evil.example"})[0] == 403)
+check("защита: смена облачной папки с чужого сайта отвергнута", hget("/api/cloud/set?dir=/tmp", {"Sec-Fetch-Site": "cross-site"})[0] == 403)
+check("iPad-маршруты открыты как раньше", hget("/api/ping")[0] == 200)
+httpd.shutdown()
 
 shutil.rmtree(tmp, ignore_errors=True)
 shutil.rmtree(cloud, ignore_errors=True)

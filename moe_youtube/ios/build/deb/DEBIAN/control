@@ -1,0 +1,9 @@
+Package: com.moe.youtube
+Name: Мое_ютуб
+Version: 0.3.0
+Architecture: iphoneos-arm
+Description: YouTube-клиент для iPad 1, работает через свой сервер на ПК
+Maintainer: Moe
+Author: Moe
+Section: Multimedia
+Depends: firmware (>= 5.0)

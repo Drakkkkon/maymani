@@ -1,0 +1,5 @@
+#!/bin/sh
+chmod 755 /Applications/MoeYoutube.app/MoeYoutube
+command -v ldid >/dev/null 2>&1 && ldid -S /Applications/MoeYoutube.app/MoeYoutube
+command -v uicache >/dev/null 2>&1 && su mobile -c uicache >/dev/null 2>&1
+exit 0

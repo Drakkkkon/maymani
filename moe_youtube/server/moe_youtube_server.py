@@ -43,14 +43,20 @@ import xml.etree.ElementTree as ET
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+_NO_CONSOLE = sys.stdout is None or sys.stderr is None  # exe без окна консоли
+if sys.stdout is None:
+    sys.stdout = open(os.devnull, "w")
+if sys.stderr is None:
+    sys.stderr = sys.stdout
 for _s in (sys.stdout, sys.stderr):
     try:
         _s.reconfigure(errors="replace")
     except Exception:
         pass
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 PORT = int(os.environ.get("MOE_YT_PORT", "8765"))
+PREP = {"done": True, "msg": ""}  # подготовка компонентов (в окне программы показывается, пока идёт)
 DISCOVERY_PORT = int(os.environ.get("MOE_YT_DISCOVERY_PORT", "8766"))
 MAX_CACHE_GB = float(os.environ.get("MOE_YT_CACHE_GB", "5"))
 MAX_DURATION_SEC = int(os.environ.get("MOE_YT_MAX_MIN", "240")) * 60
@@ -96,6 +102,24 @@ def pick_work_dir():
 
 BASE_DIR = pick_work_dir()
 WORK_DIR = BASE_DIR
+LOG_PATH = ""
+if _NO_CONSOLE and os.name == "nt":
+    # программа без окна консоли: ffmpeg, deno и прочие не должны мигать чёрными окнами
+    _popen_init = subprocess.Popen.__init__
+
+    def _popen_quiet(self, *a, **kw):
+        kw["creationflags"] = kw.get("creationflags", 0) | 0x08000000  # CREATE_NO_WINDOW
+        _popen_init(self, *a, **kw)
+    subprocess.Popen.__init__ = _popen_quiet
+if _NO_CONSOLE:
+    try:
+        LOG_PATH = os.path.join(WORK_DIR, "server.log")
+        if os.path.isfile(LOG_PATH) and os.path.getsize(LOG_PATH) > 2 * 1024 * 1024:
+            os.replace(LOG_PATH, LOG_PATH + ".old")
+        sys.stdout = sys.stderr = open(LOG_PATH, "a", encoding="utf-8", errors="replace", buffering=1)
+        print("---- запуск %s, версия %s ----" % (time.strftime("%Y-%m-%d %H:%M:%S"), VERSION))
+    except Exception:
+        LOG_PATH = ""
 CACHE_DIR = os.path.join(WORK_DIR, "cache")
 DATA_DIR = os.path.join(WORK_DIR, "data")
 LIB_DIR = os.path.join(WORK_DIR, "lib")
@@ -137,8 +161,10 @@ def download_file(url, dest, label, sha256=None):
             if time.time() - last > 0.5:
                 last = time.time()
                 if total:
+                    PREP["msg"] = "Скачиваю %s: %d%% (%d из %d МБ)" % (label, got * 100 // total, got >> 20, total >> 20)
                     sys.stdout.write("\r    %s: %d%% (%d из %d МБ)   " % (label, got * 100 // total, got >> 20, total >> 20))
                 else:
+                    PREP["msg"] = "Скачиваю %s: %d МБ" % (label, got >> 20)
                     sys.stdout.write("\r    %s: %d МБ   " % (label, got >> 20))
                 sys.stdout.flush()
     sys.stdout.write("\r    %s: готово (%d МБ, %d с)            \n" % (label, got >> 20, time.time() - t0))
@@ -853,6 +879,7 @@ def ipad1_compatible(info, max_h):
 
 
 def set_job(key, **kw):
+    kw["t"] = time.time()
     with JOBS_LOCK:
         JOBS.setdefault(key, {}).update(kw)
 
@@ -1504,7 +1531,7 @@ def check_update(apply=True):
         if not url or not sha:
             UPDATE["state"] = "доступна %s (скачайте на странице МайМани)" % newv
             return dict(UPDATE)
-        if not apply or not APP_UPDATE:
+        if not apply or not app_update_enabled():
             UPDATE["state"] = "доступна %s" % newv
             return dict(UPDATE)
         # ждём, пока ничего не готовится, чтобы не оборвать просмотр
@@ -1565,9 +1592,462 @@ def _apply_exe_update(new_exe):
         f.write("\r\n".join(lines) + "\r\n")
     UPDATE["state"] = "перезапуск с версией %s" % UPDATE["available"]
     print("Скачано. Перезапускаюсь с новой версией…")
-    subprocess.Popen(["cmd", "/c", bat], creationflags=0x00000008 | 0x00000200, close_fds=True)
+    subprocess.Popen(["cmd", "/c", bat], creationflags=0x08000000 | 0x00000200, close_fds=True)
+    try:
+        tray_stop()
+    except Exception:
+        pass
     time.sleep(0.5)
     os._exit(0)
+
+
+# --------------------------------------------------------------------------
+# Окно программы (Windows): состояние для страницы /app, настройки, значок в трее
+# --------------------------------------------------------------------------
+IPAD = {"ip": "", "t": 0.0}
+GUI = {"tray_ok": False, "tray_hwnd": 0, "proc": None, "exit": threading.Event()}
+_STATE_CACHE = {"t": 0.0, "v": None}
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+RUN_NAME = "Moe_youtube"
+STARTUP_LNK = "Мое_ютуб сервер.lnk"
+WINDOW_TITLE = "Мое_ютуб сервер"
+
+
+def app_update_enabled():
+    return APP_UPDATE and get_settings().get("auto_update", True) is not False
+
+
+def _startup_lnk():
+    return os.path.join(os.environ.get("APPDATA") or "", "Microsoft", "Windows", "Start Menu", "Programs", "Startup", STARTUP_LNK)
+
+
+def autostart_get():
+    if os.name != "nt":
+        return False
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
+            winreg.QueryValueEx(k, RUN_NAME)
+            return True
+    except OSError:
+        pass
+    return os.path.isfile(_startup_lnk())
+
+
+def autostart_set(on):
+    """Возвращает текст ошибки или пустую строку."""
+    if os.name != "nt":
+        return "Автозапуск есть только в Windows"
+    if on and not _frozen():
+        return "Автозапуск работает у установленной программы (exe)"
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
+            if on:
+                winreg.SetValueEx(k, RUN_NAME, 0, winreg.REG_SZ, '"%s" --minimized' % sys.executable)
+            else:
+                try:
+                    winreg.DeleteValue(k, RUN_NAME)
+                except FileNotFoundError:
+                    pass
+        if not on:
+            try:
+                os.remove(_startup_lnk())  # ярлык, который мог создать установщик
+            except OSError:
+                pass
+        return ""
+    except Exception as e:
+        return "Не удалось изменить автозапуск: %s" % e
+
+
+def app_settings():
+    st = get_settings()
+    th = st.get("theme") if st.get("theme") in ("system", "light", "dark") else "system"
+    return {"theme": th, "startup": autostart_get(), "tray": st.get("tray", True) is not False,
+            "auto_update": st.get("auto_update", True) is not False}
+
+
+def set_app_settings(ch):
+    err = ""
+    with DATA_LOCK:
+        st = get_settings()
+        if ch.get("theme") in ("system", "light", "dark"):
+            st["theme"] = ch["theme"]
+        if "tray" in ch:
+            st["tray"] = ch["tray"] == "1"
+        if "auto_update" in ch:
+            st["auto_update"] = ch["auto_update"] == "1"
+        save_json(SETTINGS_FILE, st)
+    if "startup" in ch:
+        err = autostart_set(ch["startup"] == "1")
+    out = {"ok": not err, "settings": app_settings()}
+    if err:
+        out["error"] = err
+    return out
+
+
+JOB_WORDS = {"queued": "В очереди", "downloading": "Скачиваю", "streaming": "Готовлю поток для iPad",
+             "processing": "Обрабатываю для iPad", "transcoding": "Перекодирую для iPad",
+             "ready": "Готово", "streamed": "Поток готов"}
+
+
+def app_jobs():
+    now = time.time()
+    seen = {}
+    with JOBS_LOCK:
+        for key, j in JOBS.items():
+            base = key.split(":")[0]
+            if "_" not in base or now - j.get("t", 0) > 1800:
+                continue
+            vid, q = base.rsplit("_", 1)
+            if base not in seen or j.get("t", 0) > seen[base][1].get("t", 0):
+                seen[base] = ((vid, q), dict(j))
+    out = []
+    for (vid, q), j in sorted(seen.values(), key=lambda x: -x[1].get("t", 0))[:8]:
+        st = j.get("state", "")
+        kind = "Только звук" if q == "0" else ("%sp" % q)
+        label = JOB_WORDS.get(st, st)
+        pct = int(j.get("percent") or 0)
+        if st == "downloading":
+            label += " · %d%%" % pct
+        if st == "error":
+            label = "Ошибка: %s" % (j.get("error") or "не получилось")
+        out.append({"id": vid if VIDEO_ID_RE.match(vid) else "", "title": j.get("title") or ("Видео " + vid),
+                    "label": "%s · %s" % (label, kind), "percent": 100 if st in ("ready", "streamed") else pct,
+                    "error": st == "error"})
+    return out
+
+
+def app_state():
+    now = time.time()
+    c = _STATE_CACHE
+    if not c["v"] or now - c["t"] > 15:  # тяжёлое считаем не чаще раза в 15 секунд
+        try:
+            c["v"] = {"ytdlp": ytdlp_version() or "", "ffmpeg": bool(FFMPEG), "js": sorted(js_runtimes().keys()),
+                      "cache": cache_info()}
+        except Exception:
+            c["v"] = c["v"] or {"ytdlp": "", "ffmpeg": False, "js": [], "cache": {"bytes": 0, "files": 0, "limit_gb": MAX_CACHE_GB}}
+        c["t"] = now
+    newby = {}
+    with DATA_LOCK:
+        for v in FEED["videos"].values():
+            cid = v.get("channel_id")
+            if not v.get("seen") and cid in SUBS["channels"] and (SHOW_SHORTS or not v.get("short")):
+                newby[cid] = newby.get(cid, 0) + 1
+    subs = [dict(x, new=newby.get(x["id"], 0)) for x in subs_list()]
+    ci = cloud_info()
+    ci["sync_ago"] = int(now - ci["last_sync"]) if ci["last_sync"] else None
+    up = dict(UPDATE)
+    up["checked_ago"] = int(now - up["checked"]) if up.get("checked") else None
+    last = POLL_STATE.get("last") or 0
+    return {"version": VERSION, "port": PORT, "ips": local_ips(), "name": socket.gethostname(),
+            "ytdlp": c["v"]["ytdlp"], "ffmpeg": c["v"]["ffmpeg"], "js": c["v"]["js"], "cache": c["v"]["cache"],
+            "prep": dict(PREP), "subs": subs, "subs_new": sum(newby.values()), "later": len(LATER["items"]),
+            "poll_min": POLL_MIN, "poll_ago": int(now - last) if last else None,
+            "jobs": app_jobs(), "cloud": ci, "update": up, "settings": app_settings(),
+            "ipad": {"ip": IPAD["ip"], "ago": int(now - IPAD["t"]) if IPAD["t"] else None},
+            "frozen": _frozen(), "windows": os.name == "nt", "tray_ok": GUI["tray_ok"], "app_update": APP_UPDATE,
+            "workdir": WORK_DIR, "log": LOG_PATH}
+
+
+def _msgbox(text):
+    if os.name == "nt":
+        try:
+            import ctypes
+            ctypes.windll.user32.MessageBoxW(0, text, WINDOW_TITLE, 0x10)
+            return
+        except Exception:
+            pass
+    print(text)
+
+
+def ping_local():
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:%d/api/ping" % PORT, timeout=2) as r:
+            return json.loads(r.read().decode("utf-8")).get("app") == "moe_youtube"
+    except Exception:
+        return False
+
+
+def find_browser():
+    edge, chrome = [], []
+    for env in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"):
+        b = os.environ.get(env)
+        if b:
+            edge.append(os.path.join(b, "Microsoft", "Edge", "Application", "msedge.exe"))
+            chrome.append(os.path.join(b, "Google", "Chrome", "Application", "chrome.exe"))
+    for c in edge + chrome:
+        if os.path.isfile(c):
+            return c
+    return ""
+
+
+def _focus_window():
+    """Если окно программы уже открыто — выводит его на передний план."""
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+        u = ctypes.windll.user32
+        h = u.FindWindowW(None, WINDOW_TITLE)
+        if not h:
+            return False
+        u.ShowWindow(h, 9)  # SW_RESTORE
+        u.SetForegroundWindow(h)
+        return True
+    except Exception:
+        return False
+
+
+def open_window(page=""):
+    if os.environ.get("MOE_YT_NO_WINDOW") == "1":
+        return
+    url = "http://127.0.0.1:%d/app%s" % (PORT, ("#" + page) if page else "")
+    if _focus_window():
+        return
+    exe = find_browser()
+    if not exe:
+        import webbrowser
+        webbrowser.open(url)
+        return
+    prof = os.path.join(WORK_DIR, "ui_profile")
+    args = [exe, "--app=" + url, "--user-data-dir=" + prof, "--window-size=1100,760", "--no-first-run",
+            "--no-default-browser-check", "--disable-extensions", "--disable-sync", "--disable-features=Translate"]
+    try:
+        proc = subprocess.Popen(args, close_fds=True)
+    except Exception as e:
+        print("[окно] не удалось открыть: %s" % e)
+        import webbrowser
+        webbrowser.open(url)
+        return
+    GUI["proc"] = proc
+    threading.Thread(target=_watch_window, args=(proc, time.time(), url), daemon=True).start()
+
+
+def _watch_window(proc, t0, url):
+    proc.wait()
+    if time.time() - t0 < 4:  # окно не открылось — показываем в обычном браузере
+        import webbrowser
+        webbrowser.open(url)
+        return
+    if not (GUI["tray_ok"] and app_settings()["tray"]):
+        GUI["exit"].set()  # значка в трее нет или он не нужен — закрыли окно, закрыли программу
+
+
+def tray_start():
+    """Значок у часов: левый щелчок — открыть окно, правый — меню. Возвращает True, если получилось."""
+    if os.name != "nt" or os.environ.get("MOE_YT_NO_TRAY") == "1":
+        return False
+    res = {}
+    ready = threading.Event()
+
+    def run():
+        try:
+            import ctypes
+            from ctypes import wintypes as w
+            u, sh, k = ctypes.windll.user32, ctypes.windll.shell32, ctypes.windll.kernel32
+            LRESULT = ctypes.c_ssize_t
+            WNDPROC = ctypes.WINFUNCTYPE(LRESULT, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
+
+            class WNDCLASS(ctypes.Structure):
+                _fields_ = [("style", w.UINT), ("lpfnWndProc", WNDPROC), ("cbClsExtra", ctypes.c_int), ("cbWndExtra", ctypes.c_int),
+                            ("hInstance", w.HINSTANCE), ("hIcon", w.HICON), ("hCursor", w.HANDLE), ("hbrBackground", w.HBRUSH),
+                            ("lpszMenuName", w.LPCWSTR), ("lpszClassName", w.LPCWSTR)]
+
+            class NID(ctypes.Structure):
+                _fields_ = [("cbSize", w.DWORD), ("hWnd", w.HWND), ("uID", w.UINT), ("uFlags", w.UINT), ("uCallbackMessage", w.UINT),
+                            ("hIcon", w.HICON), ("szTip", w.WCHAR * 128), ("dwState", w.DWORD), ("dwStateMask", w.DWORD),
+                            ("szInfo", w.WCHAR * 256), ("uTimeout", w.UINT), ("szInfoTitle", w.WCHAR * 64), ("dwInfoFlags", w.DWORD),
+                            ("guidItem", ctypes.c_byte * 16), ("hBalloonIcon", w.HICON)]
+
+            class POINT(ctypes.Structure):
+                _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
+
+            u.DefWindowProcW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+            u.DefWindowProcW.restype = LRESULT
+            u.RegisterClassW.argtypes = [ctypes.POINTER(WNDCLASS)]
+            u.CreateWindowExW.argtypes = [w.DWORD, w.LPCWSTR, w.LPCWSTR, w.DWORD, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                                          ctypes.c_int, w.HWND, w.HMENU, w.HINSTANCE, w.LPVOID]
+            u.CreateWindowExW.restype = w.HWND
+            u.CreatePopupMenu.restype = w.HMENU
+            u.AppendMenuW.argtypes = [w.HMENU, w.UINT, ctypes.c_size_t, w.LPCWSTR]
+            u.TrackPopupMenu.argtypes = [w.HMENU, w.UINT, ctypes.c_int, ctypes.c_int, ctypes.c_int, w.HWND, w.LPVOID]
+            u.DestroyMenu.argtypes = [w.HMENU]
+            u.PostMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+            u.SetForegroundWindow.argtypes = [w.HWND]
+            u.DestroyWindow.argtypes = [w.HWND]
+            u.GetMessageW.argtypes = [ctypes.POINTER(w.MSG), w.HWND, w.UINT, w.UINT]
+            sh.Shell_NotifyIconW.argtypes = [w.DWORD, ctypes.POINTER(NID)]
+            sh.ExtractIconW.argtypes = [w.HINSTANCE, w.LPCWSTR, w.UINT]
+            sh.ExtractIconW.restype = w.HICON
+            u.DestroyIcon.argtypes = [w.HICON]
+
+            u.RegisterWindowMessageW.argtypes = [w.LPCWSTR]
+            u.LoadIconW.argtypes = [w.HINSTANCE, ctypes.c_void_p]
+            u.LoadIconW.restype = w.HICON
+            k.GetModuleHandleW.argtypes = [w.LPCWSTR]
+            k.GetModuleHandleW.restype = w.HMODULE
+            WM_TRAY, WM_DESTROY, WM_CLOSE = 0x401, 0x2, 0x10
+            taskbar_created = u.RegisterWindowMessageW("TaskbarCreated")
+            icon = sh.ExtractIconW(None, sys.executable, 0) if _frozen() else None
+            if not icon:
+                icon = u.LoadIconW(None, 32512)  # стандартный значок приложения
+            nid = NID()
+            nid.cbSize = ctypes.sizeof(NID)
+            nid.uFlags = 0x1 | 0x2 | 0x4  # NIF_MESSAGE | NIF_ICON | NIF_TIP
+            nid.uCallbackMessage = WM_TRAY
+            nid.hIcon = icon
+            nid.szTip = "Мое_ютуб сервер"
+
+            def add():
+                return sh.Shell_NotifyIconW(0, ctypes.byref(nid))  # NIM_ADD
+
+            def menu(hwnd):
+                m = u.CreatePopupMenu()
+                u.AppendMenuW(m, 0, 1, "Открыть окно")
+                u.AppendMenuW(m, 0, 2, "Копировать адрес для iPad")
+                u.AppendMenuW(m, 0x800, 0, None)  # разделитель
+                u.AppendMenuW(m, 0, 3, "Выход")
+                pt = POINT()
+                u.GetCursorPos(ctypes.byref(pt))
+                u.SetForegroundWindow(hwnd)
+                cmd = u.TrackPopupMenu(m, 0x100 | 0x80, pt.x, pt.y, 0, hwnd, None)  # TPM_RETURNCMD | TPM_NONOTIFY
+                u.PostMessageW(hwnd, 0, 0, 0)
+                u.DestroyMenu(m)
+                return cmd
+
+            def proc(hwnd, msg, wp, lp):
+                try:
+                    if msg == WM_TRAY:
+                        ev = lp & 0xFFFF
+                        if ev in (0x202, 0x203):  # левая кнопка отпущена / двойной щелчок
+                            threading.Thread(target=open_window, daemon=True).start()
+                        elif ev == 0x205:  # правая кнопка отпущена
+                            cmd = menu(hwnd)
+                            if cmd == 1:
+                                threading.Thread(target=open_window, daemon=True).start()
+                            elif cmd == 2:
+                                ips = local_ips()
+                                _clipboard_set("http://%s:%d" % ((ips or ["localhost"])[0], PORT))
+                            elif cmd == 3:
+                                GUI["exit"].set()
+                        return 0
+                    if msg == taskbar_created:  # Проводник перезапустился — вернуть значок
+                        add()
+                        return 0
+                    if msg == WM_CLOSE:
+                        u.DestroyWindow(hwnd)
+                        return 0
+                    if msg == WM_DESTROY:
+                        sh.Shell_NotifyIconW(2, ctypes.byref(nid))  # NIM_DELETE
+                        u.PostQuitMessage(0)
+                        return 0
+                except Exception:
+                    traceback.print_exc()
+                return u.DefWindowProcW(hwnd, msg, wp, lp)
+
+            cb = WNDPROC(proc)
+            wc = WNDCLASS()
+            wc.lpfnWndProc = cb
+            wc.hInstance = k.GetModuleHandleW(None)
+            wc.lpszClassName = "MoeYoutubeTray"
+            if not u.RegisterClassW(ctypes.byref(wc)):
+                raise OSError("RegisterClassW: %d" % ctypes.get_last_error())
+            hwnd = u.CreateWindowExW(0, "MoeYoutubeTray", "Moe_youtube_tray", 0, 0, 0, 0, 0, None, None, wc.hInstance, None)
+            if not hwnd:
+                raise OSError("CreateWindowExW не создал окно")
+            nid.hWnd = hwnd
+            nid.uID = 1
+            if not add():
+                raise OSError("Shell_NotifyIconW не добавил значок")
+            GUI["tray_hwnd"] = hwnd
+            res["ok"] = True
+            ready.set()
+            msg = w.MSG()
+            while u.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+                u.TranslateMessage(ctypes.byref(msg))
+                u.DispatchMessageW(ctypes.byref(msg))
+        except Exception as e:
+            res["err"] = str(e)
+            traceback.print_exc()
+        finally:
+            ready.set()
+
+    threading.Thread(target=run, daemon=True).start()
+    ready.wait(5)
+    GUI["tray_ok"] = bool(res.get("ok"))
+    print("[трей] %s" % ("значок добавлен" if GUI["tray_ok"] else "не получилось: %s" % res.get("err", "нет ответа")))
+    return GUI["tray_ok"]
+
+
+def tray_stop():
+    h = GUI.get("tray_hwnd")
+    if h and os.name == "nt":
+        try:
+            import ctypes
+            ctypes.windll.user32.PostMessageW(h, 0x10, 0, 0)  # WM_CLOSE
+            time.sleep(0.15)
+        except Exception:
+            pass
+
+
+def _clipboard_set(text):
+    try:
+        subprocess.run(["clip"], input=text.encode("utf-16le"), creationflags=0x08000000, timeout=5)
+    except Exception:
+        pass
+
+
+def _prepare():
+    try:
+        PREP["msg"] = "Проверяю нужные компоненты…"
+        ensure_tools()
+        PREP["msg"] = "Проверяю загрузчик yt-dlp…"
+        ensure_ytdlp()
+    except Exception:
+        traceback.print_exc()
+    PREP["done"] = True
+    PREP["msg"] = ""
+
+
+def gui_wanted():
+    if os.environ.get("MOE_YT_CONSOLE") == "1" or "--console" in sys.argv:
+        return False
+    return os.environ.get("MOE_YT_GUI") == "1" or (os.name == "nt" and _frozen())
+
+
+def gui_main():
+    minimized = "--minimized" in sys.argv
+    if ping_local():  # программа уже запущена — просто показываем её окно
+        if not minimized:
+            open_window()
+        return
+    try:
+        httpd = Server(("0.0.0.0", PORT), Handler)
+    except OSError as e:
+        time.sleep(2)
+        if ping_local():  # второй экземпляр запустился одновременно с первым
+            if not minimized:
+                open_window()
+            return
+        if not minimized:
+            _msgbox("Не удалось открыть порт %d: %s\nВозможно, его занимает другая программа." % (PORT, e))
+        return
+    PREP["done"], PREP["msg"] = False, "Запускаюсь…"
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    for fn in (discovery_loop, poll_loop, cloud_loop):
+        threading.Thread(target=fn, daemon=True).start()
+    if APP_UPDATE:
+        threading.Thread(target=update_loop, daemon=True).start()
+    threading.Thread(target=_prepare, daemon=True).start()
+    print("Сервер запущен на порту %d (окно программы: http://127.0.0.1:%d/app)." % (PORT, PORT))
+    tray_start()
+    if not minimized or not GUI["tray_ok"]:
+        open_window()
+    GUI["exit"].wait()
+    tray_stop()
+    os._exit(0)
+
 
 
 def update_loop():
@@ -1578,6 +2058,215 @@ def update_loop():
         except Exception:
             traceback.print_exc()
         time.sleep(6 * 3600)
+
+
+# <<APP_PAGE
+APP_PAGE = r"""<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мое_ютуб сервер</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%230067c0'/%3E%3Cpath d='M6 4.5v7l5.5-3.5z' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+:root{--mica:#f3f3f3;--layer:#fbfbfb;--card:#fff;--stroke:#e3e3e3;--text:#1a1a1a;--text2:#5c5c5c;--acc:#0067c0;--onacc:#fff;--sel:#e8e8e8;--hov:#ececec;--btn:#fdfdfd;--btns:#d6d6d6;--ok:#0f7b0f;--okbg:#dff6dd;--warn:#9d5d00;--warnbg:#fff4ce;--err:#c42b1c;--errbg:#fde7e9;--track:#d8d8d8;--info:#e8f1fa;color-scheme:light}
+:root.dark{--mica:#202020;--layer:#272727;--card:#2f2f2f;--stroke:#3d3d3d;--text:#fff;--text2:#c9c9c9;--acc:#60cdff;--onacc:#00263b;--sel:#383838;--hov:#333;--btn:#3a3a3a;--btns:#4a4a4a;--ok:#6ccb5f;--okbg:#2b3a29;--warn:#fce100;--warnbg:#433519;--err:#ff99a4;--errbg:#442726;--track:#5a5a5a;--info:#273543;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:'Segoe UI Variable Text','Segoe UI','Noto Sans',system-ui,sans-serif;font-size:14px;background:var(--mica);color:var(--text);overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font-family:inherit;cursor:pointer;color:var(--text)}
+input[type=text]{font-family:inherit;font-size:14px;height:32px;padding:0 10px;border:1px solid var(--btns);border-bottom-color:var(--text2);border-radius:4px;background:var(--btn);color:var(--text);min-width:0}
+input[type=text]:focus{outline:2px solid var(--acc);outline-offset:-1px}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#app{display:flex;height:100vh}
+nav{width:250px;flex:none;padding:12px 8px 8px;display:flex;flex-direction:column;gap:2px}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 12px 14px;font-size:13px}
+.nav{position:relative;display:flex;align-items:center;gap:14px;height:40px;padding:0 12px;border:0;border-radius:4px;background:none;font-size:14px;text-align:left;width:100%}
+.nav:hover{background:var(--hov)}.nav.sel{background:var(--sel)}
+.nav .bar{position:absolute;left:0;top:10px;width:3px;height:20px;border-radius:2px;background:var(--acc)}
+.nav .dot{margin-left:auto;min-width:18px;height:18px;border-radius:9px;background:var(--acc);color:var(--onacc);font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;padding:0 5px}
+main{flex:1;min-width:0;background:var(--layer);border-top:1px solid var(--stroke);border-left:1px solid var(--stroke);border-top-left-radius:8px;padding:0 40px 28px;overflow:auto;margin-top:8px}
+h1{margin:22px 0 16px;font-size:28px;font-weight:600}
+h2{margin:20px 0 10px;font-size:16px;font-weight:600}
+.card{background:var(--card);border:1px solid var(--stroke);border-radius:8px}
+.row{display:flex;align-items:center;gap:16px;padding:16px 20px;border-bottom:1px solid var(--stroke)}
+.row:last-child,.list>div:last-child{border-bottom:0}
+.row .grow{flex:1;min-width:0}
+.t1{font-size:14px;font-weight:600}.t2{font-size:13px;color:var(--text2);margin-top:2px}
+.b{height:32px;padding:0 16px;border:1px solid var(--btns);border-radius:4px;background:var(--btn);font-size:14px;white-space:nowrap}
+.b:hover{filter:brightness(.96)}.b.p{border-color:transparent;background:var(--acc);color:var(--onacc)}
+.b.sm{height:28px;padding:0 12px;font-size:13px}
+.b[disabled]{opacity:.5;cursor:default}
+.circle{width:48px;height:48px;border-radius:24px;display:flex;align-items:center;justify-content:center;flex:none}
+.circle.ok{background:var(--okbg);color:var(--ok)}.circle.warn{background:var(--warnbg);color:var(--warn)}.circle.busy{background:var(--info);color:var(--acc)}
+.spin{animation:sp 1.1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:12px}
+.tile{padding:14px 16px}.tile .n{font-size:12px;color:var(--text2)}.tile .v{font-size:16px;font-weight:600;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tile .s{font-size:12px;margin-top:2px;color:var(--ok)}.tile .s.w{color:var(--warn)}
+.addr{margin-top:18px;padding:12px 14px;border-radius:6px;background:var(--mica);display:flex;align-items:center;justify-content:space-between;gap:16px}
+.job{display:flex;align-items:center;gap:14px;padding:12px 16px;border-bottom:1px solid var(--stroke)}
+.thumb{width:80px;height:45px;border-radius:4px;background:var(--track);flex:none;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--text2)}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.bar{height:4px;border-radius:2px;background:var(--track);margin-top:8px}.bar>div{height:4px;border-radius:2px;background:var(--acc)}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.info{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:4px;background:var(--info);font-size:14px}
+.info.err{background:var(--errbg)}.info.ok{background:var(--okbg)}.info.warn{background:var(--warnbg)}
+.av{width:36px;height:36px;border-radius:18px;background:var(--acc);color:var(--onacc);display:flex;align-items:center;justify-content:center;font-weight:600;flex:none}
+.sw{width:40px;height:20px;border-radius:10px;padding:0;border:1px solid var(--text);background:transparent;position:relative;flex:none}
+.sw .k{position:absolute;top:3px;left:3px;width:12px;height:12px;border-radius:6px;background:var(--text);transition:transform .15s}
+.sw.on{background:var(--acc);border-color:var(--acc)}.sw.on .k{background:var(--onacc);transform:translateX(20px)}
+.sw[disabled]{opacity:.5;cursor:default}
+@media (prefers-reduced-motion:reduce){.sw .k{transition:none}}
+.seg{display:flex;padding:2px;border-radius:6px;background:var(--mica);border:1px solid var(--stroke)}
+.seg button{height:28px;padding:0 14px;border:0;border-radius:4px;background:none;font-size:13px}
+.seg button.sel{background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.step{display:flex;align-items:center;gap:16px;padding:14px 20px;border-bottom:1px solid var(--stroke)}
+.step .n{width:28px;height:28px;border-radius:14px;background:var(--acc);color:var(--onacc);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;flex:none}
+.dotl{display:inline-block;width:10px;height:10px;border-radius:5px;margin-right:10px;vertical-align:middle}
+.muted{color:var(--text2)}.small{font-size:12px}
+.hint{margin-top:12px;font-size:13px;color:var(--text2)}
+.empty{padding:28px 20px;text-align:center;color:var(--text2)}
+.mono{font-family:Consolas,'Cascadia Mono',monospace;font-size:12px;word-break:break-all}
+@media (max-width:860px){nav{width:64px}.nav span,.brand span,.nav .dot{display:none}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:0 20px 24px}}
+</style></head><body>
+<div id="app">
+<nav aria-label="Разделы"><div class="brand"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="4" fill="var(--acc)"/><path d="M6 4.5v7l5.5-3.5z" fill="var(--onacc)"/></svg><span>Мое_ютуб сервер</span></div><div id="navl" style="display:flex;flex-direction:column;gap:2px"></div><div style="flex:1"></div><div id="ver" class="small muted" style="padding:10px 12px"></div></nav>
+<main id="main" tabindex="-1"></main>
+</div>
+<script>
+(function(){
+var NAV=[['home','Главная','M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10'],['subs','Подписки','M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16M5 19h.01'],['cloud','Облако','M7 18a4 4 0 0 1-.5-7.97A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9H7z'],['ipad','Подключение iPad','M6 2h12a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM12 18h.01'],['upd','Обновления','M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4'],['set','Настройки','M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4']];
+var S=null,page='home',ui={copied:false,stop:false,msg:'',busy:''},pageSet={},qs=location.search;
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function ico(d,sz,sw){return '<svg width="'+(sz||18)+'" height="'+(sz||18)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(sw||1.8)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>'}
+var CHECK='M5 12.5l4.5 4.5L19 7.5',WARN='M12 8v5M12 16.5h.01M10.3 3.9L2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',SYNC='M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4';
+function ago(sec){if(sec==null||sec<0)return '';if(sec<45)return 'только что';var m=Math.round(sec/60);if(m<60)return m+' мин назад';var h=Math.round(m/60);if(h<24)return h+' ч назад';return Math.round(h/24)+' дн. назад'}
+function mb(b){if(b>=1073741824)return (b/1073741824).toFixed(1).replace('.',',')+' ГБ';return Math.max(0,Math.round(b/1048576))+' МБ'}
+function api(path,cb,opt){var x=new XMLHttpRequest();x.open(opt&&opt.body!=null?'POST':'GET',path,true);if(opt&&opt.body!=null)x.setRequestHeader('Content-Type','text/plain; charset=utf-8');x.onreadystatechange=function(){if(x.readyState!=4)return;var d=null;try{d=JSON.parse(x.responseText)}catch(e){}cb&&cb(d,x.status)};x.send(opt&&opt.body!=null?opt.body:null)}
+function theme(){var t=S&&S.settings.theme;var q=/[?&]theme=(dark|light)/.exec(qs);if(q)t=q[1];var dark=t==='dark'||((t==='system'||!t)&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.className=dark?'dark':''}
+function sw(id,on,label,dis){return '<button class="sw'+(on?' on':'')+'" role="switch" aria-checked="'+(on?'true':'false')+'" aria-label="'+esc(label)+'" data-act="'+id+'"'+(dis?' disabled':'')+'><span class="k"></span></button>'}
+function row(title,desc,right){return '<div class="row"><div class="grow"><div class="t1">'+title+'</div>'+(desc?'<div class="t2">'+desc+'</div>':'')+'</div>'+(right||'')+'</div>'}
+function addr(){var ip=(S.ips&&S.ips[0])||'адрес компьютера';return ip+':'+S.port}
+function allGood(){return S.prep.done&&S.ytdlp&&S.ffmpeg&&S.js.length>0}
+
+function pHome(){
+ var h='<h1>Главная</h1>',st,circ;
+ if(!S.prep.done){circ='<div class="circle busy"><span class="spin">'+ico(SYNC,24,2)+'</span></div>';st=['Готовлю программу',esc(S.prep.msg||'Скачиваю нужные компоненты. При первом запуске это занимает несколько минут.')]}
+ else if(allGood()){circ='<div class="circle ok">'+ico(CHECK,24,2.2)+'</div>';st=['Сервер работает','Всё готово: iPad может искать и смотреть видео']}
+ else{var miss=[];if(!S.ytdlp)miss.push('загрузчик yt-dlp');if(!S.ffmpeg)miss.push('ffmpeg');if(!S.js.length)miss.push('JS-движок');circ='<div class="circle warn">'+ico(WARN,24,2)+'</div>';st=['Сервер работает, но не всё готово','Не хватает: '+miss.join(', ')+'. Проверьте интернет и перезапустите программу.']}
+ h+='<div class="card" style="padding:20px"><div style="display:flex;align-items:center;gap:16px">'+circ+'<div style="flex:1;min-width:0"><div style="font-size:20px;font-weight:600">'+st[0]+'</div><div class="muted" style="margin-top:2px">'+st[1]+'</div></div>'
+  +'<button class="b p" data-act="copy">'+(ui.copied?'Скопировано':'Копировать адрес')+'</button>'
+  +(ui.stop?'<button class="b" data-act="stop2" style="border-color:var(--err);color:var(--err)">Точно остановить?</button><button class="b" data-act="stopno">Отмена</button>':'<button class="b" data-act="stop">Остановить</button>')+'</div>'
+  +'<div class="addr"><div><div class="small muted">Адрес для iPad</div><div style="font-size:16px;font-weight:600;margin-top:2px">http://'+esc(addr())+'</div>'+(S.ips.length>1?'<div class="small muted" style="margin-top:2px">Другие адреса: '+S.ips.slice(1).map(function(i){return esc(i+':'+S.port)}).join(', ')+'</div>':'')+'</div>'
+  +'<div class="muted" style="font-size:13px;max-width:300px;text-align:right">iPad найдёт компьютер сам: Настройки → «Найти ПК автоматически»</div></div></div>';
+ var ytn=S.ytdlp?'<div class="s">Установлен</div>':'<div class="s w">Нет</div>';
+ h+='<div class="tiles">'
+  +'<div class="card tile"><div class="n">Загрузчик yt-dlp</div><div class="v">'+esc(S.ytdlp||'—')+'</div>'+ytn+'</div>'
+  +'<div class="card tile"><div class="n">ffmpeg</div><div class="v">'+(S.ffmpeg?'Готов':'Нет')+'</div><div class="s'+(S.ffmpeg?'':' w')+'">'+(S.ffmpeg?'Найден':'Не найден')+'</div></div>'
+  +'<div class="card tile"><div class="n">JS-движок</div><div class="v">'+esc(S.js.join(', ')||'—')+'</div><div class="s'+(S.js.length?'':' w')+'">'+(S.js.length?'Готов':'Не найден')+'</div></div>'
+  +'<div class="card tile"><div class="n">Подписки</div><div class="v">'+S.subs.length+' '+plural(S.subs.length,['канал','канала','каналов'])+'</div><div class="s'+(S.subs_new?'':' w')+'" style="'+(S.subs_new?'':'color:var(--text2)')+'">'+(S.subs_new?'Новых видео: '+S.subs_new:'Нет новых видео')+'</div></div></div>';
+ h+='<h2>Сейчас на сервере</h2><div class="card list">';
+ if(!S.jobs.length)h+='<div class="empty">Пока ничего не готовится. Когда вы включите видео на iPad, оно появится здесь.</div>';
+ S.jobs.forEach(function(j){h+='<div class="job"><div class="thumb">'+(j.id?'<img src="/api/thumb/'+esc(j.id)+'.jpg" alt="" onerror="this.remove()">':'')+'</div><div style="flex:1;min-width:0"><div class="ell">'+esc(j.title)+'</div><div class="small muted" style="margin-top:2px;'+(j.error?'color:var(--err)':'')+'">'+esc(j.label)+'</div>'+(j.error?'':'<div class="bar"><div style="width:'+j.percent+'%"></div></div>')+'</div></div>'});
+ return h+'</div>';
+}
+function plural(n,f){var a=n%10,b=n%100;return a==1&&b!=11?f[0]:(a>=2&&a<=4&&(b<10||b>=20)?f[1]:f[2])}
+function pSubs(){
+ var h='<div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h1>Подписки</h1><div style="display:flex;gap:8px"><button class="b" data-act="refresh"'+(ui.busy==='refresh'?' disabled':'')+'>'+(ui.busy==='refresh'?'Проверяю…':'Проверить сейчас')+'</button><button class="b" data-act="import">Импорт из Google Takeout…</button></div></div><input type="file" id="file" accept=".csv,.txt,text/csv,text/plain" hidden>';
+ if(ui.msg&&ui.msgPage==='subs')h+='<div class="info '+(ui.msgKind||'')+'" style="margin-bottom:12px">'+esc(ui.msg)+'</div>';
+ h+='<div class="info">'+ico('M12 11v6M12 7.5h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z',18,2)+'<span>Каналы проверяются раз в '+Math.round(S.poll_min)+' мин. '+(S.poll_ago!=null?'Последняя проверка — '+ago(S.poll_ago)+'. ':'')+(S.subs_new?'Новых видео: '+S.subs_new+'.':'Новых видео нет.')+' Подписаться на канал можно и с iPad — кнопкой на странице канала.</span></div>';
+ h+='<div class="card list" style="margin-top:12px">';
+ if(!S.subs.length)h+='<div class="empty">Подписок пока нет. Импортируйте список из Google Takeout (файл subscriptions.csv) или подпишитесь на канал с iPad.</div>';
+ S.subs.forEach(function(c){h+='<div class="job" style="padding:10px 16px"><div class="av">'+esc((c.name||'?').charAt(0).toUpperCase())+'</div><div style="flex:1;min-width:0" class="ell">'+esc(c.name)+'</div><div class="small muted" style="font-size:13px">'+(c.new?'Новых: '+c.new:'Нет новых')+'</div><button class="b sm" data-act="unsub" data-id="'+esc(c.id)+'">Отписаться</button></div>'});
+ return h+'</div>';
+}
+function pCloud(){
+ var c=S.cloud,on=!!c.dir,h='<h1>Облако</h1>';
+ var st=on?(c.error?'<span style="color:var(--err)">Ошибка</span>':'Вкл'):'Выкл';
+ h+='<div class="card">'+row('Облачное сохранение','Подписки и «Смотреть позже» переносятся между компьютерами через вашу облачную папку',st+sw('cloudtog',on,'Облачное сохранение',c.env))+'</div>';
+ if(c.env)h+='<div class="hint">Папка задана переменной MOE_YT_CLOUD_DIR, менять её здесь нельзя.</div>';
+ if(c.error)h+='<div class="info err" style="margin-top:8px">'+esc(c.error)+'</div>';
+ if(ui.msg&&ui.msgPage==='cloud')h+='<div class="info '+(ui.msgKind||'err')+'" style="margin-top:8px">'+esc(ui.msg)+'</div>';
+ h+='<div class="card" style="margin-top:8px"><div class="row" style="border:0;flex-wrap:wrap"><div class="grow" style="min-width:260px"><div class="t1">Папка облака</div><div class="t2">'+(on?esc(c.dir)+' — подписок '+c.subs+', «Смотреть позже» '+c.later+(c.last_sync?', синхронизировано '+ago(c.sync_ago):''):'не выбрана')+'</div></div>'
+  +(c.env?'':'<input type="text" id="cdir" placeholder="Например, D:\\Google Drive" value="'+esc(pageSet.cdir||'')+'" style="width:280px"><button class="b" data-act="cset">Применить</button>')+'</div></div>';
+ h+='<h2>Найдено на этом компьютере</h2><div class="card list">';
+ if(!c.candidates.length)h+='<div class="empty">Папки Google Диска, OneDrive и Dropbox не найдены. Впишите путь к любой синхронизируемой папке выше.</div>';
+ c.candidates.forEach(function(p){var sel=on&&c.dir.toLowerCase()===p.toLowerCase();h+='<div class="job" style="padding:12px 20px"><div class="muted">'+ico('M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',20)+'</div><div style="flex:1;min-width:0"><div class="mono" style="font-size:13px;font-family:inherit">'+esc(p)+'</div></div>'+(sel?'<span style="font-size:13px;color:var(--ok)">Выбрано</span>':(c.env?'':'<button class="b sm" data-act="cpick" data-path="'+esc(p)+'">Выбрать</button>'))+'</div>'});
+ h+='</div><div class="hint">В папке создаётся один файл Moe_youtube_backup.json. На втором компьютере укажите ту же облачную папку — подписки подтянутся сами.</div>';
+ return h;
+}
+function pIpad(){
+ var h='<h1>Подключение iPad</h1><div class="card" style="padding:20px"><div class="small muted">Адрес этого компьютера</div><div style="font-size:24px;font-weight:600;margin-top:4px">'+esc(addr())+'</div><div class="t2" style="margin-top:6px">iPad и компьютер должны быть в одной сети Wi-Fi или iPad — в раздаче этого компьютера.'+(S.ips.length>1?' Другие адреса: '+S.ips.slice(1).map(esc).join(', ')+'.':'')+'</div></div>';
+ h+='<div class="card list" style="margin-top:12px"><div class="step"><div class="n">1</div><div>Запустите приложение «Мое_ютуб» на iPad</div></div><div class="step"><div class="n">2</div><div>Откройте вкладку «Настройки» и нажмите «Найти ПК автоматически»</div></div><div class="step"><div class="n">3</div><div>Нажмите «Проверить связь» — должно появиться «Сервер найден»</div></div></div>';
+ var p=S.ipad;
+ h+='<div style="margin-top:14px"><span class="dotl" style="background:'+(p.ip&&p.ago<600?'var(--ok)':'var(--track)')+'"></span>'+(p.ip?(p.ago<600?'iPad подключён':'iPad был на связи')+' ('+esc(p.ip)+'), последний запрос — '+ago(p.ago):'Пока ни один iPad не подключался в этот запуск программы')+'</div>';
+ h+='<div class="hint">Если iPad не находит компьютер, проверьте, что Windows не блокирует программу: при первом запуске брандмауэр спрашивает разрешение — нажмите «Разрешить доступ» для частных сетей.</div>';
+ return h;
+}
+function pUpd(){
+ var u=S.update,h='<h1>Обновления</h1>',av=!!u.available;
+ h+='<div class="card" style="padding:20px;display:flex;align-items:center;gap:16px"><div class="circle '+(av?'busy':'ok')+'">'+(av?'<span class="'+(ui.busy==='upd'?'spin':'')+'">'+ico(SYNC,24,2)+'</span>':ico(CHECK,24,2.2))+'</div><div style="flex:1;min-width:0"><div style="font-size:20px;font-weight:600">'+(av?'Доступна версия '+esc(u.available):'Установлена последняя версия')+'</div><div class="muted" style="margin-top:2px">Мое_ютуб сервер '+esc(S.version)+(u.checked?' · проверено '+ago(u.checked_ago):'')+(u.state?' · '+esc(u.state):'')+'</div>'+(av&&u.notes?'<div class="t2" style="margin-top:6px">'+esc(u.notes)+'</div>':'')+'</div>'
+  +(av&&S.frozen?'<button class="b p" data-act="install"'+(ui.busy?' disabled':'')+'>Установить сейчас</button>':'')+'<button class="b'+(av&&S.frozen?'':' p')+'" data-act="check"'+(ui.busy?' disabled':'')+'>'+(ui.busy==='chk'?'Проверяю…':'Проверить сейчас')+'</button></div>';
+ if(u.error)h+='<div class="info err" style="margin-top:8px">'+esc(u.error)+'</div>';
+ h+='<div class="card" style="margin-top:8px">'+row('Устанавливать обновления автоматически','Раз в 6 часов программа проверяет новую версию и ставит её сама. Если в этот момент идёт загрузка видео, установка ждёт её окончания.',(S.settings.auto_update&&S.app_update?'Вкл':'Выкл')+sw('autoupd',S.settings.auto_update&&S.app_update,'Автообновление',!S.app_update))+'</div>';
+ h+='<div class="card" style="margin-top:8px"><div class="row" style="border:0"><span class="grow">Загрузчик видео yt-dlp</span><span class="muted" style="font-size:13px">'+esc(S.ytdlp||'не установлен')+' · обновляется при каждом запуске</span></div></div>';
+ return h;
+}
+function pSet(){
+ var st=S.settings,th=st.theme||'system',h='<h1>Настройки</h1><div class="card"><div class="row"><div class="grow"><div class="t1">Тема оформления</div><div class="t2">Как в Windows, светлая или тёмная</div></div><div class="seg">'+[['system','Как в Windows'],['light','Светлая'],['dark','Тёмная']].map(function(o){return '<button class="'+(th===o[0]?'sel':'')+'" data-act="theme" data-v="'+o[0]+'">'+o[1]+'</button>'}).join('')+'</div></div>';
+ if(S.windows){
+  h+=row('Запускать при входе в Windows','Сервер стартует свёрнутым и будет готов, когда включите iPad',(st.startup?'Вкл':'Выкл')+sw('startup',!!st.startup,'Запускать при входе в Windows',!S.frozen));
+  h+=row('Сворачивать в область уведомлений','Окно можно закрыть, сервер продолжит работать. Открыть окно снова — значком у часов.',(st.tray?'Вкл':'Выкл')+sw('tray',!!st.tray,'Сворачивать в область уведомлений',!S.tray_ok));
+ }
+ var pc=S.cache.limit_gb>0?Math.min(100,Math.round(S.cache.bytes/(S.cache.limit_gb*1073741824)*100)):0;
+ h+='<div class="row" style="border:0"><div class="grow"><div class="t1">Кэш видео</div><div class="t2">Занято '+mb(S.cache.bytes)+' из '+String(S.cache.limit_gb).replace('.',',')+' ГБ. Старое удаляется само.</div><div class="bar" style="width:260px"><div style="width:'+pc+'%"></div></div></div><button class="b" data-act="clearcache">Очистить кэш</button></div></div>';
+ if(ui.msg&&ui.msgPage==='set')h+='<div class="info '+(ui.msgKind||'')+'" style="margin-top:8px">'+esc(ui.msg)+'</div>';
+ h+='<div class="hint">Данные хранятся здесь: <span class="mono">'+esc(S.workdir)+'</span> и не удаляются вместе с программой.'+(S.log?'<br>Журнал работы: <span class="mono">'+esc(S.log)+'</span>':'')+'</div>';
+ return h;
+}
+var PAGES={home:pHome,subs:pSubs,cloud:pCloud,ipad:pIpad,upd:pUpd,set:pSet};
+function render(force){
+ if(!S)return;theme();
+ var ae=document.activeElement;if(!force&&ae&&ae.tagName==='INPUT'&&ae.type==='text'){return}
+ var m=$('main'),top=m.scrollTop;
+ $('navl').innerHTML=NAV.map(function(n){var dot=n[0]==='subs'&&S.subs_new?'<span class="dot">'+S.subs_new+'</span>':(n[0]==='upd'&&S.update.available?'<span class="dot">1</span>':'');return '<button class="nav'+(page===n[0]?' sel':'')+'" data-go="'+n[0]+'"'+(page===n[0]?' aria-current="page"':'')+'>'+(page===n[0]?'<span class="bar"></span>':'')+ico(n[2])+'<span>'+n[1]+'</span>'+dot+'</button>'}).join('');
+ $('ver').textContent='Версия '+S.version;
+ m.innerHTML=PAGES[page]();m.scrollTop=top;
+ var f=$('file');if(f)f.onchange=function(){var fl=f.files[0];if(!fl)return;var r=new FileReader();r.onload=function(){ui.msg='Загружаю список…';ui.msgPage='subs';ui.msgKind='';render(true);api('/api/subs/import',function(d,s){if(d&&!d.error){ui.msg='Готово. Добавлено каналов: '+d.added+', всего подписок: '+d.total+(d.skipped?', пропущено ссылок: '+d.skipped:'')+'.';ui.msgKind='ok'}else{ui.msg='Не получилось: '+((d&&d.error)||s);ui.msgKind='err'}load()},{body:r.result})};r.readAsText(fl,'utf-8')};
+}
+function load(cb){api('/api/app/state',function(d){if(d&&d.version){S=d;render()}cb&&cb()})}
+function go(p){page=p;ui.msg='';location.hash=p;render(true);var m=$('main');m.scrollTop=0}
+function copy(t,done){function fb(){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(e){}a.remove();done()}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,fb)}else fb()}
+function flash(page,msg,kind){ui.msg=msg;ui.msgPage=page;ui.msgKind=kind||'';render(true);setTimeout(function(){if(ui.msg===msg){ui.msg='';render()}},6000)}
+document.addEventListener('click',function(e){
+ var g=e.target.closest('[data-go]');if(g){go(g.getAttribute('data-go'));return}
+ var b=e.target.closest('[data-act]');if(!b||b.disabled)return;var a=b.getAttribute('data-act');
+ if(a==='copy'){copy('http://'+addr(),function(){ui.copied=true;render(true);setTimeout(function(){ui.copied=false;render()},1500)})}
+ else if(a==='stop'){ui.stop=true;render(true)}else if(a==='stopno'){ui.stop=false;render(true)}
+ else if(a==='stop2'){api('/api/app/stop',function(){document.body.innerHTML='<div style="padding:60px 40px;font-size:20px">Сервер остановлен. Окно можно закрыть.</div>'})}
+ else if(a==='import'){var f=$('file');if(f){f.value='';f.click()}}
+ else if(a==='refresh'){ui.busy='refresh';render(true);api('/api/feed?refresh=1&n=5',function(){ui.busy='';load()})}
+ else if(a==='unsub'){api('/api/subs/remove?id='+encodeURIComponent(b.getAttribute('data-id')),function(){load()})}
+ else if(a==='cloudtog'){if(S.cloud.dir){api('/api/cloud/set?dir=',function(){load()})}else if(S.cloud.candidates.length){api('/api/cloud/set?dir='+encodeURIComponent(S.cloud.candidates[0]),function(d){if(d&&!d.ok)flash('cloud',d.error,'err');load()})}else{flash('cloud','Папок облака не нашли. Впишите путь к синхронизируемой папке ниже и нажмите «Применить».','warn');var i=$('cdir');i&&i.focus()}}
+ else if(a==='cset'){var v=($('cdir').value||'').trim();if(!v){flash('cloud','Впишите путь к папке','warn');return}api('/api/cloud/set?dir='+encodeURIComponent(v),function(d){if(d&&d.ok){pageSet.cdir='';load(function(){render(true)})}else flash('cloud',(d&&d.error)||'Не получилось','err')})}
+ else if(a==='cpick'){api('/api/cloud/set?dir='+encodeURIComponent(b.getAttribute('data-path')),function(d){if(d&&!d.ok)flash('cloud',d.error,'err');load()})}
+ else if(a==='check'){ui.busy='chk';render(true);api('/api/update/check',function(){ui.busy='';load()})}
+ else if(a==='install'){ui.busy='upd';render(true);api('/api/update/check?apply=1',function(){ui.busy='';load()})}
+ else if(a==='autoupd'){api('/api/app/settings?auto_update='+(S.settings.auto_update?0:1),function(){load()})}
+ else if(a==='theme'){api('/api/app/settings?theme='+b.getAttribute('data-v'),function(){load()})}
+ else if(a==='startup'){api('/api/app/settings?startup='+(S.settings.startup?0:1),function(d){if(d&&d.error)flash('set',d.error,'err');load()})}
+ else if(a==='tray'){api('/api/app/settings?tray='+(S.settings.tray?0:1),function(){load()})}
+ else if(a==='clearcache'){api('/api/cache/clear?confirm=1',function(d){flash('set','Освобождено: '+mb((d&&d.freed)||0),'ok');load()})}
+});
+document.addEventListener('input',function(e){if(e.target.id==='cdir')pageSet.cdir=e.target.value});
+document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='cdir'){var b=document.querySelector('[data-act=cset]');b&&b.click()}});
+var h=(location.hash||'').replace('#','');if(PAGES[h])page=h;
+window.addEventListener('hashchange',function(){var h=(location.hash||'').replace('#','');if(PAGES[h]&&h!==page){page=h;render(true)}});
+if(window.matchMedia)try{matchMedia('(prefers-color-scheme: dark)').addListener(function(){theme()})}catch(e){}
+load();setInterval(function(){if(!document.hidden)load()},2000);
+})();
+</script></body></html>
+"""
+# APP_PAGE>>
 
 
 WEB_PAGE = u"""<!DOCTYPE html>
@@ -1823,6 +2512,25 @@ class Handler(BaseHTTPRequestHandler):
         def arg(name, default=""):
             return (qs.get(name) or [default])[0]
 
+        local = self.client_address[0] in ("127.0.0.1", "::1")
+        if not local and p.startswith("/api/"):
+            IPAD["ip"], IPAD["t"] = self.client_address[0], time.time()
+        if p == "/app" or p.startswith("/api/app/") or p == "/api/cloud/set":
+            # управление — только с этого компьютера и только со страницы самой программы
+            host = (self.headers.get("Host") or "").lower()
+            site = (self.headers.get("Sec-Fetch-Site") or "").lower()
+            if not local or site in ("cross-site", "same-site") or not re.match(r"^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$", host):
+                return self.send_json({"error": "доступно только с этого компьютера"}, 403)
+        if p == "/app":
+            return self.send_bytes(200, APP_PAGE.encode("utf-8"), "text/html; charset=utf-8")
+        if p == "/api/app/state":
+            return self.send_json(app_state())
+        if p == "/api/app/settings":
+            return self.send_json(set_app_settings({k: arg(k) for k in ("theme", "startup", "tray", "auto_update") if arg(k) != ""}))
+        if p == "/api/app/stop":
+            self.send_json({"ok": True})
+            threading.Timer(0.4, lambda: (tray_stop(), os._exit(0))).start()
+            return
         if p in ("/", "/web"):
             return self.send_bytes(200, WEB_PAGE.encode("utf-8"), "text/html; charset=utf-8")
         if p == "/import":
@@ -1837,7 +2545,7 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/update":
             return self.send_json(dict(UPDATE))
         if p == "/api/update/check":
-            return self.send_json(check_update(apply=arg("apply") == "1"))
+            return self.send_json(check_update(apply=arg("apply") == "1" and local))
 
         if p == "/api/ping":
             return self.send_json({"app": "moe_youtube", "version": VERSION,
@@ -2051,7 +2759,7 @@ def main():
         print("Возможно, сервер уже запущен в другом окне.")
         try:
             input("Нажмите Enter, чтобы закрыть...")
-        except EOFError:
+        except (EOFError, RuntimeError):
             pass
         return
     threading.Thread(target=discovery_loop, daemon=True).start()
@@ -2068,6 +2776,7 @@ def main():
         print("    http://%s:%d" % (ip, PORT))
     print("iPad и этот компьютер должны быть в одной сети Wi-Fi (или iPad — в раздаче этого устройства).")
     print("Подписок: %d. Импорт подписок из Google Takeout: http://localhost:%d/import" % (len(SUBS["channels"]), PORT))
+    print("Окно программы в браузере: http://localhost:%d/app" % PORT)
     print("Облако и обновления: http://localhost:%d/settings%s" % (PORT, ("  (облако: %s)" % cloud_dir()) if cloud_dir() else ""))
     print("Данные и кэш лежат здесь: %s" % WORK_DIR)
     print("Окно не закрывайте — это и есть сервер.")
@@ -2078,4 +2787,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if gui_wanted():
+        gui_main()
+    else:
+        main()

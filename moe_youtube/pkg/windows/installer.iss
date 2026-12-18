@@ -1,4 +1,4 @@
-; Установщик сервера Мое_ютуб (Inno Setup 6). Сборка: ISCC /DAPPVER=0.4.0 /DEXEFILE=путь\к\exe installer.iss
+; Установщик сервера Мое_ютуб (Inno Setup 6). Сборка: ISCC /DAPPVER=0.5.0 /DEXEFILE=путь\к\exe installer.iss
 #ifndef APPVER
   #define APPVER "0.0.0"
 #endif
@@ -38,10 +38,10 @@ Source: "moe_youtube.ico"; DestDir: "{app}"; Flags: ignoreversion
 Name: "{autodesktop}\Мое_ютуб сервер"; Filename: "{app}\Moe_youtube_server.exe"; IconFilename: "{app}\moe_youtube.ico"; Tasks: desktopicon
 Name: "{autoprograms}\Мое_ютуб\Мое_ютуб сервер"; Filename: "{app}\Moe_youtube_server.exe"; IconFilename: "{app}\moe_youtube.ico"
 Name: "{autoprograms}\Мое_ютуб\Удалить Мое_ютуб сервер"; Filename: "{uninstallexe}"
-Name: "{userstartup}\Мое_ютуб сервер"; Filename: "{app}\Moe_youtube_server.exe"; IconFilename: "{app}\moe_youtube.ico"; Flags: runminimized; Tasks: autostart
+Name: "{userstartup}\Мое_ютуб сервер"; Filename: "{app}\Moe_youtube_server.exe"; IconFilename: "{app}\moe_youtube.ico"; Parameters: "--minimized"; Tasks: autostart
 
 [Run]
-Filename: "{app}\Moe_youtube_server.exe"; Description: "Запустить сервер сейчас"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Moe_youtube_server.exe"; Description: "Запустить Мое_ютуб сервер"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM Moe_youtube_server.exe"; Flags: runhidden; RunOnceId: "KillServer"

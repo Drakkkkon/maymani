@@ -1,6 +1,6 @@
 name: Мое_ютуб exe
 
-# Собирает для Windows: один файл Moe_youtube_server_vX.Y.Z.exe и установщик
+# Собирает для Windows программу с окном (без консоли): один файл Moe_youtube_server_vX.Y.Z.exe и установщик
 # Moe_youtube_server_Setup_vX.Y.Z.exe (значок на рабочем столе, автозапуск по желанию).
 # Проверяет, что собранная программа стартует и отвечает, а установщик ставится и удаляется.
 # Если версии moe_youtube/VERSION ещё нет в релизах — публикует релиз youtube-vX.Y.Z
@@ -8,7 +8,7 @@ name: Мое_ютуб exe
 on:
   push:
     branches: [main]
-    paths: ['moe_youtube/server/**', 'moe_youtube/pkg/windows/**', 'moe_youtube/tools/**', 'moe_youtube/VERSION', '.github/workflows/youtube-exe.yml']
+    paths: ['moe_youtube/server/**', 'moe_youtube/ui/**', 'moe_youtube/pkg/windows/**', 'moe_youtube/tools/**', 'moe_youtube/VERSION', '.github/workflows/youtube-exe.yml']
   workflow_dispatch:
 
 permissions:
@@ -40,31 +40,104 @@ jobs:
           pip download yt-dlp yt-dlp-ejs --no-deps -d whl
           python moe_youtube/tools/hidden_imports.py whl/*.whl > hidden.txt
           wc -l hidden.txt
+      - name: Тесты сервера на Windows (для информации)
+        continue-on-error: true
+        run: python -I moe_youtube/tests/test_server.py moe_youtube/server/moe_youtube_server.py
       - name: Сборка exe
         run: |
           args=()
           while IFS= read -r m; do [ -n "$m" ] && args+=(--hidden-import "$m"); done < <(tr -d '\r' < hidden.txt)
-          pyinstaller --onefile --console --noupx --icon moe_youtube/pkg/windows/moe_youtube.ico \
+          pyinstaller --onefile --noconsole --noupx --icon moe_youtube/pkg/windows/moe_youtube.ico \
             --name "Moe_youtube_server_v${VER}" "${args[@]}" moe_youtube/server/moe_youtube_server.py
           ls -la dist
-      - name: Проверка exe — запускается и отвечает
+      - name: Проверка exe — запускается, готовит компоненты, открывает окно, значок в трее
         run: |
           export MOE_YT_PORT=18765 MOE_YT_APP_UPDATE=0
-          "dist/Moe_youtube_server_v${VER}.exe" > run.log 2>&1 &
+          EXE="dist/Moe_youtube_server_v${VER}.exe"
+          B=http://127.0.0.1:18765
+          "$EXE" &
           ok=0
-          for i in $(seq 1 120); do
-            if curl -sf http://127.0.0.1:18765/api/ping > ping.json; then ok=1; break; fi
-            sleep 5
+          for i in $(seq 1 30); do
+            if curl -sf $B/api/ping > ping.json; then ok=1; break; fi
+            sleep 2
           done
-          echo "--- лог сервера"; tail -n 40 run.log
-          [ "$ok" = 1 ] || { echo "::error::сервер не ответил за 10 минут"; exit 1; }
+          [ "$ok" = 1 ] || { echo "::error::программа не ответила"; exit 1; }
           cat ping.json; echo
           grep -q "\"version\": \"${VER}\"" ping.json || { echo "::error::версия в ответе не совпала"; exit 1; }
-          curl -sf http://127.0.0.1:18765/settings | grep -q "Облачное сохранение" || { echo "::error::нет страницы настроек"; exit 1; }
-          curl -sf http://127.0.0.1:18765/api/cloud > /dev/null || { echo "::error::нет /api/cloud"; exit 1; }
-          echo "--- поиск (для информации: с адресов GitHub YouTube может просить подтвердить, что вы не робот)"
-          curl -s "http://127.0.0.1:18765/api/search?q=lofi&n=1" | head -c 300 || true; echo
+          echo "--- ждём, пока программа скачает ffmpeg, JS-движок и yt-dlp (первый запуск)"
+          done_=0
+          for i in $(seq 1 120); do
+            curl -sf $B/api/app/state > state.json || true
+            if python -c "import json,sys; d=json.load(open('state.json',encoding='utf-8')); sys.exit(0 if d['prep']['done'] else 1)" 2>/dev/null; then done_=1; break; fi
+            sleep 5
+          done
+          [ "$done_" = 1 ] || { echo "::error::подготовка не завершилась за 10 минут"; exit 1; }
+          python - <<'PY'
+          import json, sys
+          d = json.load(open("state.json", encoding="utf-8"))
+          print({k: d[k] for k in ("version", "ytdlp", "ffmpeg", "js", "tray_ok", "frozen", "workdir", "log")})
+          bad = [k for k in ("ytdlp", "ffmpeg", "js") if not d[k]]
+          if bad:
+              print("::error::не подготовлено: " + ", ".join(bad)); sys.exit(1)
+          if not d["frozen"] or "Moe_youtube" not in d["workdir"]:
+              print("::error::данные не в профиле пользователя"); sys.exit(1)
+          PY
+          curl -sf $B/app | grep -q "navl" || { echo "::error::нет страницы окна /app"; exit 1; }
+          curl -sf $B/settings | grep -q "Облачное сохранение" || { echo "::error::нет страницы настроек"; exit 1; }
+          curl -sf $B/api/cloud > /dev/null || { echo "::error::нет /api/cloud"; exit 1; }
+          echo "--- защита: запрос «с чужого сайта» должен быть отклонён"
+          code=$(curl -s -o /dev/null -w "%{http_code}" -H "Sec-Fetch-Site: cross-site" $B/api/app/stop)
+          [ "$code" = 403 ] || { echo "::error::чужой сайт смог бы остановить программу ($code)"; exit 1; }
+          echo "--- автозапуск и тема (реестр Windows)"
+          curl -sf "$B/api/app/settings?startup=1" | grep -q '"startup": true' || { echo "::error::автозапуск не включился"; exit 1; }
+          curl -sf "$B/api/app/settings?startup=0" | grep -q '"startup": false' || { echo "::error::автозапуск не выключился"; exit 1; }
+          curl -sf "$B/api/app/settings?theme=system" > /dev/null
+          LOG="$(cygpath -u "$LOCALAPPDATA")/Moe_youtube/server.log"
+          echo "--- журнал программы"; tail -n 25 "$LOG" || true
+          grep -q "трей\] значок добавлен" "$LOG" && echo "ТРЕЙ: значок добавлен" || echo "::warning::значок в трее не добавился (на сервере сборки может не быть рабочего стола)"
+          echo "--- второй запуск не должен запускать второй сервер"
+          MOE_YT_NO_WINDOW=1 timeout 60 "$EXE"; rc=$?
+          [ "$rc" != 124 ] || { echo "::error::второй запуск завис"; exit 1; }
+          curl -sf $B/api/ping > /dev/null || { echo "::error::после второго запуска сервер не отвечает"; exit 1; }
+          cat > win.ps1 <<'PS'
+          $p = @(Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like '*--app=http://127.0.0.1:18765*' })
+          Write-Output ("процессов окна Edge: " + $p.Count)
+          if ($p.Count -eq 0) { Write-Output "::warning::окно Edge не найдено" }
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
+          $bmp.Save("desktop.png")
+          PS
+          mkdir -p shots
+          powershell -NoProfile -ExecutionPolicy Bypass -File win.ps1 || true
+          cp desktop.png shots/desktop.png 2>/dev/null || true
+          echo "--- снимки страниц окна (светлая и тёмная тема)"
+          EDGE="/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
+          [ -f "$EDGE" ] || EDGE="/c/Program Files/Microsoft/Edge/Application/msedge.exe"
+          for t in light dark; do for pg in home subs cloud ipad upd set; do
+            timeout 90 "$EDGE" --headless=new --disable-gpu --user-data-dir="$(cygpath -m "$RUNNER_TEMP")/shot_${t}_${pg}" \
+              --window-size=1100,720 --virtual-time-budget=6000 \
+              --screenshot="$(cygpath -m "$PWD")/shots/${t}_${pg}.png" "$B/app?theme=${t}#${pg}" > /dev/null 2>&1 || true
+          done; done
+          ls -la shots
           taskkill /F /IM "Moe_youtube_server_v${VER}.exe" || true
+          taskkill /F /IM msedge.exe || true
+      - name: Снимки окна — в ветку ci-shots (чтобы посмотреть)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -d shots ] || exit 0
+          URL="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git clone --depth 1 --branch ci-shots "$URL" shotsrepo 2>/dev/null; then :; else
+            mkdir shotsrepo && cd shotsrepo && git init -q && git checkout -q -b ci-shots && git remote add origin "$URL" && cd ..
+          fi
+          mkdir -p "shotsrepo/v${VER}" && cp shots/*.png "shotsrepo/v${VER}/"
+          cd shotsrepo
+          git config user.name "github-actions"; git config user.email "actions@users.noreply.github.com"
+          git add -A && git commit -q -m "снимки окна ${VER}" && git push -q origin ci-shots
       - name: Установщик
         run: |
           cp moe_youtube/pkg/windows/installer.iss moe_youtube/pkg/windows/moe_youtube.ico dist/
@@ -96,7 +169,9 @@ jobs:
           path: |
             dist/Moe_youtube_server_v*.exe
             dist/Moe_youtube_server_Setup_v*.exe
+            shots/*.png
       - name: Публикация релиза и updates/youtube.json
+        if: ${{ !contains(github.event.head_commit.message, '[no-release]') }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
