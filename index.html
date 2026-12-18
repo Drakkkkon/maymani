@@ -39,5 +39,6 @@
 Hub.renderIndex();
 document.querySelector('#app footer').before(document.getElementById('toadmeet-links').content);
 </script>
+<template id="ai-card"><section id="ai-center"><h2>AI Центр</h2><ul class="progs links"><li><a class="prog" download href="ai-center/AI-Center-Setup-0.1.0.exe"><span>0.1.0</span><span><b>AI Центр · Мира и Мое_ИИ</b><span class="s">Скачать EXE для Windows x64 · предварительная сборка · нужен Python 3.11–3.13 в PATH</span></span><span class="go">↓</span></a></li></ul><p>Локальные службы, управление моделями Ollama и резервные копии. Установщик без цифровой подписи. Не проверен на Windows.</p></section></template><script>const aiRoot=document.getElementById('app');const aiAnchor=aiRoot.querySelector('h1')||aiRoot.firstElementChild;if(aiAnchor)aiAnchor.after(document.getElementById('ai-card').content);else aiRoot.append(document.getElementById('ai-card').content);</script>
 </body>
 </html>
