@@ -1,10 +1,10 @@
 {
- "version": "0.4.0",
- "notes": "Мое_ютуб сервер 0.4.0: установщик со значком на рабочем столе, облачное сохранение подписок, автообновление",
- "exe_url": "https://github.com/Drakkkkon/maymani/releases/download/youtube-v0.4.0/Moe_youtube_server_v0.4.0.exe",
- "exe_sha256": "875c1f44e57305607a9567bb522779a79c230de448fc999bb26547d52e301cbd",
- "installer_url": "https://github.com/Drakkkkon/maymani/releases/download/youtube-v0.4.0/Moe_youtube_server_Setup_v0.4.0.exe",
- "installer_sha256": "7db988ba0b1c9beb8db25bff93c5ce3f1ef6a7d3e78d1fd4848cd14741ca00b6",
- "py_url": "https://raw.githubusercontent.com/Drakkkkon/maymani/1055c689beb9934db1ae5c6e1c83ec82a2eab22a/moe_youtube/server/moe_youtube_server.py",
- "py_sha256": "5839e6bc9255fcc311faa547533939eebe9421b5c682a31727e3e7f16fa6a47d"
+ "version": "0.5.0",
+ "notes": "Мое_ютуб сервер 0.5.0: настоящее окно программы в стиле Windows 11, значок у часов, без чёрной консоли",
+ "exe_url": "https://github.com/Drakkkkon/maymani/releases/download/youtube-v0.5.0/Moe_youtube_server_v0.5.0.exe",
+ "exe_sha256": "5cde279d3e8af3b0fc02c901a80fb9cb6b8bfbc5fa4dcde4b82d7141d5b3ddfa",
+ "installer_url": "https://github.com/Drakkkkon/maymani/releases/download/youtube-v0.5.0/Moe_youtube_server_Setup_v0.5.0.exe",
+ "installer_sha256": "42b713d6bc160341a1681a9a449661912207d7f37f0b0d04deb553c096670d45",
+ "py_url": "https://raw.githubusercontent.com/Drakkkkon/maymani/b41c13ab755323780ff47d1619e0c5d6a975947e/moe_youtube/server/moe_youtube_server.py",
+ "py_sha256": "838fe1f41be73c0a9fb92a349f47e0e81e644ba4a75cd83c5111024836d39f5b"
 }
