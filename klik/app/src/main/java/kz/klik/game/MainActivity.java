@@ -1,21 +1,311 @@
 package kz.klik.game;
-import android.app.Activity;import android.os.Bundle;import android.content.SharedPreferences;import android.graphics.*;import android.view.*;import java.util.Locale;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.net.Uri;
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
+/** Окно игры: хозяйство вокруг экрана — настройки, вход в облако, окна подтверждения, проверка обновлений. */
 public class MainActivity extends Activity {
- Game game; @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().getDecorView().setSystemUiVisibility(5894|1024|512);game=new Game();setContentView(game);}
- @Override protected void onPause(){super.onPause();game.pauseGame();} @Override protected void onResume(){super.onResume();if(game!=null)game.resumeGame();}
- class Game extends View {
- final Economy e=new Economy(); final Paint p=new Paint(3); final SharedPreferences prefs=getSharedPreferences("klik",0); int page=0,mode=1; long last=0,saved=0; boolean running=false; float scale,H,row; final int ink=0xff202c40, muted=0xff66758b, bg=0xfff7f9fc, border=0xffe0e5ed, blue=0xff354862; final String[] tabs={"Точки","Треуг.","Квадрат","Пятиуг.","Шестиуг.","Перки"}; final String[] perks={"Первый импульс","Ускорение","Резонанс","Порядок","Сверхпроводимость","Сингулярность","Новый предел","Бесконечность"};
- Game(){super(MainActivity.this);setLayerType(View.LAYER_TYPE_HARDWARE,null);e.money=Double.longBitsToDouble(prefs.getLong("money",Double.doubleToLongBits(10)));for(int i=0;i<50;i++)e.levels[i]=Math.max(0,Math.min(500,prefs.getInt("l"+i,0)));}
- void resumeGame(){if(running)return;long now=System.currentTimeMillis();long old=prefs.getLong("time",now);e.tick(Math.min(86400,Math.max(0,(now-old)/1000.0)));last=android.os.SystemClock.elapsedRealtime();running=true;invalidate();}
- void pauseGame(){running=false;save();} void save(){SharedPreferences.Editor ed=prefs.edit().putLong("money",Double.doubleToLongBits(e.money)).putLong("time",System.currentTimeMillis());for(int i=0;i<50;i++)ed.putInt("l"+i,e.levels[i]);ed.apply();}
- String fmt(double x){if(x>=1e9)return String.format(Locale.US,"%.2e",x);return String.format(Locale.US,"%,.0f",x).replace(',',' ');}
- void rect(Canvas c,float x,float y,float w,float h,float r,int color){p.setColor(color);p.setStyle(Paint.Style.FILL);c.drawRoundRect(x,y,x+w,y+h,r,r,p);}
- void text(Canvas c,String t,float x,float y,float size,int color,boolean bold,Paint.Align a){p.setColor(color);p.setStyle(Paint.Style.FILL);p.setTextSize(size);p.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));p.setTextAlign(a);c.drawText(t,x,y,p);}
- void shape(Canvas c,int kind,float x,float y,float r){p.setColor(ink);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.5f);if(kind==0){p.setStyle(Paint.Style.FILL);c.drawCircle(x,y,r*.45f,p);}else if(kind==5){c.drawLine(x-r,y,x+r,y,p);c.drawLine(x,y-r,x,y+r,p);c.drawLine(x-r*.65f,y-r*.65f,x+r*.65f,y+r*.65f,p);c.drawLine(x+r*.65f,y-r*.65f,x-r*.65f,y+r*.65f,p);}else{Path q=new Path();int sides=kind+2;for(int j=0;j<sides;j++){double a=-Math.PI/2+2*Math.PI*j/sides;float xx=x+(float)Math.cos(a)*r,yy=y+(float)Math.sin(a)*r;if(j==0)q.moveTo(xx,yy);else q.lineTo(xx,yy);}q.close();c.drawPath(q,p);}p.setStyle(Paint.Style.FILL);}
- @Override protected void onDraw(Canvas c){super.onDraw(c);long now=android.os.SystemClock.elapsedRealtime();if(running){e.tick((now-last)/1000.0);last=now;if(now-saved>5000){save();saved=now;}}scale=getWidth()/360f;H=getHeight()/scale;row=(H-164)/10f;c.save();c.scale(scale,scale);c.drawColor(bg);text(c,"КЛИК",180,20,11,muted,true,Paint.Align.CENTER);text(c,fmt(e.money),180,58,32,ink,true,Paint.Align.CENTER);text(c,"+"+fmt(e.income())+" /с",180,80,14,muted,false,Paint.Align.CENTER);text(c,tabs[page],12,106,14,ink,true,Paint.Align.LEFT);
- if(page<5){int[] modes={1,10,25,0};for(int k=0;k<4;k++){float x=186+k*41;rect(c,x,90,38,22,6,mode==modes[k]?blue:border);text(c,k==3?"MAX":"×"+modes[k],x+19,105,10,mode==modes[k]?Color.WHITE:ink,true,Paint.Align.CENTER);}for(int j=0;j<10;j++){int i=page*10+j,l=e.levels[i];float y=118+j*row;rect(c,8,y,344,row-4,9,border);rect(c,9,y+1,342,row-6,8,Color.WHITE);rect(c,14,y+5,40,row-14,6,bg);int n=j+1;for(int z=0;z<n;z++){int cols=n<=3?n:4;float xx=34+(z%cols-(cols-1)/2f)*8, yy=y+row/2-2+(z/cols-(float)((n-1)/cols)/2)*8;shape(c,page,xx,yy,n<=3?4:3);}String name=page==0?n+(n==1?" точка":n<5?" точки":" точек"):n+" · "+tabs[page];text(c,name,61,y+15,12,ink,true,Paint.Align.LEFT);text(c,l+"/500 · +"+fmt(e.rate(i))+"/с",61,y+29,10,muted,false,Paint.Align.LEFT);float by=y+row-12;rect(c,61,by,188,3,2,border);rect(c,61,by,188*l/500f,3,2,blue);for(int m:Economy.M){float mx=61+188*m/500f;rect(c,mx,by-1,1,5,1,l>=m?blue:muted);}double[] q=e.quote(i,mode);boolean ok=q[1]>0&&q[0]<=e.money;rect(c,257,y+6,88,row-16,7,ok?blue:border);text(c,l==500?"MAX":"+"+(int)q[1]+" ур.",301,y+row/2-2,11,ok?Color.WHITE:muted,true,Paint.Align.CENTER);if(l<500)text(c,fmt(q[0]),301,y+row/2+11,10,ok?Color.WHITE:muted,false,Paint.Align.CENTER);}}
- else{ text(c,"Общий уровень: "+e.total()+" · ×"+String.format(Locale.US,"%.2f",e.bonus()),12,128,12,muted,false,Paint.Align.LEFT);float ph=(H-190)/8;for(int i=0;i<8;i++){float y=140+i*ph;boolean active=e.total()>=Economy.P[i];rect(c,8,y,344,ph-5,9,Color.WHITE);text(c,perks[i]+"  ×"+Economy.B[i],19,y+17,13,ink,true,Paint.Align.LEFT);text(c,active?"Активировано":e.total()+" / "+Economy.P[i],19,y+33,11,muted,false,Paint.Align.LEFT);rect(c,19,y+ph-13,322,4,2,border);rect(c,19,y+ph-13,322*Math.min(1f,(float)e.total()/Economy.P[i]),4,2,blue);}}
- float ny=H-44;rect(c,5,ny,350,41,10,Color.WHITE);for(int i=0;i<6;i++){float x=5+i*350/6f,w=350/6f;if(page==i)rect(c,x+2,ny+2,w-4,37,7,0xffe2eaf6);shape(c,i,x+w/2,ny+13,8);text(c,tabs[i],x+w/2,ny+33,8,ink,false,Paint.Align.CENTER);}c.restore();if(running)postInvalidateDelayed(100);}
- @Override public boolean onTouchEvent(android.view.MotionEvent ev){if(ev.getAction()==MotionEvent.ACTION_DOWN)return true;if(ev.getAction()!=MotionEvent.ACTION_UP)return true;float x=ev.getX()/scale,y=ev.getY()/scale;if(y>=H-44){page=Math.max(0,Math.min(5,(int)((x-5)/(350/6f))));}else if(page<5&&y>=90&&y<=112&&x>=186){int[] modes={1,10,25,0};mode=modes[Math.min(3,(int)((x-186)/41))];}else if(page<5&&y>=118&&y<118+10*row&&x>=257){if(e.buy(page*10+(int)((y-118)/row),mode))save();}invalidate();return true;}
- }
+    private final Economy economy = new Economy();
+    private GameView game;
+    private SharedPreferences prefs;
+    private Cloud.Session session;
+    private Cloud.Update update;
+    private boolean cloudBusy, conflictOpen;
+
+    @Override public void onCreate(Bundle b) {
+        super.onCreate(b);
+        prefs = getSharedPreferences("klik", 0);
+        Store.load(prefs, economy);
+        game = new GameView(this, economy, prefs);
+        game.th = prefs.getBoolean("dark", false) ? Theme.dark() : Theme.light();
+        game.fs = prefs.getFloat("fs", 1f);
+        loadSession();
+        hideSystemBars();
+        setContentView(game);
+        checkUpdate(false);
+        if (signedIn()) cloudCheckOnStart();
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        game.pauseGame();
+        if (signedIn()) cloudUpload(false);
+    }
+
+    @Override protected void onResume() { super.onResume(); hideSystemBars(); game.resumeGame(); }
+
+    @Override public void onBackPressed() {
+        if (game.settings) { game.settings = false; game.invalidate(); } else super.onBackPressed();
+    }
+
+    private void hideSystemBars() {
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+    }
+
+    private void say(String text) { game.status = text; game.invalidate(); }
+
+    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    // ---------------------------------------------------------------- настройки внешнего вида
+    void setDark(boolean dark) {
+        game.th = dark ? Theme.dark() : Theme.light();
+        prefs.edit().putBoolean("dark", dark).apply();
+    }
+
+    void setFontScale(float f) {
+        game.fs = f;
+        prefs.edit().putFloat("fs", f).apply();
+    }
+
+    // ---------------------------------------------------------------- версия и обновления
+    String versionName() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception ex) { return "?"; }
+    }
+
+    @SuppressWarnings("deprecation")
+    private int versionCode() {
+        try { PackageInfo i = getPackageManager().getPackageInfo(getPackageName(), 0); return i.versionCode; } catch (Exception ex) { return 0; }
+    }
+
+    void checkUpdate(final boolean manual) {
+        if (manual) say("Проверяю обновления…");
+        new Thread(new Runnable() { public void run() {
+            Cloud.Update u = null; String err = null;
+            try { u = Cloud.fetchUpdate(); } catch (Cloud.CloudException ex) { err = ex.getMessage(); }
+            final Cloud.Update fu = u; final String ferr = err;
+            runOnUiThread(new Runnable() { public void run() {
+                if (fu != null && fu.versionCode > versionCode() && fu.url.length() > 0) {
+                    update = fu;
+                    game.updateAvailable = true;
+                    game.updateText = "Доступна версия " + fu.version + (fu.notes.isEmpty() ? "" : ": " + fu.notes);
+                    if (manual) say("Нашлась новая версия " + fu.version + ".");
+                } else {
+                    game.updateAvailable = false;
+                    if (manual) say(ferr != null ? ferr : "У вас последняя версия.");
+                }
+                game.invalidate();
+            } });
+        } }).start();
+    }
+
+    void openUpdate() {
+        if (update == null) return;
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(update.url))); }
+        catch (Exception ex) { say("Не удалось открыть ссылку: " + update.url); }
+    }
+
+    // ---------------------------------------------------------------- вход и регистрация
+    private void loadSession() {
+        String uid = prefs.getString("fb_uid", ""), rt = prefs.getString("fb_refresh", "");
+        if (uid.isEmpty() || rt.isEmpty()) return;
+        session = new Cloud.Session();
+        session.uid = uid; session.refreshToken = rt; session.email = prefs.getString("fb_email", "");
+    }
+
+    private void saveSession() {
+        SharedPreferences.Editor ed = prefs.edit();
+        if (session == null) ed.remove("fb_uid").remove("fb_refresh").remove("fb_email").remove("cloud_ts");
+        else ed.putString("fb_uid", session.uid).putString("fb_refresh", session.refreshToken).putString("fb_email", session.email);
+        ed.apply();
+    }
+
+    boolean signedIn() { return session != null; }
+    String email() { return session == null ? "" : session.email; }
+
+    void showAuth(final boolean register) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(8), dp(20), 0);
+        TextView hint = new TextView(this);
+        hint.setText(register ? "Новый аккаунт. Пароль — не меньше 6 символов." : "Тот же аккаунт, что на сайтах.");
+        box.addView(hint);
+        final EditText mail = new EditText(this);
+        mail.setHint("Почта");
+        mail.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        mail.setSingleLine(true);
+        box.addView(mail, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        final EditText pass = new EditText(this);
+        pass.setHint("Пароль");
+        pass.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        pass.setSingleLine(true);
+        box.addView(pass, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        final AlertDialog d = new AlertDialog.Builder(this)
+                .setTitle(register ? "Регистрация" : "Вход")
+                .setView(box)
+                .setPositiveButton(register ? "Зарегистрироваться" : "Войти", null)
+                .setNegativeButton("Отмена", null)
+                .create();
+        d.show();
+        d.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String em = mail.getText().toString().trim(), pw = pass.getText().toString();
+                if (em.isEmpty() || !em.contains("@")) { mail.setError("Введите почту"); return; }
+                if (pw.length() < 6) { pass.setError("Не меньше 6 символов"); return; }
+                d.dismiss();
+                signInWith(em, pw, register);
+            }
+        });
+    }
+
+    private void signInWith(final String email, final String pw, final boolean register) {
+        say(register ? "Создаю аккаунт…" : "Вхожу…");
+        new Thread(new Runnable() { public void run() {
+            Cloud.Session s = null; String err = null;
+            try { s = register ? Cloud.signUp(email, pw) : Cloud.signIn(email, pw); }
+            catch (Cloud.CloudException ex) { err = ex.getMessage(); }
+            final Cloud.Session fs = s; final String ferr = err;
+            runOnUiThread(new Runnable() { public void run() {
+                if (fs == null) { say(ferr); return; }
+                session = fs; saveSession();
+                prefs.edit().remove("cloud_ts").apply();
+                say("Вы вошли как " + fs.email + ".");
+                cloudCheckOnStart();
+            } });
+        } }).start();
+    }
+
+    void signOut() {
+        session = null; saveSession();
+        game.cloudLine = "";
+        say("Вы вышли из аккаунта. Прогресс остался на этом телефоне.");
+    }
+
+    // ---------------------------------------------------------------- облако
+    private static String stamp(long t) { return new SimpleDateFormat("d MMM, HH:mm", new Locale("ru")).format(new Date(t)); }
+
+    /** При входе и запуске: если в облаке есть более новое или чужое сохранение — спросить; если нет — просто сохранить. */
+    private void cloudCheckOnStart() {
+        if (cloudBusy) return;
+        cloudBusy = true;
+        final String local = Store.toJson(economy);
+        final long knownTs = prefs.getLong("cloud_ts", 0);
+        new Thread(new Runnable() { public void run() {
+            Cloud.Remote r = null; String err = null; boolean expired = false;
+            try { r = Cloud.read(session); } catch (Cloud.CloudException ex) { err = ex.getMessage(); expired = ex.sessionExpired; }
+            final Cloud.Remote fr = r; final String ferr = err; final boolean fexp = expired;
+            runOnUiThread(new Runnable() { public void run() {
+                cloudBusy = false;
+                if (ferr != null) { if (fexp) signOut(); say(ferr); return; }
+                if (fr == null) { cloudUpload(true); return; }
+                if (fr.updatedAt == knownTs) { cloudUpload(false); return; }
+                askConflict(fr, local);
+            } });
+        } }).start();
+    }
+
+    /** Облако и телефон разошлись — пусть решит игрок. */
+    private void askConflict(final Cloud.Remote remote, String localJson) {
+        if (conflictOpen) return;
+        conflictOpen = true;
+        String msg = "В облаке (" + stamp(remote.updatedAt) + "): " + Store.summary(remote.json) + ".\n\nНа этом телефоне: "
+                + Store.summary(localJson) + ".\n\nКакой прогресс оставить?";
+        new AlertDialog.Builder(this).setTitle("Два сохранения").setMessage(msg).setCancelable(false)
+                .setPositiveButton("Из облака", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                    conflictOpen = false; applyRemote(remote);
+                } })
+                .setNegativeButton("С телефона", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                    conflictOpen = false; cloudUpload(true);
+                } })
+                .setNeutralButton("Позже", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                    conflictOpen = false;
+                } })
+                .show();
+    }
+
+    private void applyRemote(Cloud.Remote remote) {
+        if (Store.applyJson(economy, remote.json)) {
+            prefs.edit().putLong("cloud_ts", remote.updatedAt).apply();
+            Store.save(prefs, economy);
+            game.cloudLine = "Загружено из облака: " + stamp(remote.updatedAt);
+            say("Прогресс загружен из облака.");
+        } else say("Сохранение в облаке повреждено, телефон не изменён.");
+    }
+
+    /** Раз в минуту и при сворачивании: тихо сохранить в облако, если там не появилось чужого. */
+    void cloudAuto() { cloudUpload(false); }
+
+    /** force = true — перезаписать облако, не проверяя, что там было. */
+    private void cloudUpload(final boolean force) {
+        if (session == null || cloudBusy) return;
+        cloudBusy = true;
+        final String json = Store.toJson(economy);
+        final long ts = System.currentTimeMillis(), knownTs = prefs.getLong("cloud_ts", 0);
+        final Cloud.Session s = session;
+        new Thread(new Runnable() { public void run() {
+            String err = null; boolean expired = false, changed = false; Cloud.Remote remote = null;
+            try {
+                long remoteTs = force ? knownTs : Cloud.readUpdatedAt(s);
+                if (!force && remoteTs != 0 && remoteTs != knownTs) { changed = true; remote = Cloud.read(s); }
+                else Cloud.write(s, json, ts);
+            } catch (Cloud.CloudException ex) { err = ex.getMessage(); expired = ex.sessionExpired; }
+            final String ferr = err; final boolean fexp = expired, fch = changed; final Cloud.Remote fr = remote;
+            runOnUiThread(new Runnable() { public void run() {
+                cloudBusy = false;
+                saveSession();
+                if (ferr != null) { if (fexp) signOut(); game.cloudLine = ferr; game.invalidate(); return; }
+                if (fch && fr != null) { askConflict(fr, json); return; }
+                prefs.edit().putLong("cloud_ts", ts).apply();
+                game.cloudLine = "Сохранено в облако: " + stamp(ts);
+                game.invalidate();
+            } });
+        } }).start();
+    }
+
+    void cloudSaveManual() {
+        if (cloudBusy) { say("Подождите, облако занято."); return; }
+        say("Сохраняю в облако…");
+        cloudUpload(false);
+    }
+
+    void cloudLoadManual() {
+        if (cloudBusy) { say("Подождите, облако занято."); return; }
+        cloudBusy = true;
+        say("Читаю облако…");
+        new Thread(new Runnable() { public void run() {
+            Cloud.Remote r = null; String err = null; boolean expired = false;
+            try { r = Cloud.read(session); } catch (Cloud.CloudException ex) { err = ex.getMessage(); expired = ex.sessionExpired; }
+            final Cloud.Remote fr = r; final String ferr = err; final boolean fexp = expired;
+            runOnUiThread(new Runnable() { public void run() {
+                cloudBusy = false;
+                saveSession();
+                if (ferr != null) { if (fexp) signOut(); say(ferr); return; }
+                if (fr == null) { say("В облаке пока нет сохранения."); return; }
+                new AlertDialog.Builder(MainActivity.this).setTitle("Загрузить из облака?")
+                        .setMessage("В облаке (" + stamp(fr.updatedAt) + "): " + Store.summary(fr.json) + ".\n\nНа телефоне: "
+                                + Store.summary(Store.toJson(economy)) + ".\n\nПрогресс на телефоне будет заменён.")
+                        .setPositiveButton("Загрузить", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { applyRemote(fr); } })
+                        .setNegativeButton("Отмена", null).show();
+            } });
+        } }).start();
+    }
+
+    // ---------------------------------------------------------------- престиж
+    void confirmPrestige() {
+        if (!economy.canPrestige()) return;
+        final double next = Economy.PRESTIGE_MULT[economy.prestige + 1];
+        new AlertDialog.Builder(this).setTitle("Получить престиж?")
+                .setMessage("Деньги и уровни всех способностей обнулятся. Доход навсегда станет ×" + GameView.fmtMult(next)
+                        + ". Автоулучшения останутся.")
+                .setPositiveButton("Получить", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                    if (economy.doPrestige()) { Store.save(prefs, economy); game.page = 0; game.invalidate(); }
+                } })
+                .setNegativeButton("Отмена", null).show();
+    }
 }
