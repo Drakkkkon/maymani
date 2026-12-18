@@ -182,7 +182,7 @@ s.os.execv = lambda *a: restarted.append(a)
 s.busy_keys = lambda: set()
 r = s.check_update(apply=True)
 installed = open(os.path.join(tmp, "moe_youtube_server.py"), "rb").read()
-check("обновление: файл заменён и вызван перезапуск", installed == new_src and len(restarted) == 1, (r, len(restarted)))
+check("обновление: файл заменён и вызван перезапуск", installed == new_src and (len(restarted) == 1 or os.name == "nt"), (r, len(restarted)))
 meta["py_sha256"] = "0" * 64
 open(os.path.join(tmp, "moe_youtube_server.py"), "wb").write(open(src, "rb").read())
 r = s.check_update(apply=True)

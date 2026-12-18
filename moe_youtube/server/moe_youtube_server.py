@@ -103,6 +103,23 @@ def pick_work_dir():
 BASE_DIR = pick_work_dir()
 WORK_DIR = BASE_DIR
 LOG_PATH = ""
+
+
+def setup_log():
+    """Если окна консоли нет — всё, что программа «говорит», пишем в server.log."""
+    global LOG_PATH
+    if LOG_PATH:
+        return
+    try:
+        LOG_PATH = os.path.join(WORK_DIR, "server.log")
+        if os.path.isfile(LOG_PATH) and os.path.getsize(LOG_PATH) > 2 * 1024 * 1024:
+            os.replace(LOG_PATH, LOG_PATH + ".old")
+        sys.stdout = sys.stderr = open(LOG_PATH, "a", encoding="utf-8", errors="replace", buffering=1)
+        print("---- запуск %s, версия %s ----" % (time.strftime("%Y-%m-%d %H:%M:%S"), VERSION))
+    except Exception:
+        LOG_PATH = ""
+
+
 if _NO_CONSOLE and os.name == "nt":
     # программа без окна консоли: ffmpeg, deno и прочие не должны мигать чёрными окнами
     _popen_init = subprocess.Popen.__init__
@@ -112,14 +129,7 @@ if _NO_CONSOLE and os.name == "nt":
         _popen_init(self, *a, **kw)
     subprocess.Popen.__init__ = _popen_quiet
 if _NO_CONSOLE:
-    try:
-        LOG_PATH = os.path.join(WORK_DIR, "server.log")
-        if os.path.isfile(LOG_PATH) and os.path.getsize(LOG_PATH) > 2 * 1024 * 1024:
-            os.replace(LOG_PATH, LOG_PATH + ".old")
-        sys.stdout = sys.stderr = open(LOG_PATH, "a", encoding="utf-8", errors="replace", buffering=1)
-        print("---- запуск %s, версия %s ----" % (time.strftime("%Y-%m-%d %H:%M:%S"), VERSION))
-    except Exception:
-        LOG_PATH = ""
+    setup_log()
 CACHE_DIR = os.path.join(WORK_DIR, "cache")
 DATA_DIR = os.path.join(WORK_DIR, "data")
 LIB_DIR = os.path.join(WORK_DIR, "lib")
@@ -1721,13 +1731,13 @@ def app_jobs():
 def app_state():
     now = time.time()
     c = _STATE_CACHE
-    if not c["v"] or now - c["t"] > 15:  # тяжёлое считаем не чаще раза в 15 секунд
+    if not c["v"] or now - c["t"] > 15 or c.get("prep") != PREP["done"]:  # тяжёлое — не чаще раза в 15 секунд и сразу после подготовки
         try:
             c["v"] = {"ytdlp": ytdlp_version() or "", "ffmpeg": bool(FFMPEG), "js": sorted(js_runtimes().keys()),
                       "cache": cache_info()}
         except Exception:
             c["v"] = c["v"] or {"ytdlp": "", "ffmpeg": False, "js": [], "cache": {"bytes": 0, "files": 0, "limit_gb": MAX_CACHE_GB}}
-        c["t"] = now
+        c["t"], c["prep"] = now, PREP["done"]
     newby = {}
     with DATA_LOCK:
         for v in FEED["videos"].values():
@@ -2033,6 +2043,7 @@ def gui_main():
         if not minimized:
             _msgbox("Не удалось открыть порт %d: %s\nВозможно, его занимает другая программа." % (PORT, e))
         return
+    setup_log()
     PREP["done"], PREP["msg"] = False, "Запускаюсь…"
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     for fn in (discovery_loop, poll_loop, cloud_loop):

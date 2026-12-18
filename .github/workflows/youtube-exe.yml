@@ -19,6 +19,7 @@ jobs:
     runs-on: windows-latest
     env:
       MSYS_NO_PATHCONV: "1"   # git-bash не должен превращать /ключи в пути
+      PYTHONIOENCODING: utf-8
     defaults:
       run:
         shell: bash
