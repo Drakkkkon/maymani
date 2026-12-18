@@ -1,0 +1,125 @@
+name: Мое_ютуб exe
+
+# Собирает для Windows: один файл Moe_youtube_server_vX.Y.Z.exe и установщик
+# Moe_youtube_server_Setup_vX.Y.Z.exe (значок на рабочем столе, автозапуск по желанию).
+# Проверяет, что собранная программа стартует и отвечает, а установщик ставится и удаляется.
+# Если версии moe_youtube/VERSION ещё нет в релизах — публикует релиз youtube-vX.Y.Z
+# и обновляет updates/youtube.json (по нему установленные программы обновляются сами).
+on:
+  push:
+    branches: [main]
+    paths: ['moe_youtube/server/**', 'moe_youtube/pkg/windows/**', 'moe_youtube/tools/**', 'moe_youtube/VERSION', '.github/workflows/youtube-exe.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            moe_youtube
+            updates
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Подготовка
+        run: |
+          VER="$(cat moe_youtube/VERSION)"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          pip install pyinstaller
+          mkdir whl
+          pip download yt-dlp yt-dlp-ejs --no-deps -d whl
+          python moe_youtube/tools/hidden_imports.py whl/*.whl > hidden.txt
+          wc -l hidden.txt
+      - name: Сборка exe
+        run: |
+          args=()
+          while IFS= read -r m; do [ -n "$m" ] && args+=(--hidden-import "$m"); done < <(tr -d '\r' < hidden.txt)
+          pyinstaller --onefile --console --noupx --icon moe_youtube/pkg/windows/moe_youtube.ico \
+            --name "Moe_youtube_server_v${VER}" "${args[@]}" moe_youtube/server/moe_youtube_server.py
+          ls -la dist
+      - name: Проверка exe — запускается и отвечает
+        run: |
+          export MOE_YT_PORT=18765 MOE_YT_APP_UPDATE=0
+          "dist/Moe_youtube_server_v${VER}.exe" > run.log 2>&1 &
+          ok=0
+          for i in $(seq 1 120); do
+            if curl -sf http://127.0.0.1:18765/api/ping > ping.json; then ok=1; break; fi
+            sleep 5
+          done
+          echo "--- лог сервера"; tail -n 40 run.log
+          [ "$ok" = 1 ] || { echo "::error::сервер не ответил за 10 минут"; exit 1; }
+          cat ping.json; echo
+          grep -q "\"version\": \"${VER}\"" ping.json || { echo "::error::версия в ответе не совпала"; exit 1; }
+          curl -sf http://127.0.0.1:18765/settings | grep -q "Облачное сохранение" || { echo "::error::нет страницы настроек"; exit 1; }
+          curl -sf http://127.0.0.1:18765/api/cloud > /dev/null || { echo "::error::нет /api/cloud"; exit 1; }
+          echo "--- поиск (для информации: с адресов GitHub YouTube может просить подтвердить, что вы не робот)"
+          curl -s "http://127.0.0.1:18765/api/search?q=lofi&n=1" | head -c 300 || true; echo
+          taskkill //F //IM "Moe_youtube_server_v${VER}.exe" || true
+      - name: Установщик
+        run: |
+          cp moe_youtube/pkg/windows/installer.iss moe_youtube/pkg/windows/moe_youtube.ico dist/
+          cd dist
+          ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          if [ ! -f "$ISCC" ]; then choco install innosetup -y --no-progress; fi
+          "$ISCC" "/DAPPVER=${VER}" "/DEXEFILE=Moe_youtube_server_v${VER}.exe" installer.iss
+          ls -la Output
+          mv "Output/Moe_youtube_server_Setup_v${VER}.exe" .
+      - name: Проверка установщика — ставится, значок на месте, удаляется
+        run: |
+          cd dist
+          count_lnk() { powershell -NoProfile -Command "(Get-ChildItem ([Environment]::GetFolderPath('Desktop')) -Filter *.lnk -ErrorAction SilentlyContinue | Measure-Object).Count" | tr -d '\r'; }
+          BEFORE=$(count_lnk)
+          ./Moe_youtube_server_Setup_v${VER}.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=desktopicon /LOG=install.log
+          APP="$LOCALAPPDATA/Programs/Moe_youtube"
+          ls -la "$APP"
+          [ -f "$APP/Moe_youtube_server.exe" ] || { echo "::error::exe не установлен"; cat install.log; exit 1; }
+          AFTER=$(count_lnk)
+          echo "значков на рабочем столе: было $BEFORE, стало $AFTER"
+          [ "$AFTER" -gt "$BEFORE" ] || { echo "::error::значок на рабочем столе не появился"; exit 1; }
+          "$APP/unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+          sleep 5
+          [ ! -f "$APP/Moe_youtube_server.exe" ] || { echo "::error::программа не удалилась"; exit 1; }
+          echo "Установка и удаление прошли"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Moe_youtube_windows_v${{ env.VER }}
+          path: |
+            dist/Moe_youtube_server_v*.exe
+            dist/Moe_youtube_server_Setup_v*.exe
+      - name: Публикация релиза и updates/youtube.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "youtube-v${VER}" > /dev/null 2>&1; then echo "Релиз youtube-v${VER} уже есть — публикацию пропускаю"; exit 0; fi
+          EXE="dist/Moe_youtube_server_v${VER}.exe"; SETUP="dist/Moe_youtube_server_Setup_v${VER}.exe"
+          NOTES="$(cat moe_youtube/pkg/RELEASE_NOTES.txt 2>/dev/null || echo "Мое_ютуб сервер ${VER}")"
+          gh release create "youtube-v${VER}" "$EXE" "$SETUP" --title "Мое_ютуб сервер ${VER}" --notes "$NOTES"
+          EXE_SHA=$(sha256sum "$EXE" | cut -d' ' -f1)
+          SETUP_SHA=$(sha256sum "$SETUP" | cut -d' ' -f1)
+          PY_SHA=$(sha256sum moe_youtube/server/moe_youtube_server.py | cut -d' ' -f1)
+          BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/youtube-v${VER}"
+          export VER EXE_SHA SETUP_SHA PY_SHA BASE NOTES
+          export PYURL="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/moe_youtube/server/moe_youtube_server.py"
+          python - <<'PY'
+          import json, os
+          e = os.environ
+          d = {"version": e["VER"], "notes": e["NOTES"].splitlines()[0][:200],
+               "exe_url": e["BASE"] + "/Moe_youtube_server_v%s.exe" % e["VER"], "exe_sha256": e["EXE_SHA"],
+               "installer_url": e["BASE"] + "/Moe_youtube_server_Setup_v%s.exe" % e["VER"], "installer_sha256": e["SETUP_SHA"],
+               "py_url": e["PYURL"], "py_sha256": e["PY_SHA"]}
+          open("updates/youtube.json", "w", encoding="utf-8").write(json.dumps(d, ensure_ascii=False, indent=1) + "\n")
+          PY
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add updates/youtube.json
+          git commit -m "updates/youtube.json: Мое_ютуб сервер ${VER}"
+          git pull --rebase origin main
+          git push origin HEAD:main
