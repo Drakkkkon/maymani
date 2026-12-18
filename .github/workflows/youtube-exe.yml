@@ -17,6 +17,8 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    env:
+      MSYS_NO_PATHCONV: "1"   # git-bash не должен превращать /ключи в пути
     defaults:
       run:
         shell: bash
@@ -62,7 +64,7 @@ jobs:
           curl -sf http://127.0.0.1:18765/api/cloud > /dev/null || { echo "::error::нет /api/cloud"; exit 1; }
           echo "--- поиск (для информации: с адресов GitHub YouTube может просить подтвердить, что вы не робот)"
           curl -s "http://127.0.0.1:18765/api/search?q=lofi&n=1" | head -c 300 || true; echo
-          taskkill //F //IM "Moe_youtube_server_v${VER}.exe" || true
+          taskkill /F /IM "Moe_youtube_server_v${VER}.exe" || true
       - name: Установщик
         run: |
           cp moe_youtube/pkg/windows/installer.iss moe_youtube/pkg/windows/moe_youtube.ico dist/
