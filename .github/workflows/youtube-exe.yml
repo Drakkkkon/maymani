@@ -44,6 +44,8 @@ jobs:
       - name: Тесты сервера на Windows (для информации)
         continue-on-error: true
         run: python -I moe_youtube/tests/test_server.py moe_youtube/server/moe_youtube_server.py
+      - name: Тесты библиотеки
+        run: python -I moe_youtube/tests/test_library.py moe_youtube/server/moe_youtube_server.py
       - name: Сборка exe
         run: |
           args=()

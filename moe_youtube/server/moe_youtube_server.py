@@ -54,7 +54,7 @@ for _s in (sys.stdout, sys.stderr):
     except Exception:
         pass
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 PORT = int(os.environ.get("MOE_YT_PORT", "8765"))
 PREP = {"done": True, "msg": ""}  # подготовка компонентов (в окне программы показывается, пока идёт)
 DISCOVERY_PORT = int(os.environ.get("MOE_YT_DISCOVERY_PORT", "8766"))
@@ -1757,7 +1757,7 @@ def app_state():
             "jobs": app_jobs(), "cloud": ci, "update": up, "settings": app_settings(),
             "ipad": {"ip": IPAD["ip"], "ago": int(now - IPAD["t"]) if IPAD["t"] else None},
             "frozen": _frozen(), "windows": os.name == "nt", "tray_ok": GUI["tray_ok"], "app_update": APP_UPDATE,
-            "workdir": WORK_DIR, "log": LOG_PATH}
+            "workdir": WORK_DIR, "log": LOG_PATH, "lib": lib_state()}
 
 
 def _msgbox(text):
@@ -2046,7 +2046,7 @@ def gui_main():
     setup_log()
     PREP["done"], PREP["msg"] = False, "Запускаюсь…"
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    for fn in (discovery_loop, poll_loop, cloud_loop):
+    for fn in (discovery_loop, poll_loop, cloud_loop, lib_loop):
         threading.Thread(target=fn, daemon=True).start()
     if APP_UPDATE:
         threading.Thread(target=update_loop, daemon=True).start()
@@ -2136,15 +2136,24 @@ h2{margin:20px 0 10px;font-size:16px;font-weight:600}
 .hint{margin-top:12px;font-size:13px;color:var(--text2)}
 .empty{padding:28px 20px;text-align:center;color:var(--text2)}
 .mono{font-family:Consolas,'Cascadia Mono',monospace;font-size:12px;word-break:break-all}
+.drop{margin-top:12px;padding:22px 20px;border:2px dashed var(--btns);border-radius:8px;text-align:center;color:var(--text2);transition:background .12s,border-color .12s}
+.drop.over{border-color:var(--acc);background:var(--info);color:var(--text)}
+.drop .big{font-size:15px;font-weight:600;color:var(--text)}
+.chip{display:inline-block;height:22px;line-height:22px;padding:0 8px;border-radius:11px;font-size:12px;background:var(--mica);color:var(--text2);white-space:nowrap}
+.chip.ok{background:var(--okbg);color:var(--ok)}.chip.w{background:var(--warnbg);color:var(--warn)}
+.kico{width:36px;height:36px;border-radius:6px;background:var(--info);color:var(--acc);display:flex;align-items:center;justify-content:center;flex:none;font-size:11px;font-weight:700}
+select{font-family:inherit;font-size:13px;height:28px;border:1px solid var(--btns);border-radius:4px;background:var(--btn);color:var(--text);padding:0 6px;max-width:190px}
+.upl{margin-top:10px;text-align:left}
+.libhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:18px 0 8px}
 @media (max-width:860px){nav{width:64px}.nav span,.brand span,.nav .dot{display:none}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:0 20px 24px}}
 </style></head><body>
 <div id="app">
-<nav aria-label="Разделы"><div class="brand"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="4" fill="var(--acc)"/><path d="M6 4.5v7l5.5-3.5z" fill="var(--onacc)"/></svg><span>Мое_ютуб сервер</span></div><div id="navl" style="display:flex;flex-direction:column;gap:2px"></div><div style="flex:1"></div><div id="ver" class="small muted" style="padding:10px 12px"></div></nav>
+<nav aria-label="Разделы"><div class="brand"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="4" fill="var(--acc)"/><path d="M6 4.5v7l5.5-3.5z" fill="var(--onacc)"/></svg><span>Мое_станция</span></div><div id="navl" style="display:flex;flex-direction:column;gap:2px"></div><div style="flex:1"></div><div id="ver" class="small muted" style="padding:10px 12px"></div></nav>
 <main id="main" tabindex="-1"></main>
 </div>
 <script>
 (function(){
-var NAV=[['home','Главная','M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10'],['subs','Подписки','M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16M5 19h.01'],['cloud','Облако','M7 18a4 4 0 0 1-.5-7.97A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9H7z'],['ipad','Подключение iPad','M6 2h12a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM12 18h.01'],['upd','Обновления','M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4'],['set','Настройки','M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4']];
+var NAV=[['home','Главная','M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10'],['lib','Библиотека','M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2zM4 20a2 2 0 0 0 2 2h13v-4'],['subs','Подписки','M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16M5 19h.01'],['cloud','Облако','M7 18a4 4 0 0 1-.5-7.97A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9H7z'],['ipad','Подключение iPad','M6 2h12a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM12 18h.01'],['upd','Обновления','M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4'],['set','Настройки','M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4']];
 var S=null,page='home',ui={copied:false,stop:false,msg:'',busy:''},pageSet={},qs=location.search;
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -2234,18 +2243,100 @@ function pSet(){
  h+='<div class="hint">Данные хранятся здесь: <span class="mono">'+esc(S.workdir)+'</span> и не удаляются вместе с программой.'+(S.log?'<br>Журнал работы: <span class="mono">'+esc(S.log)+'</span>':'')+'</div>';
  return h;
 }
-var PAGES={home:pHome,subs:pSubs,cloud:pCloud,ipad:pIpad,upd:pUpd,set:pSet};
+
+var LIBI=[],libGen=-1,libTick=0,UP={q:[],done:0,total:0,bytes:0,sent:0,run:0,errs:[],cur:''};
+var KN={comic:'Комикс',pdf:'PDF',rom:'Игра'};
+function sz(b){if(b>=1073741824)return (b/1073741824).toFixed(1).replace('.',',')+' ГБ';if(b>=1048576)return (b/1048576).toFixed(1).replace('.',',')+' МБ';return Math.max(1,Math.round(b/1024))+' КБ'}
+function libFetch(cb){api('/api/app/lib/items',function(d){if(d&&d.items){LIBI=d.items;libGen=S&&S.lib?S.lib.gen:libGen}cb&&cb()})}
+function libRows(){
+ var q=(ui.lq||'').toLowerCase(),f=ui.lf||'all',n=0,out='',tot=0;
+ LIBI.forEach(function(it){
+  if(f==='comic'&&it.kind!=='comic')return;if(f==='pdf'&&it.kind!=='pdf')return;if(f==='rom'&&it.kind!=='rom')return;
+  if(q&&(it.name+' '+it.series+' '+it.console).toLowerCase().indexOf(q)<0)return;
+  tot++;if(n>=300)return;n++;
+  var chip,sub=[];
+  if(it.series)sub.push(esc(it.series));if(it.console)sub.push(esc(it.console));sub.push(sz(it.size));if(it.files>1&&it.kind==='rom')sub.push(it.files+' файла');
+  if(!it.supported)chip='<span class="chip w" title="'+esc(it.note)+'">Не поддерживается</span>';
+  else if(!it.send)chip='<span class="chip">Не отправляется</span>';
+  else if(it.on.length)chip='<span class="chip ok">На iPad: '+esc(it.on[0])+(it.on.length>1?' +'+(it.on.length-1):'')+'</span>';
+  else chip='<span class="chip">Ждёт iPad</span>';
+  out+='<div class="job" style="padding:10px 16px"><div class="kico">'+(it.kind==='rom'?'ROM':it.kind==='pdf'?'PDF':(it.ext||'cbz').toUpperCase().slice(0,4))+'</div><div style="flex:1;min-width:0"><div class="ell">'+esc(it.name)+'</div><div class="small muted ell">'+sub.join(' · ')+(it.note&&it.supported?' · '+esc(it.note):'')+'</div></div>'+chip+(it.supported?sw('lsend:'+it.id,it.send,'Отправлять на iPad: '+it.name):'<span style="width:40px"></span>')+'</div>';
+ });
+ if(!tot)out='<div class="empty">'+(LIBI.length?'Ничего не найдено':'Здесь появятся комиксы, PDF и игры, как только вы добавите папку или перетащите файлы в окно.')+'</div>';
+ else if(tot>n)out+='<div class="empty" style="padding:12px">Показано '+n+' из '+tot+'. Уточните поиск, чтобы увидеть остальное.</div>';
+ return out;
+}
+function pLib(){
+ var L=S.lib,c=L.counts,h='<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><h1>Библиотека</h1><div style="display:flex;gap:8px"><button class="b p" data-act="lpickf">Добавить папку</button><button class="b" data-act="lpickx">Добавить файлы</button></div></div>';
+ if(ui.msg&&ui.msgPage==='lib')h+='<div class="info '+(ui.msgKind||'')+'" style="margin-bottom:12px">'+esc(ui.msg)+'</div>';
+ h+='<div class="drop" id="drop"><div class="big">Перетащите сюда папки и файлы</div><div style="margin-top:4px">Комиксы (CBZ, ZIP, папки с картинками), PDF и ROM-ы игр. Они копируются в папку «Библиотека» и сами уходят на iPad.</div>';
+ if(UP.total&&UP.done<UP.total)h+='<div class="upl"><div class="small">Копирую '+(UP.done+1)+' из '+UP.total+': '+esc(UP.cur)+'</div><div class="bar"><div style="width:'+(UP.bytes?Math.min(100,Math.round((UP.sent)/UP.bytes*100)):0)+'%"></div></div></div>';
+ else if(UP.total)h+='<div class="upl small" style="color:var(--ok)">Скопировано файлов: '+(UP.total-UP.errs.length)+(UP.errs.length?'. Не удалось: '+UP.errs.length+' ('+esc(UP.errs[0])+')':'')+'</div>';
+ h+='</div>';
+ var devs=L.devices;
+ h+='<div class="tiles" style="margin-top:12px">'
+  +'<div class="card tile"><div class="n">Комиксы</div><div class="v">'+c.comic+'</div></div>'
+  +'<div class="card tile"><div class="n">PDF</div><div class="v">'+c.pdf+'</div></div>'
+  +'<div class="card tile"><div class="n">Игры</div><div class="v">'+c.rom+'</div></div>'
+  +'<div class="card tile"><div class="n">Всего</div><div class="v">'+sz(L.bytes)+'</div><div class="s" style="color:var(--text2)">'+(L.scanning?'Ищу файлы…':'Проверено '+(L.scan_ago==null?'—':ago(L.scan_ago)))+'</div></div></div>';
+ if(devs.length){h+='<div class="hint" style="margin-top:12px">';devs.forEach(function(d){h+='<div><span class="dotl" style="background:'+(d.ago!=null&&d.ago<600?'var(--ok)':'var(--track)')+'"></span>'+esc(d.name)+' — получено '+d.have+(d.ago!=null?', на связи '+ago(d.ago):'')+'</div>'});h+='</div>'}
+ else h+='<div class="hint">iPad забирает новое сам, когда в приложении («iPad Comics» или «Мое_ретро») открыт экран «Станция» и компьютер включён. Пока ни один iPad не подключался.</div>';
+ h+='<div class="libhead"><div class="seg" id="lseg">'+[['all','Все'],['comic','Комиксы'],['pdf','PDF'],['rom','Игры']].map(function(x){return '<button data-act="lf" data-v="'+x[0]+'" class="'+((ui.lf||'all')===x[0]?'sel':'')+'">'+x[1]+'</button>'}).join('')+'</div><input type="text" id="lq" placeholder="Поиск" value="'+esc(ui.lq||'')+'" style="width:220px"><div style="flex:1"></div><button class="b sm" data-act="lscan">'+(L.scanning?'Проверяю…':'Проверить сейчас')+'</button></div>';
+ h+='<div class="card list" id="liblist">'+libRows()+'</div>';
+ h+='<h2>Папки на компьютере</h2><div class="card list">';
+ L.roots.forEach(function(r){
+  var kinds=[['auto','Что найдётся'],['books','Только книги'],['roms','Только игры']],ko=kinds.map(function(k){return '<option value="'+k[0]+'"'+(r.kind===k[0]?' selected':'')+'>'+k[1]+'</option>'}).join('');
+  var co='<option value="">Консоль: по папкам</option>'+L.consoles.map(function(k){return '<option value="'+k.key+'"'+(r.console===k.key?' selected':'')+'>'+esc(k.name)+'</option>'}).join('');
+  h+='<div class="job" style="padding:12px 16px;flex-wrap:wrap"><div class="muted">'+ico('M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',20)+'</div><div style="flex:1;min-width:200px"><div class="ell mono" title="'+esc(r.path)+'">'+esc(r.path)+'</div><div class="small muted">'+(r.inbox?'Сюда копируется всё, что вы перетащили в окно · ':'')+(r.exists?'найдено: '+r.count:'<span style="color:var(--err)">папка недоступна</span>')+'</div></div>'
+   +(r.inbox?'<button class="b sm" data-act="lopen">Открыть папку</button>':'<select data-act="lkind" data-id="'+esc(r.id)+'" aria-label="Что искать">'+ko+'</select><select data-act="lcons" data-id="'+esc(r.id)+'" aria-label="Консоль">'+co+'</select><button class="b sm" data-act="lrm" data-id="'+esc(r.id)+'">Убрать</button>')+'</div>';
+ });
+ h+='</div><div class="hint">Файлы из добавленных папок не копируются и не меняются — станция отдаёт их iPad прямо оттуда. «Убрать» только перестаёт отдавать, ничего не удаляет.</div>';
+ h+='<div class="card" style="margin-top:12px"><div class="row" style="border:0;flex-wrap:wrap"><div class="grow" style="min-width:260px"><div class="t1">Добавить по пути</div><div class="t2">Если окно выбора не открывается, впишите путь вручную</div></div><input type="text" id="lpath" placeholder="Например, D:\\Комиксы" value="'+esc(pageSet.lpath||'')+'" style="width:280px"><button class="b" data-act="ladd">Добавить</button></div></div>';
+ return h;
+}
+function upStart(items){items.forEach(function(x){UP.q.push(x);UP.total++;UP.bytes+=x.file.size});upNext()}
+function upNext(){
+ if(UP.busy)return;
+ var x=UP.q.shift();
+ if(!x){UP.busy=false;UP.run=0;api('/api/app/lib/rescan',function(){load()});render(true);return}
+ UP.busy=true;UP.cur=x.rel;render(true);
+ var r=new XMLHttpRequest(),last=0;
+ r.open('POST','/api/app/lib/upload?rel='+encodeURIComponent(x.rel),true);
+ r.upload.onprogress=function(e){UP.sent+=e.loaded-last;last=e.loaded;if(page==='lib'&&!ui.dragging)render(true)};
+ r.onload=function(){var d=null;try{d=JSON.parse(r.responseText)}catch(e){}if(!d||!d.ok)UP.errs.push((d&&d.error)||('ошибка '+r.status));upDone(x,last)};
+ r.onerror=function(){UP.errs.push('нет связи с программой');upDone(x,last)};
+ r.send(x.file);
+}
+function upDone(x,last){UP.sent+=x.file.size-last;UP.done++;UP.busy=false;upNext()}
+function readAll(reader,cb){var all=[];(function more(){reader.readEntries(function(r){if(!r.length)return cb(all);all=all.concat(Array.prototype.slice.call(r));more()},function(){cb(all)})})()}
+function walkEntry(en,base,out,done){
+ if(en.isFile){en.file(function(f){out.push({file:f,rel:base+en.name});done()},function(){done()})}
+ else if(en.isDirectory){readAll(en.createReader(),function(list){var i=0;(function nx(){if(i>=list.length)return done();var e=list[i++];walkEntry(e,base+en.name+'/',out,nx)})()})}
+ else done();
+}
+function upReset(){if(UP.total&&UP.done>=UP.total)UP={q:[],done:0,total:0,bytes:0,sent:0,run:0,errs:[],cur:'',busy:false}}
+function onDrop(e){
+ e.preventDefault();var dt=e.dataTransfer;if(!dt)return;var out=[],ents=[],files=Array.prototype.slice.call(dt.files||[]);
+ if(dt.items){for(var i=0;i<dt.items.length;i++){var it=dt.items[i];if(it.kind&&it.kind!=='file')continue;var en=it.webkitGetAsEntry?it.webkitGetAsEntry():null;if(en)ents.push(en)}}
+ function finish(){if(!out.length&&files.length)files.forEach(function(f){out.push({file:f,rel:f.name})});if(out.length){upReset();upStart(out)}}
+ if(!ents.length){finish();return}
+ var k=0;(function nx(){if(k>=ents.length)return finish();walkEntry(ents[k++],'',out,nx)})();
+}
+document.addEventListener('dragover',function(e){e.preventDefault();var d=$('drop');if(d&&e.dataTransfer&&Array.prototype.indexOf.call(e.dataTransfer.types||[],'Files')>=0){d.className='drop over';ui.dragging=true}});
+document.addEventListener('dragleave',function(e){if(e.target===document.documentElement||!e.relatedTarget){var d=$('drop');if(d)d.className='drop';ui.dragging=false}});
+document.addEventListener('drop',function(e){e.preventDefault();ui.dragging=false;var d=$('drop');if(d)d.className='drop';if(page!=='lib')go('lib');onDrop(e)});
+var PAGES={lib:pLib,home:pHome,subs:pSubs,cloud:pCloud,ipad:pIpad,upd:pUpd,set:pSet};
 function render(force){
  if(!S)return;theme();
- var ae=document.activeElement;if(!force&&ae&&ae.tagName==='INPUT'&&ae.type==='text'){return}
+ var ae=document.activeElement;if(!force&&ae&&((ae.tagName==='INPUT'&&ae.type==='text')||ae.tagName==='SELECT')){return}
  var m=$('main'),top=m.scrollTop;
  $('navl').innerHTML=NAV.map(function(n){var dot=n[0]==='subs'&&S.subs_new?'<span class="dot">'+S.subs_new+'</span>':(n[0]==='upd'&&S.update.available?'<span class="dot">1</span>':'');return '<button class="nav'+(page===n[0]?' sel':'')+'" data-go="'+n[0]+'"'+(page===n[0]?' aria-current="page"':'')+'>'+(page===n[0]?'<span class="bar"></span>':'')+ico(n[2])+'<span>'+n[1]+'</span>'+dot+'</button>'}).join('');
  $('ver').textContent='Версия '+S.version;
  m.innerHTML=PAGES[page]();m.scrollTop=top;
  var f=$('file');if(f)f.onchange=function(){var fl=f.files[0];if(!fl)return;var r=new FileReader();r.onload=function(){ui.msg='Загружаю список…';ui.msgPage='subs';ui.msgKind='';render(true);api('/api/subs/import',function(d,s){if(d&&!d.error){ui.msg='Готово. Добавлено каналов: '+d.added+', всего подписок: '+d.total+(d.skipped?', пропущено ссылок: '+d.skipped:'')+'.';ui.msgKind='ok'}else{ui.msg='Не получилось: '+((d&&d.error)||s);ui.msgKind='err'}load()},{body:r.result})};r.readAsText(fl,'utf-8')};
 }
-function load(cb){api('/api/app/state',function(d){if(d&&d.version){S=d;render()}cb&&cb()})}
-function go(p){page=p;ui.msg='';location.hash=p;render(true);var m=$('main');m.scrollTop=0}
+function load(cb){api('/api/app/state',function(d){if(d&&d.version){S=d;if(page==='lib'&&(S.lib.gen!==libGen||(++libTick%3)===0)){libFetch(function(){render()})}else render()}cb&&cb()})}
+function go(p){page=p;ui.msg='';location.hash=p;if(p==='lib')libFetch(function(){render(true)});render(true);var m=$('main');m.scrollTop=0}
 function copy(t,done){function fb(){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(e){}a.remove();done()}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,fb)}else fb()}
 function flash(page,msg,kind){ui.msg=msg;ui.msgPage=page;ui.msgKind=kind||'';render(true);setTimeout(function(){if(ui.msg===msg){ui.msg='';render()}},6000)}
 document.addEventListener('click',function(e){
@@ -2266,10 +2357,18 @@ document.addEventListener('click',function(e){
  else if(a==='theme'){api('/api/app/settings?theme='+b.getAttribute('data-v'),function(){load()})}
  else if(a==='startup'){api('/api/app/settings?startup='+(S.settings.startup?0:1),function(d){if(d&&d.error)flash('set',d.error,'err');load()})}
  else if(a==='tray'){api('/api/app/settings?tray='+(S.settings.tray?0:1),function(){load()})}
+ else if(a==='lpickf'||a==='lpickx'){ui.msg='Выберите '+(a==='lpickf'?'папку':'файлы')+' в открывшемся окне…';ui.msgPage='lib';ui.msgKind='';render(true);api('/api/app/lib/pick?mode='+(a==='lpickx'?'files':'folder'),function(d){if(d&&d.error)flash('lib',d.error,'err');else if(d&&d.added&&d.added.length)flash('lib','Добавлено: '+d.added.length+'. Ищу файлы…','ok');else{ui.msg='';render(true)}load()})}
+ else if(a==='ladd'){var v=($('lpath').value||'').trim();if(!v){flash('lib','Впишите путь к папке или файлу','warn');return}api('/api/app/lib/addpath?path='+encodeURIComponent(v),function(d){if(d&&d.ok){pageSet.lpath='';flash('lib','Папка добавлена. Ищу файлы…','ok')}else flash('lib',(d&&d.error)||'Не получилось добавить','err');load()})}
+ else if(a==='lrm'){api('/api/app/lib/removeroot?id='+encodeURIComponent(b.getAttribute('data-id')),function(){load()})}
+ else if(a==='lopen'){api('/api/app/lib/open',function(){})}
+ else if(a==='lscan'){api('/api/app/lib/rescan',function(){load()})}
+ else if(a==='lf'){ui.lf=b.getAttribute('data-v');render(true)}
+ else if(a.indexOf('lsend:')===0){var id=a.slice(6),it=null;LIBI.forEach(function(x){if(x.id===id)it=x});var on=it?!it.send:true;if(it)it.send=on;api('/api/app/lib/send?id='+id+'&on='+(on?1:0),function(){libFetch(function(){render(true)})});render(true)}
  else if(a==='clearcache'){api('/api/cache/clear?confirm=1',function(d){flash('set','Освобождено: '+mb((d&&d.freed)||0),'ok');load()})}
 });
-document.addEventListener('input',function(e){if(e.target.id==='cdir')pageSet.cdir=e.target.value});
-document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='cdir'){var b=document.querySelector('[data-act=cset]');b&&b.click()}});
+document.addEventListener('input',function(e){if(e.target.id==='cdir')pageSet.cdir=e.target.value;if(e.target.id==='lpath')pageSet.lpath=e.target.value;if(e.target.id==='lq'){ui.lq=e.target.value;var l=$('liblist');if(l)l.innerHTML=libRows()}});
+document.addEventListener('change',function(e){var t=e.target;if(t.tagName!=='SELECT')return;var a=t.getAttribute('data-act');if(a!=='lkind'&&a!=='lcons')return;var id=t.getAttribute('data-id'),row=t.parentNode,ss=row.getElementsByTagName('select');api('/api/app/lib/setroot?id='+encodeURIComponent(id)+'&kind='+encodeURIComponent(ss[0].value)+'&console='+encodeURIComponent(ss[1].value),function(){t.blur();load()})});
+document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='cdir'){var b=document.querySelector('[data-act=cset]');b&&b.click()}if(e.key==='Enter'&&e.target.id==='lpath'){var b2=document.querySelector('[data-act=ladd]');b2&&b2.click()}});
 var h=(location.hash||'').replace('#','');if(PAGES[h])page=h;
 window.addEventListener('hashchange',function(){var h=(location.hash||'').replace('#','');if(PAGES[h]&&h!==page){page=h;render(true)}});
 if(window.matchMedia)try{matchMedia('(prefers-color-scheme: dark)').addListener(function(){theme()})}catch(e){}
@@ -2450,6 +2549,603 @@ def discovery_loop():
                 pass
 
 
+# <<LIBRARY
+# --------------------------------------------------------------------------
+# Библиотека: комиксы, PDF, папки с картинками и игры для iPad
+# Станция хранит список папок/файлов, определяет, что в них лежит, и отдаёт iPad
+# по HTTP (iPad Comics и Мое_ретро забирают новое сами).
+# --------------------------------------------------------------------------
+LIB_FILE = os.path.join(DATA_DIR, "library.json")
+LIB_INBOX = os.path.join(WORK_DIR, "Библиотека")
+LIB_ZIP_DIR = os.path.join(CACHE_DIR, "libzip")
+LIB_LOCK = threading.RLock()
+IMG_EXT = ("jpg", "jpeg", "png", "gif", "bmp", "tif", "tiff")     # то, что iOS 5 умеет показывать
+IMG_BAD = ("webp", "avif", "heic", "jxl")                          # на iPad 1 не открываются
+BOOK_NO = ("cbr", "cb7", "cbt", "epub", "mobi", "djvu", "azw3")    # пока не поддерживаются
+CONSOLES = {  # ключ: (папка на iPad, название, расширения) — как в каталоге Мое_ретро
+    'nes': ('NES', 'NES', ('nes', 'fds', 'unf', 'unif', 'zip')),
+    'snes': ('SNES', 'Super Nintendo', ('sfc', 'smc', 'swc', 'fig', 'zip')),
+    'gb': ('GameBoy', 'Game Boy / Color', ('gb', 'gbc', 'zip')),
+    'gba': ('GBA', 'Game Boy Advance', ('gba', 'zip')),
+    'md': ('MegaDrive', 'Mega Drive / Sega CD / 32X', ('md', 'gen', 'smd', 'bin', '32x', 'cue', 'iso', 'chd', 'zip')),
+    'sms': ('MasterSystem', 'Master System / Game Gear', ('sms', 'gg', 'zip')),
+    'psx': ('PlayStation', 'PlayStation', ('cue', 'pbp', 'chd', 'iso', 'img', 'm3u', 'zip')),
+    'pce': ('PCEngine', 'PC Engine', ('pce', 'sgx', 'cue', 'chd', 'zip')),
+    'pcfx': ('PCFX', 'PC-FX', ('cue', 'chd')),
+    'lynx': ('Lynx', 'Atari Lynx', ('lnx', 'zip')),
+    'ngp': ('NeoGeoPocket', 'Neo Geo Pocket', ('ngp', 'ngc', 'zip')),
+    'ws': ('WonderSwan', 'WonderSwan', ('ws', 'wsc', 'zip')),
+    'vb': ('VirtualBoy', 'Virtual Boy', ('vb', 'vboy', 'zip')),
+    'a2600': ('Atari2600', 'Atari 2600', ('a26', 'bin', 'zip')),
+    'a7800': ('Atari7800', 'Atari 7800', ('a78', 'zip')),
+    'a5200': ('Atari5200', 'Atari 5200 / 800', ('a52', 'xex', 'atr', 'zip')),
+    'jag': ('Jaguar', 'Atari Jaguar', ('j64', 'jag', 'zip')),
+    'intv': ('Intellivision', 'Intellivision', ('int', 'bin', 'zip')),
+    'chf': ('ChannelF', 'Channel F', ('bin', 'chf', 'zip')),
+    'o2': ('Odyssey2', 'Odyssey 2', ('bin', 'zip')),
+    'vec': ('Vectrex', 'Vectrex', ('vec', 'bin', 'zip')),
+    'pm': ('PokemonMini', 'Pokémon Mini', ('min', 'zip')),
+    'nds': ('NDS', 'Nintendo DS', ('nds', 'zip')),
+    '3do': ('3DO', '3DO', ('iso', 'bin', 'cue', 'chd')),
+    'arc': ('Arcade', 'Аркады (MAME, FBNeo)', ('zip',)),
+}
+_AMBIG_EXT = ("zip", "bin", "iso", "cue", "chd", "img", "m3u")
+_ALIASES = {
+    "nes": "nes", "famicom": "nes", "fc": "nes", "nintendo": "nes",
+    "snes": "snes", "super nintendo": "snes", "supernintendo": "snes", "sfc": "snes", "super famicom": "snes", "super nes": "snes",
+    "gb": "gb", "gbc": "gb", "gameboy": "gb", "game boy": "gb", "game boy color": "gb", "gameboy color": "gb",
+    "gba": "gba", "game boy advance": "gba", "gameboy advance": "gba",
+    "md": "md", "megadrive": "md", "mega drive": "md", "genesis": "md", "sega genesis": "md", "sega mega drive": "md",
+    "sega cd": "md", "segacd": "md", "mega cd": "md", "32x": "md", "sega": "md",
+    "sms": "sms", "master system": "sms", "sega master system": "sms", "gg": "sms", "game gear": "sms", "gamegear": "sms",
+    "psx": "psx", "ps1": "psx", "psone": "psx", "playstation": "psx", "playstation 1": "psx", "sony playstation": "psx",
+    "pce": "pce", "pc engine": "pce", "turbografx": "pce", "turbografx-16": "pce", "tg16": "pce",
+    "pcfx": "pcfx", "pc-fx": "pcfx", "lynx": "lynx", "atari lynx": "lynx",
+    "ngp": "ngp", "neo geo pocket": "ngp", "neogeo pocket": "ngp", "ws": "ws", "wonderswan": "ws", "virtual boy": "vb", "vb": "vb",
+    "atari 2600": "a2600", "2600": "a2600", "atari2600": "a2600", "atari 7800": "a7800", "7800": "a7800",
+    "atari 5200": "a5200", "5200": "a5200", "atari 800": "a5200", "jaguar": "jag", "atari jaguar": "jag",
+    "intellivision": "intv", "channel f": "chf", "odyssey 2": "o2", "odyssey2": "o2", "vectrex": "vec",
+    "pokemon mini": "pm", "pokémon mini": "pm", "nds": "nds", "nintendo ds": "nds", "ds": "nds",
+    "3do": "3do", "arcade": "arc", "mame": "arc", "fbneo": "arc", "neogeo": "arc", "neo geo": "arc", "аркады": "arc",
+}
+for _k, _v in CONSOLES.items():
+    _ALIASES[_v[0].lower()] = _k
+    _ALIASES[_k] = _k
+_UNIQ_EXT = {}
+for _k, _v in CONSOLES.items():
+    for _e in _v[2]:
+        if _e not in _AMBIG_EXT:
+            _UNIQ_EXT[_e] = _k
+
+LIB = load_json(LIB_FILE, {})
+if not isinstance(LIB.get("roots"), list):
+    LIB["roots"] = []
+if not isinstance(LIB.get("off"), list):
+    LIB["off"] = []
+if not isinstance(LIB.get("devices"), dict):
+    LIB["devices"] = {}
+LIB_ITEMS = {"list": [], "byid": {}, "t": 0.0, "scanning": False, "gen": 0}
+_ZIPKIND = {}
+
+
+def lib_save():
+    with LIB_LOCK:
+        save_json(LIB_FILE, LIB)
+
+
+def _ext(name):
+    i = name.rfind(".")
+    return name[i + 1:].lower() if i >= 0 else ""
+
+
+def _natkey(s):
+    return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", s)]
+
+
+def _hint(path_parts, root_console):
+    """Консоль по имени папки на пути к файлу (или по настройке папки)."""
+    if root_console in CONSOLES:
+        return root_console
+    for part in reversed(path_parts):
+        k = _ALIASES.get(part.strip().lower())
+        if k:
+            return k
+    return ""
+
+
+def _zip_is_comic(path, st):
+    key = (path, st.st_size, int(st.st_mtime))
+    if key in _ZIPKIND:
+        return _ZIPKIND[key]
+    ok = False
+    try:
+        with zipfile.ZipFile(path) as z:
+            names = [n for n in z.namelist() if not n.endswith("/")]
+            imgs = [n for n in names if _ext(n) in IMG_EXT + IMG_BAD]
+            ok = len(imgs) >= 2 and len(imgs) * 10 >= len(names) * 6
+    except Exception:
+        ok = False
+    if len(_ZIPKIND) > 5000:
+        _ZIPKIND.clear()
+    _ZIPKIND[key] = ok
+    return ok
+
+
+def _cue_files(path):
+    """Файлы, на которые ссылается .cue (рядом с ним)."""
+    out = []
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                m = re.match(r'\s*FILE\s+"([^"]+)"', line, re.I) or re.match(r"\s*FILE\s+(\S+)", line, re.I)
+                if m:
+                    nm = os.path.basename(m.group(1).replace("\\", "/"))
+                    p = os.path.join(os.path.dirname(path), nm)
+                    if os.path.isfile(p) and p not in out:
+                        out.append(p)
+    except OSError:
+        pass
+    return out
+
+
+def _mk_item(kind, name, files, root, series="", console="", virtual="", note="", supported=True):
+    """files — список полных путей; id зависит от первого файла (или папки)."""
+    infos = []
+    size, mt = 0, 0
+    for p in files:
+        try:
+            st = os.stat(p)
+        except OSError:
+            continue
+        infos.append({"path": p, "name": os.path.basename(p), "size": st.st_size})
+        size += st.st_size
+        mt = max(mt, int(st.st_mtime))
+    if not infos:
+        return None
+    key = virtual or files[0]
+    it = {"id": hashlib.sha1(key.encode("utf-8", "replace")).hexdigest()[:12], "kind": kind, "name": name,
+          "series": series, "size": size, "rev": "%d-%d-%d" % (size, mt, len(infos)), "console": console,
+          "folder": CONSOLES[console][0] if console in CONSOLES else "", "files": infos, "virtual": virtual,
+          "supported": supported, "note": note, "root": root["id"]}
+    if virtual:  # папка картинок превращается в .cbz на лету: размер приблизительный
+        it["files"] = [{"path": "", "name": name + ".cbz", "size": size + 80 * len(infos)}]
+        it["pages"] = [i["path"] for i in infos]
+        it["size"] = it["files"][0]["size"]
+    return it
+
+
+def _scan_root(root, out):
+    path = root["path"]
+    rkind = root.get("kind", "auto")
+    rcons = root.get("console", "")
+    if os.path.isfile(path):
+        walk = [(os.path.dirname(path), [], [os.path.basename(path)])]
+        base = os.path.dirname(path)
+    elif os.path.isdir(path):
+        walk = os.walk(path)
+        base = path
+    else:
+        return
+    for dirpath, dirs, files in walk:
+        dirs[:] = sorted((d for d in dirs if not d.startswith(".") and d.lower() not in ("__macosx", "$recycle.bin", "system volume information")), key=_natkey)
+        files = sorted((f for f in files if not f.startswith(".") and not f.endswith(".part")), key=_natkey)
+        rel = os.path.relpath(dirpath, base)
+        parts = [] if rel == "." else rel.split(os.sep)
+        series = parts[-1] if parts else ""
+        hint_parts = ([os.path.basename(base)] if os.path.isdir(path) else []) + parts
+        used = set()
+        # 1) игры
+        if rkind in ("auto", "roms"):
+            cues = [f for f in files if _ext(f) == "cue"]
+            for f in cues:
+                fp = os.path.join(dirpath, f)
+                cons = _hint(hint_parts, rcons)
+                if cons and "cue" not in CONSOLES[cons][2]:
+                    cons = ""
+                cons = cons or "psx"
+                refs = _cue_files(fp)
+                for r in refs:
+                    used.add(os.path.basename(r))
+                used.add(f)
+                it = _mk_item("rom", os.path.splitext(f)[0], [fp] + refs, root, series, cons)
+                if it:
+                    out.append(it)
+            for f in files:
+                if f in used:
+                    continue
+                e = _ext(f)
+                fp = os.path.join(dirpath, f)
+                hint = _hint(hint_parts, rcons)
+                cons = ""
+                if e in _UNIQ_EXT:
+                    cons = hint if (hint and e in CONSOLES[hint][2]) else _UNIQ_EXT[e]
+                elif e in _AMBIG_EXT and e != "cue":
+                    if hint and e in CONSOLES[hint][2]:
+                        cons = hint
+                if not cons:
+                    continue
+                try:
+                    st = os.stat(fp)
+                except OSError:
+                    continue
+                if e == "md" and st.st_size < 65536:   # README.md и прочие заметки — не игра (образы Mega Drive больше)
+                    continue
+                if e == "zip" and rkind == "auto" and _zip_is_comic(fp, st):
+                    continue
+                used.add(f)
+                it = _mk_item("rom", os.path.splitext(f)[0], [fp], root, series, cons)
+                if it:
+                    out.append(it)
+        # 2) комиксы и PDF
+        if rkind in ("auto", "books"):
+            nb = 0
+            for f in files:
+                if f in used:
+                    continue
+                e = _ext(f)
+                fp = os.path.join(dirpath, f)
+                if e in ("cbz", "pdf"):
+                    nb += 1
+                    it = _mk_item("pdf" if e == "pdf" else "comic", os.path.splitext(f)[0], [fp], root, series)
+                    if it:
+                        out.append(it)
+                elif e == "zip":
+                    try:
+                        isc = _zip_is_comic(fp, os.stat(fp))
+                    except OSError:
+                        isc = False
+                    if isc or rkind == "books":
+                        nb += 1
+                        it = _mk_item("comic", os.path.splitext(f)[0], [fp], root, series)
+                        if it:
+                            out.append(it)
+                elif e in BOOK_NO:
+                    it = _mk_item("comic", os.path.splitext(f)[0], [fp], root, series, supported=False,
+                                  note="Формат .%s пока не читается на iPad: пересохраните в CBZ или PDF" % e)
+                    if it:
+                        out.append(it)
+            imgs = [f for f in files if _ext(f) in IMG_EXT + IMG_BAD]
+            if (len(imgs) >= 10) or (not dirs and (len(imgs) >= 3 or (len(imgs) >= 2 and nb == 0))):
+                good = [os.path.join(dirpath, f) for f in imgs if _ext(f) in IMG_EXT]
+                name = os.path.basename(dirpath) if parts or os.path.isdir(path) else os.path.splitext(imgs[0])[0]
+                if good:
+                    it = _mk_item("comic", name, good, root, parts[-2] if len(parts) > 1 else "", virtual="dir:" + dirpath,
+                                  note=("Страниц в формате WebP пропущено: %d" % (len(imgs) - len(good))) if len(good) < len(imgs) else "")
+                    if it:
+                        out.append(it)
+
+
+def lib_roots_all():
+    with LIB_LOCK:
+        roots = [dict(r) for r in LIB["roots"]]
+    roots.insert(0, {"id": "inbox", "path": LIB_INBOX, "kind": "auto", "console": "", "inbox": True})
+    return roots
+
+
+LIB_SCAN_LOCK = threading.Lock()
+LIB_DIRTY = {"v": False}
+
+
+def lib_scan():
+    """Пересобирает список всего, что лежит в подключённых папках.
+    Если сканирование уже идёт — ставит повторное в очередь (изменение не потеряется)."""
+    if not LIB_SCAN_LOCK.acquire(blocking=False):
+        LIB_DIRTY["v"] = True
+        return
+    try:
+        while True:
+            LIB_DIRTY["v"] = False
+            LIB_ITEMS["scanning"] = True
+            try:
+                out = []
+                for r in lib_roots_all():
+                    try:
+                        _scan_root(r, out)
+                    except Exception:
+                        traceback.print_exc()
+                seen, uniq = set(), []
+                for it in out:
+                    if it["id"] in seen:
+                        continue
+                    seen.add(it["id"])
+                    uniq.append(it)
+                uniq.sort(key=lambda i: (i["kind"], _natkey(i["series"]), _natkey(i["name"])))
+                LIB_ITEMS["list"] = uniq
+                LIB_ITEMS["byid"] = {i["id"]: i for i in uniq}
+                LIB_ITEMS["t"] = time.time()
+                LIB_ITEMS["gen"] += 1
+            finally:
+                LIB_ITEMS["scanning"] = False
+            if not LIB_DIRTY["v"]:
+                break
+    finally:
+        LIB_SCAN_LOCK.release()
+
+
+def lib_scan_async(force=False, max_age=120):
+    if LIB_SCAN_LOCK.locked():
+        if force:
+            LIB_DIRTY["v"] = True
+        return
+    if not force and time.time() - LIB_ITEMS["t"] < max_age:
+        return
+    threading.Thread(target=lib_scan, daemon=True).start()
+
+
+def lib_scan_wait(timeout=25):
+    """Для iPad: если список устарел — обновляем и ждём, но недолго."""
+    if time.time() - LIB_ITEMS["t"] >= 90 and not LIB_ITEMS["scanning"]:
+        t = threading.Thread(target=lib_scan, daemon=True)
+        t.start()
+        t.join(timeout)
+    else:
+        t0 = time.time()
+        while LIB_ITEMS["scanning"] and time.time() - t0 < timeout and not LIB_ITEMS["list"]:
+            time.sleep(0.2)
+
+
+def lib_loop():
+    time.sleep(3)
+    while True:
+        try:
+            lib_scan_async(force=True)
+        except Exception:
+            traceback.print_exc()
+        time.sleep(300)
+
+
+def lib_sendable(it):
+    return it["supported"] and it["id"] not in LIB["off"]
+
+
+def lib_index_for(app, dev_id, dev_name, ip, have):
+    """Список для iPad. app: comics (комиксы и PDF) или retro (игры)."""
+    lib_scan_wait()
+    kinds = ("comic", "pdf") if app == "comics" else ("rom",)
+    with LIB_LOCK:
+        d = LIB["devices"].setdefault(dev_id, {"name": dev_name or "iPad", "have": {}, "apps": {}})
+        d["name"] = dev_name or d.get("name") or "iPad"
+        d["ip"], d["seen"] = ip, time.time()
+        d["apps"][app] = time.time()
+        if isinstance(have, dict):
+            keep = {k: v for k, v in d["have"].items() if (LIB_ITEMS["byid"].get(k) or {}).get("kind") not in kinds}
+            for k, v in have.items():
+                keep[str(k)] = str(v)
+            d["have"] = keep
+        lib_save()
+        mine = d["have"]
+    items = []
+    for it in LIB_ITEMS["list"]:
+        if it["kind"] not in kinds or not lib_sendable(it):
+            continue
+        row = {"id": it["id"], "kind": it["kind"], "name": it["name"], "series": it["series"], "size": it["size"],
+               "rev": it["rev"], "console": it["console"], "folder": it["folder"],
+               "files": [{"i": i, "name": f["name"], "size": f["size"]} for i, f in enumerate(it["files"])],
+               "have": mine.get(it["id"]) == it["rev"]}
+        items.append(row)
+    return {"station": socket.gethostname(), "version": VERSION, "items": items, "scanned": int(time.time() - LIB_ITEMS["t"])}
+
+
+def lib_zip_for(it):
+    """Папка с картинками → один .cbz (без сжатия, JPEG уже сжат); кэшируется."""
+    os.makedirs(LIB_ZIP_DIR, exist_ok=True)
+    out = os.path.join(LIB_ZIP_DIR, "%s_%s.cbz" % (it["id"], hashlib.sha1(it["rev"].encode()).hexdigest()[:8]))
+    if os.path.isfile(out):
+        return out
+    for old in glob.glob(os.path.join(LIB_ZIP_DIR, it["id"] + "_*.cbz")):
+        try:
+            os.remove(old)
+        except OSError:
+            pass
+    tmp = out + ".part"
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED) as z:
+        for i, p in enumerate(it.get("pages") or []):
+            z.write(p, "%04d_%s" % (i + 1, re.sub(r"[^\w.\-]+", "_", os.path.basename(p))))
+    os.replace(tmp, out)
+    return out
+
+
+def lib_file_path(item_id, idx):
+    it = LIB_ITEMS["byid"].get(item_id)
+    if not it:
+        lib_scan_wait()
+        it = LIB_ITEMS["byid"].get(item_id)
+    if not it or not lib_sendable(it) or idx < 0 or idx >= len(it["files"]):
+        return None, None
+    if it["virtual"]:
+        return lib_zip_for(it), it["files"][0]["name"]
+    return it["files"][idx]["path"], it["files"][idx]["name"]
+
+
+def lib_ack(dev_id, item_id, rev):
+    with LIB_LOCK:
+        d = LIB["devices"].setdefault(dev_id, {"name": "iPad", "have": {}, "apps": {}})
+        if rev:
+            d["have"][item_id] = rev
+        else:
+            d["have"].pop(item_id, None)
+        d["seen"] = time.time()
+        lib_save()
+
+
+def lib_items_ui(kind="", q=""):
+    now = time.time()
+    with LIB_LOCK:
+        devs = list(LIB["devices"].values())
+        off = set(LIB["off"])
+    out = []
+    ql = q.strip().lower()
+    for it in LIB_ITEMS["list"]:
+        if kind and it["kind"] != kind:
+            continue
+        if ql and ql not in it["name"].lower() and ql not in it["series"].lower():
+            continue
+        got = [d.get("name", "iPad") for d in devs if d.get("have", {}).get(it["id"]) == it["rev"]]
+        out.append({"id": it["id"], "kind": it["kind"], "name": it["name"], "series": it["series"], "size": it["size"],
+                    "console": CONSOLES[it["console"]][1] if it["console"] in CONSOLES else "",
+                    "ext": (_ext(it["files"][0]["name"]) if it["files"] else ""), "files": len(it["files"]), "supported": it["supported"], "note": it["note"],
+                    "send": it["id"] not in off, "on": got, "root": it["root"]})
+        if len(out) >= 3000:
+            break
+    return out
+
+
+def lib_state():
+    with LIB_LOCK:
+        roots = []
+        for r in lib_roots_all():
+            n = [i for i in LIB_ITEMS["list"] if i["root"] == r["id"]]
+            roots.append({"id": r["id"], "path": r["path"], "kind": r.get("kind", "auto"), "console": r.get("console", ""),
+                          "inbox": bool(r.get("inbox")), "exists": os.path.exists(r["path"]), "count": len(n),
+                          "isfile": os.path.isfile(r["path"])})
+        devs = []
+        now = time.time()
+        for did, d in LIB["devices"].items():
+            devs.append({"id": did, "name": d.get("name", "iPad"), "ip": d.get("ip", ""),
+                         "ago": int(now - d["seen"]) if d.get("seen") else None, "have": len(d.get("have", {})),
+                         "apps": sorted(d.get("apps", {}).keys())})
+        devs.sort(key=lambda x: x["ago"] if x["ago"] is not None else 1e12)
+    sendable = [i for i in LIB_ITEMS["list"] if lib_sendable(i)]
+    cnt = {"comic": 0, "pdf": 0, "rom": 0}
+    for i in LIB_ITEMS["list"]:
+        cnt[i["kind"]] = cnt.get(i["kind"], 0) + 1
+    return {"roots": roots, "devices": devs, "counts": cnt, "bytes": sum(i["size"] for i in LIB_ITEMS["list"]),
+            "scanning": LIB_ITEMS["scanning"], "gen": LIB_ITEMS["gen"], "scan_ago": int(time.time() - LIB_ITEMS["t"]) if LIB_ITEMS["t"] else None,
+            "sendable": len(sendable), "inbox": LIB_INBOX,
+            "consoles": [{"key": k, "name": v[1]} for k, v in CONSOLES.items()]}
+
+
+def lib_add_root(path, kind="auto", console=""):
+    path = os.path.normpath(path.strip().strip('"'))
+    if not path or not os.path.exists(path):
+        return False, "Такого пути нет: " + path
+    if kind not in ("auto", "books", "roms"):
+        kind = "auto"
+    if console not in CONSOLES:
+        console = ""
+    with LIB_LOCK:
+        for r in LIB["roots"]:
+            if os.path.normcase(r["path"]) == os.path.normcase(path):
+                return False, "Эта папка уже добавлена"
+        LIB["roots"].append({"id": hashlib.sha1(path.encode("utf-8", "replace")).hexdigest()[:8], "path": path,
+                             "kind": kind, "console": console, "added": int(time.time())})
+        lib_save()
+    lib_scan_async(force=True)
+    return True, ""
+
+
+def lib_set_root(rid, kind, console):
+    with LIB_LOCK:
+        for r in LIB["roots"]:
+            if r["id"] == rid:
+                if kind in ("auto", "books", "roms"):
+                    r["kind"] = kind
+                r["console"] = console if console in CONSOLES else ""
+                lib_save()
+                break
+    lib_scan_async(force=True)
+
+
+def lib_remove_root(rid):
+    with LIB_LOCK:
+        LIB["roots"] = [r for r in LIB["roots"] if r["id"] != rid]
+        lib_save()
+    lib_scan_async(force=True)
+
+
+def lib_set_send(item_id, on):
+    with LIB_LOCK:
+        off = set(LIB["off"])
+        if on:
+            off.discard(item_id)
+        else:
+            off.add(item_id)
+        LIB["off"] = sorted(off)
+        lib_save()
+
+
+def lib_pick(mode):
+    """Окно Windows «Выбор папки» / «Выбор файлов» (через PowerShell). Возвращает список путей."""
+    if os.name != "nt":
+        return [], "Выбор в окне доступен только в Windows: впишите путь вручную или перетащите файлы в окно."
+    if mode == "files":
+        body = ("$d=New-Object System.Windows.Forms.OpenFileDialog; $d.Multiselect=$true; $d.Title='Выберите файлы для iPad';"
+                "$d.Filter='Комиксы, PDF и игры|*.cbz;*.pdf;*.zip;*.cue;*.bin;*.iso;*.chd;*.nes;*.sfc;*.smc;*.gb;*.gbc;*.gba;*.md;*.gen;*.smd;*.sms;*.gg;*.pce;*.nds;*.a26;*.a78;*.lnx|Все файлы|*.*';"
+                "if($d.ShowDialog($f) -eq 'OK'){ $d.FileNames | ForEach-Object { Write-Output $_ } }")
+    else:
+        body = ("$d=New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description='Выберите папку с комиксами, PDF или играми';"
+                "$d.ShowNewFolderButton=$false; if($d.ShowDialog($f) -eq 'OK'){ Write-Output $d.SelectedPath }")
+    script = ("Add-Type -AssemblyName System.Windows.Forms\nAdd-Type -AssemblyName System.Drawing\n[Console]::OutputEncoding=[Text.Encoding]::UTF8\n"
+              "$f=New-Object System.Windows.Forms.Form; $f.TopMost=$true; $f.ShowInTaskbar=$false; $f.StartPosition='Manual';"
+              "$f.Location=New-Object System.Drawing.Point(-3000,-3000); $f.Size=New-Object System.Drawing.Size(1,1); $f.Show()\n"
+              + body + "\n$f.Close()\n")
+    ps = os.path.join(WORK_DIR, "pick_%d.ps1" % os.getpid())
+    try:
+        with open(ps, "w", encoding="utf-8-sig") as fh:
+            fh.write(script)
+        r = subprocess.run(["powershell", "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File", ps],
+                           capture_output=True, timeout=600, creationflags=CREATE_NO_WINDOW)
+        out = r.stdout.decode("utf-8-sig", "replace")
+        return [l.strip().lstrip("\ufeff") for l in out.splitlines() if l.strip()], ""
+    except Exception as e:
+        return [], "Не удалось открыть окно выбора: %s" % e
+    finally:
+        try:
+            os.remove(ps)
+        except OSError:
+            pass
+
+
+def _safe_parts(rel):
+    parts = []
+    for p in re.split(r"[\\/]+", rel):
+        p = re.sub(r'[<>:"|?*\x00-\x1f]', "_", p).strip(" .")
+        if p and p not in (".", ".."):
+            parts.append(p[:120])
+    return parts
+
+
+def inbox_dest(rel):
+    """Куда в папке «Библиотека» лечь файлу, перетащенному в окно."""
+    parts = _safe_parts(rel)
+    if not parts:
+        return None
+    e = _ext(parts[-1])
+    cons = ""
+    for p in parts[:-1]:
+        cons = _ALIASES.get(p.lower(), "") or cons
+    if not cons and e in _UNIQ_EXT:
+        cons = _UNIQ_EXT[e]
+    if cons and (e in CONSOLES[cons][2] or e in ("cue", "bin", "iso", "chd", "zip", "img", "m3u")) and e not in ("jpg", "jpeg", "png", "gif", "bmp", "pdf", "cbz"):
+        return os.path.join(LIB_INBOX, "Игры", CONSOLES[cons][0], parts[-1])
+    return os.path.join(LIB_INBOX, "Комиксы", *parts)
+
+
+def lib_upload_stream(rel, rfile, length):
+    dest = inbox_dest(rel)
+    if not dest:
+        return False, "Пустое имя файла"
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    tmp = dest + ".part"
+    left = length
+    with open(tmp, "wb") as f:
+        while left > 0:
+            chunk = rfile.read(min(1024 * 1024, left))
+            if not chunk:
+                break
+            f.write(chunk)
+            left -= len(chunk)
+    if left > 0:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        return False, "Передача прервалась"
+    os.replace(tmp, dest)
+    return True, dest
+# LIBRARY>>
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "MoeYoutube/" + VERSION
@@ -2471,6 +3167,13 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
+
+    def _local_ok(self):
+        """Окно программы: только этот компьютер и только со страницы самой программы."""
+        local = self.client_address[0] in ("127.0.0.1", "::1")
+        host = (self.headers.get("Host") or "").lower()
+        site = (self.headers.get("Sec-Fetch-Site") or "").lower()
+        return local and site not in ("cross-site", "same-site") and bool(re.match(r"^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$", host))
 
     def send_json(self, obj, code=200):
         self.send_bytes(code, json.dumps(obj, ensure_ascii=False).encode("utf-8"),
@@ -2498,9 +3201,29 @@ class Handler(BaseHTTPRequestHandler):
                 n = int(self.headers.get("Content-Length") or 0)
             except ValueError:
                 n = 0
+            if u.path.startswith("/api/app/"):
+                if not self._local_ok():
+                    return self.send_json({"error": "доступно только с этого компьютера"}, 403)
+                if u.path == "/api/app/lib/upload":
+                    q = urllib.parse.parse_qs(u.query)
+                    ok, info = lib_upload_stream((q.get("rel") or [""])[0], self.rfile, n)
+                    if ok:
+                        lib_scan_async(force=True, max_age=0)
+                    return self.send_json({"ok": ok, "error": "" if ok else info})
+                return self.send_json({"error": "not found"}, 404)
             if n > 8 * 1024 * 1024:
                 return self.send_json({"error": "слишком большой файл"}, 413)
             body = self.rfile.read(n) if n > 0 else b""
+            if u.path == "/api/lib/sync":
+                try:
+                    j = json.loads(body.decode("utf-8", "replace") or "{}")
+                except ValueError:
+                    j = {}
+                app = "retro" if j.get("app") == "retro" else "comics"
+                did = re.sub(r"[^A-Za-z0-9_.-]", "", str(j.get("d") or ""))[:64]
+                if not did:
+                    return self.send_json({"error": "нужен идентификатор устройства d"}, 400)
+                return self.send_json(lib_index_for(app, did, str(j.get("n") or "")[:40], self.client_address[0], j.get("have")))
             if u.path == "/api/subs/import":
                 text = body.decode("utf-8-sig", "replace")
                 return self.send_json(import_subs(text))
@@ -2558,13 +3281,61 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/update/check":
             return self.send_json(check_update(apply=arg("apply") == "1" and local))
 
+        if p.startswith("/api/app/lib/"):
+            if not self._local_ok():
+                return self.send_json({"error": "доступно только с этого компьютера"}, 403)
+            if p == "/api/app/lib/items":
+                return self.send_json({"items": lib_items_ui(arg("kind"), arg("q")), "scanning": LIB_ITEMS["scanning"]})
+            if p == "/api/app/lib/pick":
+                paths, err = lib_pick("files" if arg("mode") == "files" else "folder")
+                res, errs = [], []
+                for pth in paths:
+                    ok, e = lib_add_root(pth, arg("kind", "auto"), arg("console"))
+                    (res if ok else errs).append(pth if ok else e)
+                return self.send_json({"added": res, "error": err or "; ".join(errs)})
+            if p == "/api/app/lib/addpath":
+                ok, e = lib_add_root(arg("path"), arg("kind", "auto"), arg("console"))
+                return self.send_json({"ok": ok, "error": e})
+            if p == "/api/app/lib/setroot":
+                lib_set_root(arg("id"), arg("kind"), arg("console"))
+                return self.send_json({"ok": True})
+            if p == "/api/app/lib/removeroot":
+                lib_remove_root(arg("id"))
+                return self.send_json({"ok": True})
+            if p == "/api/app/lib/send":
+                lib_set_send(arg("id"), arg("on") == "1")
+                return self.send_json({"ok": True})
+            if p == "/api/app/lib/rescan":
+                lib_scan_async(force=True, max_age=0)
+                return self.send_json({"ok": True})
+            if p == "/api/app/lib/open":
+                try:
+                    os.makedirs(LIB_INBOX, exist_ok=True)
+                    if os.name == "nt":
+                        os.startfile(LIB_INBOX)  # noqa
+                except Exception:
+                    pass
+                return self.send_json({"ok": True})
+            return self.send_json({"error": "not found"}, 404)
+        m = re.match(r"^/api/lib/file/([0-9a-f]{12})/(\d+)(?:/.*)?$", p)
+        if m:
+            path, nm = lib_file_path(m.group(1), int(m.group(2)))
+            if not path:
+                return self.send_json({"error": "нет такого файла"}, 404)
+            return self.serve_file(path, "application/octet-stream")
+        if p == "/api/lib/ack":
+            did = re.sub(r"[^A-Za-z0-9_.-]", "", arg("d"))[:64]
+            if not did or not re.match(r"^[0-9a-f]{12}$", arg("id")):
+                return self.send_json({"error": "bad request"}, 400)
+            lib_ack(did, arg("id"), arg("rev"))
+            return self.send_json({"ok": True})
         if p == "/api/ping":
             return self.send_json({"app": "moe_youtube", "version": VERSION,
                                    "ffmpeg": bool(FFMPEG), "ffprobe": bool(FFPROBE),
                                    "js": sorted(js_runtimes().keys()), "stream_min": STREAM_MIN_MIN,
                                    "ytdlp": ytdlp_version() or "", "subs": len(SUBS["channels"]),
                                    "later": len(LATER["items"]), "name": socket.gethostname(),
-                                   "update": UPDATE["available"], "cloud": bool(cloud_dir())})
+                                   "update": UPDATE["available"], "cloud": bool(cloud_dir()), "lib": True})
 
         if p == "/api/search":
             q = arg("q").strip()
@@ -2775,6 +3546,7 @@ def main():
         return
     threading.Thread(target=discovery_loop, daemon=True).start()
     threading.Thread(target=poll_loop, daemon=True).start()
+    threading.Thread(target=lib_loop, daemon=True).start()
     threading.Thread(target=cloud_loop, daemon=True).start()
     if APP_UPDATE:
         threading.Thread(target=update_loop, daemon=True).start()

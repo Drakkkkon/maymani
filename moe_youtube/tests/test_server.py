@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Локальные тесты сервера Мое_ютуб 0.5.0 (без YouTube): python3 test_server.py /путь/к/moe_youtube_server.py"""
+"""Локальные тесты сервера Мое_ютуб 0.6.0 (без YouTube): python3 test_server.py /путь/к/moe_youtube_server.py"""
 import json, os, shutil, subprocess, sys, tempfile, threading, time, http.server, functools
 
 src = os.path.abspath(sys.argv[1])
@@ -197,7 +197,7 @@ s.set_job("abcdefghijk_720", state="downloading", percent=40, title="Тесто�
 s.set_job("abcdefghijk_0:full", state="ready", percent=100, title="Звук")
 st = s.app_state()
 check("окно: состояние содержит всё нужное", all(k in st for k in ("version", "ips", "subs", "jobs", "cloud", "update", "settings", "cache", "ipad", "prep")), list(st))
-check("окно: версия 0.5.0", st["version"] == "0.5.0")
+check("окно: версия 0.5.0", st["version"] == "0.6.0")
 jobs = {j["id"]: j for j in st["jobs"]}
 check("окно: задачи с подписью и процентом", jobs.get("abcdefghijk") and "Скачиваю" in jobs["abcdefghijk"]["label"] or any("Только звук" in j["label"] for j in st["jobs"]), st["jobs"])
 check("окно: iPad запомнен", st["ipad"]["ip"] == "192.168.1.40" and 50 < st["ipad"]["ago"] < 90, st["ipad"])
@@ -218,7 +218,7 @@ def hget(path, headers=None):
 code, body = hget("/app")
 check("окно: страница /app отдаётся", code == 200 and b"navl" in body and "Мое_ютуб сервер".encode() in body)
 code, body = hget("/api/app/state")
-check("окно: /api/app/state отвечает JSON", code == 200 and json.loads(body)["version"] == "0.5.0")
+check("окно: /api/app/state отвечает JSON", code == 200 and json.loads(body)["version"] == "0.6.0")
 check("защита: чужой сайт не может управлять", hget("/api/app/stop", {"Sec-Fetch-Site": "cross-site"})[0] == 403)
 check("защита: чужой Host (DNS rebinding) отвергнут", hget("/api/app/state", {"Host": "evil.example"})[0] == 403)
 check("защита: смена облачной папки с чужого сайта отвергнута", hget("/api/cloud/set?dir=/tmp", {"Sec-Fetch-Site": "cross-site"})[0] == 403)

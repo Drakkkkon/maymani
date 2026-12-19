@@ -62,15 +62,24 @@ h2{margin:20px 0 10px;font-size:16px;font-weight:600}
 .hint{margin-top:12px;font-size:13px;color:var(--text2)}
 .empty{padding:28px 20px;text-align:center;color:var(--text2)}
 .mono{font-family:Consolas,'Cascadia Mono',monospace;font-size:12px;word-break:break-all}
+.drop{margin-top:12px;padding:22px 20px;border:2px dashed var(--btns);border-radius:8px;text-align:center;color:var(--text2);transition:background .12s,border-color .12s}
+.drop.over{border-color:var(--acc);background:var(--info);color:var(--text)}
+.drop .big{font-size:15px;font-weight:600;color:var(--text)}
+.chip{display:inline-block;height:22px;line-height:22px;padding:0 8px;border-radius:11px;font-size:12px;background:var(--mica);color:var(--text2);white-space:nowrap}
+.chip.ok{background:var(--okbg);color:var(--ok)}.chip.w{background:var(--warnbg);color:var(--warn)}
+.kico{width:36px;height:36px;border-radius:6px;background:var(--info);color:var(--acc);display:flex;align-items:center;justify-content:center;flex:none;font-size:11px;font-weight:700}
+select{font-family:inherit;font-size:13px;height:28px;border:1px solid var(--btns);border-radius:4px;background:var(--btn);color:var(--text);padding:0 6px;max-width:190px}
+.upl{margin-top:10px;text-align:left}
+.libhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:18px 0 8px}
 @media (max-width:860px){nav{width:64px}.nav span,.brand span,.nav .dot{display:none}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:0 20px 24px}}
 </style></head><body>
 <div id="app">
-<nav aria-label="Разделы"><div class="brand"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="4" fill="var(--acc)"/><path d="M6 4.5v7l5.5-3.5z" fill="var(--onacc)"/></svg><span>Мое_ютуб сервер</span></div><div id="navl" style="display:flex;flex-direction:column;gap:2px"></div><div style="flex:1"></div><div id="ver" class="small muted" style="padding:10px 12px"></div></nav>
+<nav aria-label="Разделы"><div class="brand"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="4" fill="var(--acc)"/><path d="M6 4.5v7l5.5-3.5z" fill="var(--onacc)"/></svg><span>Мое_станция</span></div><div id="navl" style="display:flex;flex-direction:column;gap:2px"></div><div style="flex:1"></div><div id="ver" class="small muted" style="padding:10px 12px"></div></nav>
 <main id="main" tabindex="-1"></main>
 </div>
 <script>
 (function(){
-var NAV=[['home','Главная','M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10'],['subs','Подписки','M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16M5 19h.01'],['cloud','Облако','M7 18a4 4 0 0 1-.5-7.97A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9H7z'],['ipad','Подключение iPad','M6 2h12a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM12 18h.01'],['upd','Обновления','M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4'],['set','Настройки','M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4']];
+var NAV=[['home','Главная','M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10'],['lib','Библиотека','M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2zM4 20a2 2 0 0 0 2 2h13v-4'],['subs','Подписки','M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16M5 19h.01'],['cloud','Облако','M7 18a4 4 0 0 1-.5-7.97A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9H7z'],['ipad','Подключение iPad','M6 2h12a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM12 18h.01'],['upd','Обновления','M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4'],['set','Настройки','M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4']];
 var S=null,page='home',ui={copied:false,stop:false,msg:'',busy:''},pageSet={},qs=location.search;
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -160,18 +169,100 @@ function pSet(){
  h+='<div class="hint">Данные хранятся здесь: <span class="mono">'+esc(S.workdir)+'</span> и не удаляются вместе с программой.'+(S.log?'<br>Журнал работы: <span class="mono">'+esc(S.log)+'</span>':'')+'</div>';
  return h;
 }
-var PAGES={home:pHome,subs:pSubs,cloud:pCloud,ipad:pIpad,upd:pUpd,set:pSet};
+
+var LIBI=[],libGen=-1,libTick=0,UP={q:[],done:0,total:0,bytes:0,sent:0,run:0,errs:[],cur:''};
+var KN={comic:'Комикс',pdf:'PDF',rom:'Игра'};
+function sz(b){if(b>=1073741824)return (b/1073741824).toFixed(1).replace('.',',')+' ГБ';if(b>=1048576)return (b/1048576).toFixed(1).replace('.',',')+' МБ';return Math.max(1,Math.round(b/1024))+' КБ'}
+function libFetch(cb){api('/api/app/lib/items',function(d){if(d&&d.items){LIBI=d.items;libGen=S&&S.lib?S.lib.gen:libGen}cb&&cb()})}
+function libRows(){
+ var q=(ui.lq||'').toLowerCase(),f=ui.lf||'all',n=0,out='',tot=0;
+ LIBI.forEach(function(it){
+  if(f==='comic'&&it.kind!=='comic')return;if(f==='pdf'&&it.kind!=='pdf')return;if(f==='rom'&&it.kind!=='rom')return;
+  if(q&&(it.name+' '+it.series+' '+it.console).toLowerCase().indexOf(q)<0)return;
+  tot++;if(n>=300)return;n++;
+  var chip,sub=[];
+  if(it.series)sub.push(esc(it.series));if(it.console)sub.push(esc(it.console));sub.push(sz(it.size));if(it.files>1&&it.kind==='rom')sub.push(it.files+' файла');
+  if(!it.supported)chip='<span class="chip w" title="'+esc(it.note)+'">Не поддерживается</span>';
+  else if(!it.send)chip='<span class="chip">Не отправляется</span>';
+  else if(it.on.length)chip='<span class="chip ok">На iPad: '+esc(it.on[0])+(it.on.length>1?' +'+(it.on.length-1):'')+'</span>';
+  else chip='<span class="chip">Ждёт iPad</span>';
+  out+='<div class="job" style="padding:10px 16px"><div class="kico">'+(it.kind==='rom'?'ROM':it.kind==='pdf'?'PDF':(it.ext||'cbz').toUpperCase().slice(0,4))+'</div><div style="flex:1;min-width:0"><div class="ell">'+esc(it.name)+'</div><div class="small muted ell">'+sub.join(' · ')+(it.note&&it.supported?' · '+esc(it.note):'')+'</div></div>'+chip+(it.supported?sw('lsend:'+it.id,it.send,'Отправлять на iPad: '+it.name):'<span style="width:40px"></span>')+'</div>';
+ });
+ if(!tot)out='<div class="empty">'+(LIBI.length?'Ничего не найдено':'Здесь появятся комиксы, PDF и игры, как только вы добавите папку или перетащите файлы в окно.')+'</div>';
+ else if(tot>n)out+='<div class="empty" style="padding:12px">Показано '+n+' из '+tot+'. Уточните поиск, чтобы увидеть остальное.</div>';
+ return out;
+}
+function pLib(){
+ var L=S.lib,c=L.counts,h='<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><h1>Библиотека</h1><div style="display:flex;gap:8px"><button class="b p" data-act="lpickf">Добавить папку</button><button class="b" data-act="lpickx">Добавить файлы</button></div></div>';
+ if(ui.msg&&ui.msgPage==='lib')h+='<div class="info '+(ui.msgKind||'')+'" style="margin-bottom:12px">'+esc(ui.msg)+'</div>';
+ h+='<div class="drop" id="drop"><div class="big">Перетащите сюда папки и файлы</div><div style="margin-top:4px">Комиксы (CBZ, ZIP, папки с картинками), PDF и ROM-ы игр. Они копируются в папку «Библиотека» и сами уходят на iPad.</div>';
+ if(UP.total&&UP.done<UP.total)h+='<div class="upl"><div class="small">Копирую '+(UP.done+1)+' из '+UP.total+': '+esc(UP.cur)+'</div><div class="bar"><div style="width:'+(UP.bytes?Math.min(100,Math.round((UP.sent)/UP.bytes*100)):0)+'%"></div></div></div>';
+ else if(UP.total)h+='<div class="upl small" style="color:var(--ok)">Скопировано файлов: '+(UP.total-UP.errs.length)+(UP.errs.length?'. Не удалось: '+UP.errs.length+' ('+esc(UP.errs[0])+')':'')+'</div>';
+ h+='</div>';
+ var devs=L.devices;
+ h+='<div class="tiles" style="margin-top:12px">'
+  +'<div class="card tile"><div class="n">Комиксы</div><div class="v">'+c.comic+'</div></div>'
+  +'<div class="card tile"><div class="n">PDF</div><div class="v">'+c.pdf+'</div></div>'
+  +'<div class="card tile"><div class="n">Игры</div><div class="v">'+c.rom+'</div></div>'
+  +'<div class="card tile"><div class="n">Всего</div><div class="v">'+sz(L.bytes)+'</div><div class="s" style="color:var(--text2)">'+(L.scanning?'Ищу файлы…':'Проверено '+(L.scan_ago==null?'—':ago(L.scan_ago)))+'</div></div></div>';
+ if(devs.length){h+='<div class="hint" style="margin-top:12px">';devs.forEach(function(d){h+='<div><span class="dotl" style="background:'+(d.ago!=null&&d.ago<600?'var(--ok)':'var(--track)')+'"></span>'+esc(d.name)+' — получено '+d.have+(d.ago!=null?', на связи '+ago(d.ago):'')+'</div>'});h+='</div>'}
+ else h+='<div class="hint">iPad забирает новое сам, когда в приложении («iPad Comics» или «Мое_ретро») открыт экран «Станция» и компьютер включён. Пока ни один iPad не подключался.</div>';
+ h+='<div class="libhead"><div class="seg" id="lseg">'+[['all','Все'],['comic','Комиксы'],['pdf','PDF'],['rom','Игры']].map(function(x){return '<button data-act="lf" data-v="'+x[0]+'" class="'+((ui.lf||'all')===x[0]?'sel':'')+'">'+x[1]+'</button>'}).join('')+'</div><input type="text" id="lq" placeholder="Поиск" value="'+esc(ui.lq||'')+'" style="width:220px"><div style="flex:1"></div><button class="b sm" data-act="lscan">'+(L.scanning?'Проверяю…':'Проверить сейчас')+'</button></div>';
+ h+='<div class="card list" id="liblist">'+libRows()+'</div>';
+ h+='<h2>Папки на компьютере</h2><div class="card list">';
+ L.roots.forEach(function(r){
+  var kinds=[['auto','Что найдётся'],['books','Только книги'],['roms','Только игры']],ko=kinds.map(function(k){return '<option value="'+k[0]+'"'+(r.kind===k[0]?' selected':'')+'>'+k[1]+'</option>'}).join('');
+  var co='<option value="">Консоль: по папкам</option>'+L.consoles.map(function(k){return '<option value="'+k.key+'"'+(r.console===k.key?' selected':'')+'>'+esc(k.name)+'</option>'}).join('');
+  h+='<div class="job" style="padding:12px 16px;flex-wrap:wrap"><div class="muted">'+ico('M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',20)+'</div><div style="flex:1;min-width:200px"><div class="ell mono" title="'+esc(r.path)+'">'+esc(r.path)+'</div><div class="small muted">'+(r.inbox?'Сюда копируется всё, что вы перетащили в окно · ':'')+(r.exists?'найдено: '+r.count:'<span style="color:var(--err)">папка недоступна</span>')+'</div></div>'
+   +(r.inbox?'<button class="b sm" data-act="lopen">Открыть папку</button>':'<select data-act="lkind" data-id="'+esc(r.id)+'" aria-label="Что искать">'+ko+'</select><select data-act="lcons" data-id="'+esc(r.id)+'" aria-label="Консоль">'+co+'</select><button class="b sm" data-act="lrm" data-id="'+esc(r.id)+'">Убрать</button>')+'</div>';
+ });
+ h+='</div><div class="hint">Файлы из добавленных папок не копируются и не меняются — станция отдаёт их iPad прямо оттуда. «Убрать» только перестаёт отдавать, ничего не удаляет.</div>';
+ h+='<div class="card" style="margin-top:12px"><div class="row" style="border:0;flex-wrap:wrap"><div class="grow" style="min-width:260px"><div class="t1">Добавить по пути</div><div class="t2">Если окно выбора не открывается, впишите путь вручную</div></div><input type="text" id="lpath" placeholder="Например, D:\\Комиксы" value="'+esc(pageSet.lpath||'')+'" style="width:280px"><button class="b" data-act="ladd">Добавить</button></div></div>';
+ return h;
+}
+function upStart(items){items.forEach(function(x){UP.q.push(x);UP.total++;UP.bytes+=x.file.size});upNext()}
+function upNext(){
+ if(UP.busy)return;
+ var x=UP.q.shift();
+ if(!x){UP.busy=false;UP.run=0;api('/api/app/lib/rescan',function(){load()});render(true);return}
+ UP.busy=true;UP.cur=x.rel;render(true);
+ var r=new XMLHttpRequest(),last=0;
+ r.open('POST','/api/app/lib/upload?rel='+encodeURIComponent(x.rel),true);
+ r.upload.onprogress=function(e){UP.sent+=e.loaded-last;last=e.loaded;if(page==='lib'&&!ui.dragging)render(true)};
+ r.onload=function(){var d=null;try{d=JSON.parse(r.responseText)}catch(e){}if(!d||!d.ok)UP.errs.push((d&&d.error)||('ошибка '+r.status));upDone(x,last)};
+ r.onerror=function(){UP.errs.push('нет связи с программой');upDone(x,last)};
+ r.send(x.file);
+}
+function upDone(x,last){UP.sent+=x.file.size-last;UP.done++;UP.busy=false;upNext()}
+function readAll(reader,cb){var all=[];(function more(){reader.readEntries(function(r){if(!r.length)return cb(all);all=all.concat(Array.prototype.slice.call(r));more()},function(){cb(all)})})()}
+function walkEntry(en,base,out,done){
+ if(en.isFile){en.file(function(f){out.push({file:f,rel:base+en.name});done()},function(){done()})}
+ else if(en.isDirectory){readAll(en.createReader(),function(list){var i=0;(function nx(){if(i>=list.length)return done();var e=list[i++];walkEntry(e,base+en.name+'/',out,nx)})()})}
+ else done();
+}
+function upReset(){if(UP.total&&UP.done>=UP.total)UP={q:[],done:0,total:0,bytes:0,sent:0,run:0,errs:[],cur:'',busy:false}}
+function onDrop(e){
+ e.preventDefault();var dt=e.dataTransfer;if(!dt)return;var out=[],ents=[],files=Array.prototype.slice.call(dt.files||[]);
+ if(dt.items){for(var i=0;i<dt.items.length;i++){var it=dt.items[i];if(it.kind&&it.kind!=='file')continue;var en=it.webkitGetAsEntry?it.webkitGetAsEntry():null;if(en)ents.push(en)}}
+ function finish(){if(!out.length&&files.length)files.forEach(function(f){out.push({file:f,rel:f.name})});if(out.length){upReset();upStart(out)}}
+ if(!ents.length){finish();return}
+ var k=0;(function nx(){if(k>=ents.length)return finish();walkEntry(ents[k++],'',out,nx)})();
+}
+document.addEventListener('dragover',function(e){e.preventDefault();var d=$('drop');if(d&&e.dataTransfer&&Array.prototype.indexOf.call(e.dataTransfer.types||[],'Files')>=0){d.className='drop over';ui.dragging=true}});
+document.addEventListener('dragleave',function(e){if(e.target===document.documentElement||!e.relatedTarget){var d=$('drop');if(d)d.className='drop';ui.dragging=false}});
+document.addEventListener('drop',function(e){e.preventDefault();ui.dragging=false;var d=$('drop');if(d)d.className='drop';if(page!=='lib')go('lib');onDrop(e)});
+var PAGES={lib:pLib,home:pHome,subs:pSubs,cloud:pCloud,ipad:pIpad,upd:pUpd,set:pSet};
 function render(force){
  if(!S)return;theme();
- var ae=document.activeElement;if(!force&&ae&&ae.tagName==='INPUT'&&ae.type==='text'){return}
+ var ae=document.activeElement;if(!force&&ae&&((ae.tagName==='INPUT'&&ae.type==='text')||ae.tagName==='SELECT')){return}
  var m=$('main'),top=m.scrollTop;
  $('navl').innerHTML=NAV.map(function(n){var dot=n[0]==='subs'&&S.subs_new?'<span class="dot">'+S.subs_new+'</span>':(n[0]==='upd'&&S.update.available?'<span class="dot">1</span>':'');return '<button class="nav'+(page===n[0]?' sel':'')+'" data-go="'+n[0]+'"'+(page===n[0]?' aria-current="page"':'')+'>'+(page===n[0]?'<span class="bar"></span>':'')+ico(n[2])+'<span>'+n[1]+'</span>'+dot+'</button>'}).join('');
  $('ver').textContent='Версия '+S.version;
  m.innerHTML=PAGES[page]();m.scrollTop=top;
  var f=$('file');if(f)f.onchange=function(){var fl=f.files[0];if(!fl)return;var r=new FileReader();r.onload=function(){ui.msg='Загружаю список…';ui.msgPage='subs';ui.msgKind='';render(true);api('/api/subs/import',function(d,s){if(d&&!d.error){ui.msg='Готово. Добавлено каналов: '+d.added+', всего подписок: '+d.total+(d.skipped?', пропущено ссылок: '+d.skipped:'')+'.';ui.msgKind='ok'}else{ui.msg='Не получилось: '+((d&&d.error)||s);ui.msgKind='err'}load()},{body:r.result})};r.readAsText(fl,'utf-8')};
 }
-function load(cb){api('/api/app/state',function(d){if(d&&d.version){S=d;render()}cb&&cb()})}
-function go(p){page=p;ui.msg='';location.hash=p;render(true);var m=$('main');m.scrollTop=0}
+function load(cb){api('/api/app/state',function(d){if(d&&d.version){S=d;if(page==='lib'&&(S.lib.gen!==libGen||(++libTick%3)===0)){libFetch(function(){render()})}else render()}cb&&cb()})}
+function go(p){page=p;ui.msg='';location.hash=p;if(p==='lib')libFetch(function(){render(true)});render(true);var m=$('main');m.scrollTop=0}
 function copy(t,done){function fb(){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(e){}a.remove();done()}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,fb)}else fb()}
 function flash(page,msg,kind){ui.msg=msg;ui.msgPage=page;ui.msgKind=kind||'';render(true);setTimeout(function(){if(ui.msg===msg){ui.msg='';render()}},6000)}
 document.addEventListener('click',function(e){
@@ -192,10 +283,18 @@ document.addEventListener('click',function(e){
  else if(a==='theme'){api('/api/app/settings?theme='+b.getAttribute('data-v'),function(){load()})}
  else if(a==='startup'){api('/api/app/settings?startup='+(S.settings.startup?0:1),function(d){if(d&&d.error)flash('set',d.error,'err');load()})}
  else if(a==='tray'){api('/api/app/settings?tray='+(S.settings.tray?0:1),function(){load()})}
+ else if(a==='lpickf'||a==='lpickx'){ui.msg='Выберите '+(a==='lpickf'?'папку':'файлы')+' в открывшемся окне…';ui.msgPage='lib';ui.msgKind='';render(true);api('/api/app/lib/pick?mode='+(a==='lpickx'?'files':'folder'),function(d){if(d&&d.error)flash('lib',d.error,'err');else if(d&&d.added&&d.added.length)flash('lib','Добавлено: '+d.added.length+'. Ищу файлы…','ok');else{ui.msg='';render(true)}load()})}
+ else if(a==='ladd'){var v=($('lpath').value||'').trim();if(!v){flash('lib','Впишите путь к папке или файлу','warn');return}api('/api/app/lib/addpath?path='+encodeURIComponent(v),function(d){if(d&&d.ok){pageSet.lpath='';flash('lib','Папка добавлена. Ищу файлы…','ok')}else flash('lib',(d&&d.error)||'Не получилось добавить','err');load()})}
+ else if(a==='lrm'){api('/api/app/lib/removeroot?id='+encodeURIComponent(b.getAttribute('data-id')),function(){load()})}
+ else if(a==='lopen'){api('/api/app/lib/open',function(){})}
+ else if(a==='lscan'){api('/api/app/lib/rescan',function(){load()})}
+ else if(a==='lf'){ui.lf=b.getAttribute('data-v');render(true)}
+ else if(a.indexOf('lsend:')===0){var id=a.slice(6),it=null;LIBI.forEach(function(x){if(x.id===id)it=x});var on=it?!it.send:true;if(it)it.send=on;api('/api/app/lib/send?id='+id+'&on='+(on?1:0),function(){libFetch(function(){render(true)})});render(true)}
  else if(a==='clearcache'){api('/api/cache/clear?confirm=1',function(d){flash('set','Освобождено: '+mb((d&&d.freed)||0),'ok');load()})}
 });
-document.addEventListener('input',function(e){if(e.target.id==='cdir')pageSet.cdir=e.target.value});
-document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='cdir'){var b=document.querySelector('[data-act=cset]');b&&b.click()}});
+document.addEventListener('input',function(e){if(e.target.id==='cdir')pageSet.cdir=e.target.value;if(e.target.id==='lpath')pageSet.lpath=e.target.value;if(e.target.id==='lq'){ui.lq=e.target.value;var l=$('liblist');if(l)l.innerHTML=libRows()}});
+document.addEventListener('change',function(e){var t=e.target;if(t.tagName!=='SELECT')return;var a=t.getAttribute('data-act');if(a!=='lkind'&&a!=='lcons')return;var id=t.getAttribute('data-id'),row=t.parentNode,ss=row.getElementsByTagName('select');api('/api/app/lib/setroot?id='+encodeURIComponent(id)+'&kind='+encodeURIComponent(ss[0].value)+'&console='+encodeURIComponent(ss[1].value),function(){t.blur();load()})});
+document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='cdir'){var b=document.querySelector('[data-act=cset]');b&&b.click()}if(e.key==='Enter'&&e.target.id==='lpath'){var b2=document.querySelector('[data-act=ladd]');b2&&b2.click()}});
 var h=(location.hash||'').replace('#','');if(PAGES[h])page=h;
 window.addEventListener('hashchange',function(){var h=(location.hash||'').replace('#','');if(PAGES[h]&&h!==page){page=h;render(true)}});
 if(window.matchMedia)try{matchMedia('(prefers-color-scheme: dark)').addListener(function(){theme()})}catch(e){}
