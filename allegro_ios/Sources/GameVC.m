@@ -485,10 +485,10 @@ typedef struct { float t; int key; int grade; } AGRing;
     if (clock > endT) [self finishGame];
 }
 
-static void PlaceTile(CALayer *l, int key, CGFloat y, CGFloat halfLane, CGFloat th) {
-    CGFloat s = SOfY(y);
-    CGFloat h = fmax(3.0, th * s);
-    CGFloat yT = y - h / 2, yB = y + h / 2;
+// нижний край плитки стоит на y (в момент удара он касается линии); below — доля высоты ниже y (для свечения)
+static void PlaceTile(CALayer *l, int key, CGFloat y, CGFloat halfLane, CGFloat th, CGFloat below) {
+    CGFloat h = fmax(3.0, th * SOfY(y));
+    CGFloat yB = y + below * h, yT = yB - h;
     CGFloat sT = SOfY(yT), sB = SOfY(yB);
     CGFloat xT = XAt(key, sT), xB = XAt(key, sB);
     AGPlaceQuad(l, CGPointMake(xT - halfLane * sT, yT), CGPointMake(xT + halfLane * sT, yT),
@@ -503,8 +503,8 @@ static void PlaceBand(CALayer *l, int k0, CGFloat y0, int k1, CGFloat y1, CGFloa
                 CGPointMake(x0 + halfLane * s0, y0), CGPointMake(x0 - halfLane * s0, y0));
 }
 
-static const CGFloat kWhiteHalf = kLaneW * 0.39, kWhiteH = 26.0;
-static const CGFloat kOrangeHalf = kLaneW * 0.585, kOrangeH = 86.0;
+static const CGFloat kWhiteHalf = kLaneW * 0.56, kWhiteH = 54.0;
+static const CGFloat kOrangeHalf = kLaneW * 0.78, kOrangeH = 112.0, kOrangeBelow = 0.2, kOrangeVis = 0.62;
 
 - (void)refreshHUD {
     AGStats s = engine ? engine->st : (AGStats){0};
@@ -553,28 +553,20 @@ static const CGFloat kOrangeHalf = kLaneW * 0.585, kOrangeH = 86.0;
             }
         }
         if (n->kind == 2) {
-            // глиссандо: тонкая белая линия от предыдущей ноты цепочки, колечко на конце, оранжевая плита
-            if (i > 0) {
-                AGNote *p = &N[i - 1];
-                if (n->t - p->t < 0.3f) {
-                    CGFloat yA = YOfDt(fmaxf(p->t - ct, 0), fall);
-                    CGFloat yB = YOfDt(fminf(d, fall * 0.999f), fall);
-                    if (yA > yB + 1) { CALayer *b = [bands next]; PlaceBand(b, p->key, yA, n->key, yB, kLaneW * 0.02); b.opacity = 0.95f; }
-                }
-            }
+            // глиссандо: просто плитки одна за другой, без линий
             CGFloat y = YOfDt(d, fall);
-            if (y > kYH + 2) { CALayer *dm = [orange next]; PlaceTile(dm, n->key, y, kOrangeHalf, kOrangeH); }
+            if (y > kYH + 2) { CALayer *dm = [orange next]; dm.zPosition = y; PlaceTile(dm, n->key, y, kOrangeHalf, kOrangeH, kOrangeBelow); }
             continue;
         }
         CGFloat y = holding ? kBar : YOfDt(d, fall);
         if (y < kYH + 2) continue;
         BOOL chainHead = (i + 1 < cnt && N[i + 1].kind == 2 && N[i + 1].t - n->t < 0.3f);
         if (chainHead || n->kind == 1) {
-            CALayer *tl = [orange next];
-            PlaceTile(tl, n->key, y, kOrangeHalf, kOrangeH);
+            CALayer *tl = [orange next]; tl.zPosition = y;
+            PlaceTile(tl, n->key, y, kOrangeHalf, kOrangeH, kOrangeBelow);
         } else {
-            CALayer *tl = [tapW next];
-            PlaceTile(tl, n->key, y, kWhiteHalf, kWhiteH);
+            CALayer *tl = [tapW next]; tl.zPosition = y;
+            PlaceTile(tl, n->key, y, kWhiteHalf, kWhiteH, 0);
         }
     }
     [tapW end]; [orange end]; [bodies end]; [bands end]; [dots end];
