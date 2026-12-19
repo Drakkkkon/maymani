@@ -12,8 +12,8 @@ import javax.swing.*;
 
 /** Окно программы для Windows: хозяйство вокруг игры — окно, меню по правой кнопке, настройки, вход в облако, диалоги, обновления. */
 public class MainActivity {
-    static final String VERSION_NAME = "0.1.0-alpha";
-    static final int VERSION_CODE = 1;
+    static final String VERSION_NAME = "0.2.0-alpha";
+    static final int VERSION_CODE = 2;
     static final String UPDATE_URL = "https://drakkkkon.github.io/maymani/updates/klik-win.json";
     private static final String[] MONTHS = {"янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"};
 
@@ -26,6 +26,11 @@ public class MainActivity {
     private Sfx sfx;
     private JFrame frame;
     private GamePanel panel;
+    private DesktopView desk;
+    private JPanel root;
+    private CardLayout cards;
+    private JCheckBoxMenuItem topItem;
+    private boolean deskMode = true, modeApplied = false;
     private FileChannel lockChannel;
     private final Random rnd = new Random();
 
@@ -66,7 +71,6 @@ public class MainActivity {
         if (session != null) economy.flags |= Economy.FLAG_CLOUD;
         if (game.themeId == 1) economy.flags |= Economy.FLAG_NIGHT;
         buildWindow();
-        game.resumeGame();
         checkUpdate(false);
         if (signedIn()) cloudCheckOnStart();
     }
@@ -77,10 +81,13 @@ public class MainActivity {
         try { frame.setIconImages(java.util.Arrays.asList(javax.imageio.ImageIO.read(MainActivity.class.getResourceAsStream("/klik.png")))); } catch (Exception ignored) { }
 
         final JPopupMenu menu = new JPopupMenu();
-        final JCheckBoxMenuItem top = new JCheckBoxMenuItem("Поверх всех окон", prefs.getBoolean("ontop", false));
-        top.addActionListener(e -> { frame.setAlwaysOnTop(top.isSelected()); prefs.edit().putBoolean("ontop", top.isSelected()).apply(); });
-        menu.add(top);
-        JMenu sizes = new JMenu("Размер окна");
+        topItem = new JCheckBoxMenuItem("Поверх всех окон", prefs.getBoolean("ontop", false));
+        topItem.addActionListener(e -> setAlwaysOnTop(topItem.isSelected()));
+        menu.add(topItem);
+        JMenuItem full = new JMenuItem("Большое окно с меню слева");
+        full.addActionListener(e -> toFull());
+        menu.add(full);
+        JMenu sizes = new JMenu("Размер маленького окна");
         addSize(sizes, "Маленькое", 300, 566);
         addSize(sizes, "Обычное", 360, 680);
         addSize(sizes, "Большое", 440, 836);
@@ -91,30 +98,82 @@ public class MainActivity {
         menu.add(quit);
 
         panel = new GamePanel(game, menu);
-        panel.setPreferredSize(new Dimension(prefs.getInt("win_w", 360), prefs.getInt("win_h", 680)));
+        game.repaintHook = () -> { if (deskMode) desk.repaint(); else panel.repaint(); };
+        desk = new DesktopView(this, economy, prefs, game);
         panel.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "back");
         panel.getActionMap().put("back", new AbstractAction() {
             public void actionPerformed(ActionEvent e) { if (game.settings) { game.settings = false; game.invalidate(); } }
         });
-        frame.setContentPane(panel);
+        cards = new CardLayout();
+        root = new JPanel(cards);
+        root.add(panel, "mini");
+        root.add(desk, "desk");
+        deskMode = prefs.getBoolean("full", true);
+        Rectangle scr = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        int dw = Math.max(800, Math.min(prefs.getInt("dwin_w", 1280), scr.width - 20)), dh = Math.max(600, Math.min(prefs.getInt("dwin_h", 800), scr.height - 40));
+        root.setPreferredSize(deskMode ? new Dimension(dw, dh) : new Dimension(prefs.getInt("win_w", 360), prefs.getInt("win_h", 680)));
+        frame.setContentPane(root);
         frame.pack();
         frame.setMinimumSize(new Dimension(280, 480));
-        frame.setAlwaysOnTop(top.isSelected());
+        frame.setAlwaysOnTop(topItem.isSelected());
         int x = prefs.getInt("win_x", Integer.MIN_VALUE), y = prefs.getInt("win_y", Integer.MIN_VALUE);
         if (x != Integer.MIN_VALUE && onScreen(new Rectangle(x, y, frame.getWidth(), frame.getHeight()))) frame.setLocation(x, y);
         else frame.setLocationRelativeTo(null);
         frame.addWindowListener(new WindowAdapter() {
             @Override public void windowClosing(WindowEvent e) { exit(); }
-            @Override public void windowIconified(WindowEvent e) { game.pauseGame(); if (signedIn()) cloudUpload(false); }
-            @Override public void windowDeiconified(WindowEvent e) { game.resumeGame(); }
+            @Override public void windowIconified(WindowEvent e) { pauseAll(); if (signedIn()) cloudUpload(false); }
+            @Override public void windowDeiconified(WindowEvent e) { resumeAll(); }
+        });
+        root.addComponentListener(new ComponentAdapter() {
+            @Override public void componentResized(ComponentEvent e) {
+                if (!modeApplied) return;
+                int w = root.getWidth();
+                if (deskMode && w < 640) setMode(false);
+                else if (!deskMode && w >= 760) setMode(true);
+            }
         });
         frame.setVisible(true);
-        panel.requestFocusInWindow();
+        setMode(deskMode);
+    }
+
+    /** Большое окно (меню слева) или маленькое вертикальное: переключается по ширине окна, обе версии играют в один и тот же прогресс. */
+    private void setMode(boolean full) {
+        if (modeApplied && full == deskMode) return;
+        deskMode = full; modeApplied = true;
+        if (full) { game.pauseGame(); cards.show(root, "desk"); desk.resume(); desk.requestFocusInWindow(); }
+        else { desk.pause(); cards.show(root, "mini"); game.resumeGame(); panel.requestFocusInWindow(); }
+    }
+
+    private void pauseAll() { if (deskMode) desk.pause(); else game.pauseGame(); }
+    private void resumeAll() { if (deskMode) desk.resume(); else game.resumeGame(); }
+
+    void toMini() {
+        if (deskMode) prefs.edit().putInt("dwin_w", root.getWidth()).putInt("dwin_h", root.getHeight()).apply();
+        frame.setExtendedState(JFrame.NORMAL);
+        root.setPreferredSize(new Dimension(prefs.getInt("win_w", 360), prefs.getInt("win_h", 680)));
+        frame.pack();
+    }
+
+    void toFull() {
+        if (!deskMode) prefs.edit().putInt("win_w", root.getWidth()).putInt("win_h", root.getHeight()).apply();
+        Rectangle scr = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        int dw = Math.max(800, Math.min(prefs.getInt("dwin_w", 1280), scr.width - 20)), dh = Math.max(600, Math.min(prefs.getInt("dwin_h", 800), scr.height - 40));
+        root.setPreferredSize(new Dimension(dw, dh));
+        frame.pack();
+    }
+
+    boolean isAlwaysOnTop() { return frame != null && frame.isAlwaysOnTop(); }
+
+    void setAlwaysOnTop(boolean on) {
+        frame.setAlwaysOnTop(on);
+        if (topItem != null) topItem.setSelected(on);
+        prefs.edit().putBoolean("ontop", on).apply();
+        if (desk != null) desk.repaint();
     }
 
     private void addSize(JMenu menu, String name, final int w, final int h) {
         JMenuItem it = new JMenuItem(name + " · " + w + "×" + h);
-        it.addActionListener(e -> { panel.setPreferredSize(new Dimension(w, h)); frame.pack(); });
+        it.addActionListener(e -> { prefs.edit().putInt("win_w", w).putInt("win_h", h).apply(); toMini(); });
         menu.add(it);
     }
 
@@ -129,9 +188,11 @@ public class MainActivity {
 
     /** Закрытие окна: сохранить игру, положить в облако (если вошли) и выйти. */
     private void exit() {
-        game.pauseGame();
-        Dimension d = panel.getSize(); Point p = frame.getLocation();
-        prefs.edit().putInt("win_w", d.width).putInt("win_h", d.height).putInt("win_x", p.x).putInt("win_y", p.y).apply();
+        pauseAll();
+        Dimension d = root.getSize(); Point p = frame.getLocation();
+        SharedPreferences.Editor ed = prefs.edit().putBoolean("full", deskMode).putInt("win_x", p.x).putInt("win_y", p.y);
+        if (deskMode) ed.putInt("dwin_w", d.width).putInt("dwin_h", d.height); else ed.putInt("win_w", d.width).putInt("win_h", d.height);
+        ed.apply();
         if (session != null) {
             Thread t = new Thread(() -> {
                 try {
@@ -147,7 +208,7 @@ public class MainActivity {
     }
 
     private void runOnUiThread(Runnable r) { SwingUtilities.invokeLater(r); }
-    private void say(String text) { game.toast(text); }
+    private void say(String text) { game.toast(text); if (desk != null) desk.toast(text); }
 
     // ---------------------------------------------------------------- настройки внешнего вида
     void chooseTheme(int t) {
@@ -400,6 +461,7 @@ public class MainActivity {
         if (economy.prestige == Economy.DARK_OPEN_AT) l2 += " Открыта «Тьма».";
         l2 += relic >= 0 ? " Найдена реликвия «" + Content.RELIC_NAMES[relic] + "»." : " Все реликвии собраны: +5 очков.";
         game.page = 0;
-        game.celebratePrestige("Престиж ×" + GameView.fmtMult(Economy.PRESTIGE_MULT[economy.prestige]), l2);
+        if (deskMode) desk.celebrate("Престиж ×" + GameView.fmtMult(Economy.PRESTIGE_MULT[economy.prestige]), l2);
+        else game.celebratePrestige("Престиж ×" + GameView.fmtMult(Economy.PRESTIGE_MULT[economy.prestige]), l2);
     }
 }

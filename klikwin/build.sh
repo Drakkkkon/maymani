@@ -14,6 +14,7 @@ cp res/*.wav out/classes/sfx/
 mkdir -p out/classes/fonts
 cp res/fonts/*.ttf res/fonts/*.txt out/classes/fonts/
 cp klik.png out/classes/klik.png
+cp res/icons.json out/classes/icons.json
 (cd out/classes && jar xf "$JSON_JAR" && rm -rf META-INF)
 jar --create --file out/klik.jar --main-class kz.klik.game.WinMain -C out/classes .
 echo "готово: out/klik.jar"

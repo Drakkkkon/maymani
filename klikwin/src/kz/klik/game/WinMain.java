@@ -39,6 +39,16 @@ public final class WinMain {
             System.out.println("рисование: " + (bg != 0 ? "ок" : "ОШИБКА"));
             ok &= bg != 0;
 
+            DesktopView dv = new DesktopView(new MainActivity(), e, prefs, v);
+            dv.setSize(1280, 800);
+            BufferedImage im2 = new BufferedImage(1280, 800, BufferedImage.TYPE_INT_ARGB);
+            java.awt.Graphics2D g2 = im2.createGraphics();
+            dv.paint(g2);
+            g2.dispose();
+            boolean okDesk = im2.getRGB(700, 400) != 0 && im2.getRGB(100, 300) != im2.getRGB(700, 780);
+            System.out.println("большое окно и значки: " + (okDesk ? "ок" : "ОШИБКА"));
+            ok &= okDesk;
+
             Sfx s = new Sfx();
             System.out.println("звуки: загружены");
             s.release();

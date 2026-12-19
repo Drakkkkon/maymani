@@ -32,7 +32,7 @@ jobs:
         run: |
           mkdir -p klikwin/app
           cp klikwin/out/klik.jar klikwin/app/
-          jpackage --type app-image --name Klik --app-version 0.1.0 --vendor Drakkkkon --description "Klik" \
+          jpackage --type app-image --name Klik --app-version 0.2.0 --vendor Drakkkkon --description "Klik" \
             --input klikwin/app --main-jar klik.jar --main-class kz.klik.game.WinMain \
             --runtime-image klikwin/rt --icon klikwin/klik.ico --dest klikwin/dist \
             --java-options "-Dfile.encoding=UTF-8"
@@ -42,8 +42,8 @@ jobs:
         run: klikwin/dist/Klik/runtime/bin/java.exe -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp klikwin/dist/Klik/app/klik.jar kz.klik.game.WinMain --selftest
       - name: Архив
         shell: pwsh
-        run: Compress-Archive -Path klikwin/dist/Klik -DestinationPath Klik_Windows_v0.1.0-alpha.zip
+        run: Compress-Archive -Path klikwin/dist/Klik -DestinationPath Klik_Windows_v0.2.0-alpha.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Klik-Windows-0.1.0-alpha
-          path: Klik_Windows_v0.1.0-alpha.zip
+          name: Klik-Windows-0.2.0-alpha
+          path: Klik_Windows_v0.2.0-alpha.zip
