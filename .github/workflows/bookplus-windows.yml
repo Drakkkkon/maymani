@@ -60,8 +60,8 @@ jobs:
         run: |
           mkdir pack
           cp bookplus/windows/dist/BookPlus.exe pack/
-          cp bookplus/windows/ПРОЧТИ.txt pack/
-          cd pack && 7z a -tzip "../BookPlus_Windows_v${VER}.zip" BookPlus.exe ПРОЧТИ.txt
+          cp bookplus/windows/ПРОЧТИ.txt pack/README.txt
+          cd pack && 7z a -tzip "../BookPlus_Windows_v${VER}.zip" BookPlus.exe README.txt
           cd .. && ls -la BookPlus_Windows_v${VER}.zip
           sha256sum BookPlus_Windows_v${VER}.zip
       - name: Релиз
