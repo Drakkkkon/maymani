@@ -1,0 +1,72 @@
+name: Book Plus Classic (iPad 1)
+
+# Кросс-сборка приложения для iPad 1 (iOS 5.1.1, armv7) на Linux: clang + ld64 из cctools-port (с libtapi) + SDK из theos/sdks.
+# Линкер собирается один раз и хранится в кэше. Результат: .ipa и .deb, релиз bookplus-classic-v<версия>.
+on:
+  push:
+    branches: [main]
+    paths: ['bookplus/classic/**', '.github/workflows/bookplus-classic.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: bookplus
+      - name: Пакеты
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q clang cmake ninja-build make libssl-dev liblzma-dev libxml2-dev uuid-dev zlib1g-dev python3 dpkg-dev zip git
+      - name: Кэш линкера
+        id: tc
+        uses: actions/cache@v4
+        with:
+          path: ~/tc
+          key: ios-ld64-v1
+      - name: Собрать libtapi и ld64 (один раз)
+        if: steps.tc.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          cd /tmp
+          git clone --depth 1 https://github.com/tpoechtrager/apple-libtapi.git
+          (cd apple-libtapi && INSTALLPREFIX=$HOME/tc ./build.sh && ./install.sh)
+          git clone --depth 1 https://github.com/tpoechtrager/cctools-port.git
+          cd cctools-port/cctools
+          ./configure --prefix=$HOME/tc --target=arm-apple-darwin11 --with-libtapi=$HOME/tc
+          make -j"$(nproc)"
+          make install
+          ls $HOME/tc/bin
+      - name: SDK iOS
+        run: |
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git /tmp/sdks
+          (cd /tmp/sdks && git sparse-checkout set iPhoneOS9.3.sdk)
+      - name: Сборка
+        run: |
+          export LD_LIBRARY_PATH=$HOME/tc/lib:${LD_LIBRARY_PATH:-}
+          VER="$(tr -d '\r\n ' < bookplus/classic/VERSION)"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          SDK=/tmp/sdks/iPhoneOS9.3.sdk LD64=$HOME/tc/bin/arm-apple-darwin11-ld bash bookplus/classic/build.sh
+          cp bookplus/classic/build/BookPlus_Classic_ipad1_v${VER}.ipa bookplus/classic/build/BookPlus_Classic_ipad1_v${VER}.deb .
+          ls -la BookPlus_Classic_ipad1_v${VER}.*
+          file bookplus/classic/build/BookPlus.app/BookPlus
+          unzip -l BookPlus_Classic_ipad1_v${VER}.ipa | tail -12
+          dpkg-deb -I BookPlus_Classic_ipad1_v${VER}.deb | head -8
+      - name: Релиз
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="bookplus-classic-v${VER}"
+          FILES="BookPlus_Classic_ipad1_v${VER}.ipa BookPlus_Classic_ipad1_v${VER}.deb"
+          if gh release view "$TAG" >/dev/null 2>&1; then gh release upload "$TAG" $FILES --clobber
+          else gh release create "$TAG" $FILES --title "Book Plus Classic ${VER} (iPad 1)" --notes "Book Plus Classic ${VER} для iPad 1 (iOS 5.1.1, джейлбрейк). Не проверено на настоящем iPad."; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BookPlus_Classic_v${{ env.VER }}
+          path: |
+            BookPlus_Classic_ipad1_v${{ env.VER }}.ipa
+            BookPlus_Classic_ipad1_v${{ env.VER }}.deb
