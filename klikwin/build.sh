@@ -11,6 +11,8 @@ javac -encoding UTF-8 --release 17 -Xlint:-options -d out/classes -cp "$JSON_JAR
   $SHARED/Economy.java $SHARED/Store.java $SHARED/Theme.java $SHARED/Content.java $SHARED/GameView.java $SHARED/Cloud.java
 mkdir -p out/classes/sfx
 cp res/*.wav out/classes/sfx/
+mkdir -p out/classes/fonts
+cp res/fonts/*.ttf res/fonts/*.txt out/classes/fonts/
 cp klik.png out/classes/klik.png
 (cd out/classes && jar xf "$JSON_JAR" && rm -rf META-INF)
 jar --create --file out/klik.jar --main-class kz.klik.game.WinMain -C out/classes .

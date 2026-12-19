@@ -1,6 +1,6 @@
 package android.graphics;
 
-/** Заменитель android.graphics.Paint. Шрифт: Segoe UI (есть в любой Windows 10/11), иначе Roboto или системный. */
+/** Заменитель android.graphics.Paint. */
 public class Paint {
     public static final int ANTI_ALIAS_FLAG = 1, SUBPIXEL_TEXT_FLAG = 2;
     public enum Style { FILL, STROKE }
@@ -22,21 +22,30 @@ public class Paint {
     public void setTypeface(Typeface t) { tf = t; }
     public void setTextAlign(Align a) { align = a; }
 
+    private static final java.awt.Font REG, BOLD;
     private static final String FAMILY;
-    private static final float K;
+    private static final float K = 0.92f;
     static {
-        java.util.Set<String> have = new java.util.HashSet<>(java.util.Arrays.asList(
-                java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames()));
-        if (have.contains("Segoe UI")) { FAMILY = "Segoe UI"; K = 0.93f; }
-        else if (have.contains("Roboto")) { FAMILY = "Roboto"; K = 0.92f; }
-        else { FAMILY = java.awt.Font.SANS_SERIF; K = 0.92f; }
+        java.awt.Font r = null, b = null;
+        try {
+            r = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, Paint.class.getResourceAsStream("/fonts/Roboto-Regular.ttf"));
+            b = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, Paint.class.getResourceAsStream("/fonts/Roboto-Bold.ttf"));
+        } catch (Throwable ignored) { r = null; b = null; }
+        REG = r; BOLD = b;
+        FAMILY = java.awt.Font.SANS_SERIF;
     }
     private static final java.util.Map<Long, java.awt.Font> CACHE = new java.util.HashMap<>();
 
+    /** Шрифт Roboto лежит внутри программы, чтобы на любом компьютере всё выглядело одинаково. */
     public java.awt.Font font() {
         long key = ((long) Float.floatToIntBits(size) << 1) | (tf.bold ? 1 : 0);
         java.awt.Font f = CACHE.get(key);
-        if (f == null) { f = new java.awt.Font(FAMILY, tf.bold ? java.awt.Font.BOLD : java.awt.Font.PLAIN, 1).deriveFont(size * K); CACHE.put(key, f); }
+        if (f == null) {
+            java.awt.Font base = tf.bold ? BOLD : REG;
+            f = base != null ? base.deriveFont(size * K)
+                    : new java.awt.Font(FAMILY, tf.bold ? java.awt.Font.BOLD : java.awt.Font.PLAIN, 1).deriveFont(size * K);
+            CACHE.put(key, f);
+        }
         return f;
     }
 
