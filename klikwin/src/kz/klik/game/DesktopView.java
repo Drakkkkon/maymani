@@ -439,10 +439,58 @@ final class DesktopView extends JPanel {
         icon(NAV_ICON[pg], 20, y + 4, 28);
         text(NAV_SHORT[pg], 58, y + 23, 13.5, on ? th.softText : th.ink, on, 0, SB - 120);
         g.setComposite(oc);
-        boolean dot = (pg == Content.P_ACH && e.achReadyCount() > 0) || (pg == Content.P_PREST && e.canPrestige());
-        if (dot) disc(SB - 28, y + 18, 4, th.danger);
-        else if (pg == Content.P_ACH || pg == Content.P_PERKS) { /* без значка */ }
+        int b = badge(pg);
+        if (b == 2) disc(SB - 28, y + 18, 4.5, th.danger);
+        else if (b == 1) disc(SB - 28, y + 18, 4.5, th.accent);
         hit(10, y, SB - 20, 36, GameView.S_NAV, () -> goPage(pg));
+    }
+
+
+    // ---------------------------------------------------------------- точки «можно купить»
+    /** Можно купить хотя бы один уровень в группе (кроме способностей, которые покупает автоулучшение). */
+    private boolean canBuyIn(int group) {
+        for (int j = 0; j < 10; j++) {
+            int i = group * 10 + j;
+            if (e.levels[i] >= Economy.MAX_LEVEL || (e.autoOwned[i] && e.autoOn[i])) continue;
+            double[] q = e.quote(i, 1);
+            if (q[1] > 0 && q[0] <= e.money) return true;
+        }
+        return false;
+    }
+
+    private boolean canBuyAuto(int group) {
+        for (int j = 0; j < 10; j++) { int i = group * 10 + j; if (!e.autoOwned[i] && e.money >= e.autoPrice(i)) return true; }
+        return false;
+    }
+
+    private boolean canBuyShop() {
+        for (int k = 0; k < 4; k++) if (!e.shopMaxed(k) && e.pts >= e.shopPrice(k)) return true;
+        return false;
+    }
+
+    private boolean canEquip() {
+        boolean free = false;
+        for (int s2 = 0; s2 < e.slots(); s2++) if (e.equip[s2] < 0) free = true;
+        if (!free) return false;
+        for (int r = 0; r < Content.RELICS; r++) if (e.owns(r) && !e.has(r)) return true;
+        return false;
+    }
+
+    /** 0 — ничего, 1 — можно купить или надеть (цвет акцента), 2 — награда или престиж готовы (красная точка). */
+    private int badge(int pg) {
+        if (pg <= 4) return canBuyIn(pg) ? 1 : 0;
+        switch (pg) {
+            case Content.P_DARK: return e.darkOpen() && canBuyIn(5) ? 1 : 0;
+            case Content.P_AUTO: { for (int gI = 0; gI < 5; gI++) if (canBuyAuto(gI)) return 1; return 0; }
+            case Content.P_ACH: return e.achReadyCount() > 0 ? 2 : 0;
+            case Content.P_PREST: return e.canPrestige() ? 2 : canBuyShop() ? 1 : 0;
+            case Content.P_RELICS: return canEquip() ? 1 : 0;
+            default: return 0;
+        }
+    }
+
+    private void drawDot(double x, double y, int kind) {
+        if (kind == 2) disc(x, y, 4.5, th.danger); else if (kind == 1) disc(x, y, 4.5, th.accent);
     }
 
     private void navButton(String label, String icon, double y, boolean on, Runnable r, boolean dim) {
@@ -488,11 +536,14 @@ final class DesktopView extends JPanel {
                 rr(cx, top, 40, 34, 10, on ? th.soft : th.offBg);
                 if (on) ring(cx, top, 40, 34, 10, 2, th.accent);
                 Icons.draw(g, NAV_ICON[gI], cx + 8, top + 5, 24, th.dark);
+                if (canBuyAuto(gI)) disc(cx + 35, top + 5, 4, th.accent);
                 hit(cx, top, 40, 34, GameView.S_TAP, () -> autoGroup = gg);
             }
             text("Купленное автоулучшение само докупает уровни способности", r, top + 22, 12, th.muted, false, 2, w - 300);
         } else if (page == 10) {
             seg(x, top, new String[]{"Путь", "Магазин"}, 96, prestSub, i -> { prestSub = i; scroll[10] = 0; });
+            if (e.canPrestige()) disc(x + 3 + 96 - 10, top + 9, 4, th.danger);
+            if (canBuyShop()) disc(x + 3 + 192 - 10, top + 9, 4, th.accent);
             text("Очков престижа: " + e.pts, r, top + 22, 12.5, th.muted, true, 2, 300);
         }
         boolean tools = abil || page == 7 || page == 10;
@@ -587,6 +638,16 @@ final class DesktopView extends JPanel {
             for (int m : Economy.MILESTONES) rr(textX + barW * m / 500.0 - 1, by - 2, 2, 10, 1, l >= m ? th.accent : th.muted);
             final double[] q = e.quote(i, mode);
             boolean maxed = l >= Economy.MAX_LEVEL, ok = !maxed && q[1] > 0 && q[0] <= e.money;
+            if (!maxed && e.autoOwned[i] && e.autoOn[i]) {
+                // автоулучшение включено: кнопки покупки нет, вместо неё спокойная плашка; уровни растут сами
+                rr(btnX, btnY, btnW, btnH, 12, th.soft);
+                ring(btnX, btnY, btnW, btnH, 12, 1, Theme.alpha(th.accent, 0.35f));
+                double pulse = 0.5 + 0.5 * Math.sin(now / 420.0);
+                disc(btnX + btnW / 2, btnY + btnH * 0.30, 3.5, Theme.alpha(th.accent, (float) (0.45 + 0.55 * pulse)));
+                text("Автоулучшение", btnX + btnW / 2, btnY + btnH * 0.56, 12.5, th.softText, true, 1, btnW - 8);
+                text("включено", btnX + btnW / 2, btnY + btnH * 0.78, 12, th.softText, false, 1, btnW - 8);
+                return;
+            }
             boolean hv = ok && hover(btnX, btnY, btnW, btnH);
             int bg = ok ? th.accent : th.offBg, fg = ok ? th.onAccent : th.offText;
             rr(btnX, btnY, btnW, btnH, 12, hv ? Theme.mix(bg, 0xff000000, 0.12f) : bg);
