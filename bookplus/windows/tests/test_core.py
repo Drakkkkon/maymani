@@ -1,5 +1,8 @@
 """Проверки ядра без окна. Запуск: python -I tests/test_core.py (из папки bookplus/windows)."""
 import json, os, sys, tempfile, urllib.request
+for _s in (sys.stdout, sys.stderr):
+    if hasattr(_s, "reconfigure"):
+        _s.reconfigure(encoding="utf-8")   # на Windows консоль может быть в cp1252
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 from bookplus.codes import parse_book_code, book_barcode

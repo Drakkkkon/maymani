@@ -3,6 +3,9 @@ import argparse, os, sys
 
 
 def main(argv=None):
+    for s in (sys.stdout, sys.stderr):
+        if s is not None and hasattr(s, "reconfigure"):
+            s.reconfigure(encoding="utf-8")   # на Windows консоль может быть в cp1252
     ap = argparse.ArgumentParser()
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--shot")
