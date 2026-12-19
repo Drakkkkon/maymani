@@ -186,7 +186,7 @@ void MRPlayGame(NSDictionary *game, UIViewController *from) {
     if (_all.count == 0) {
         NSString *msg = _mode == 1 ? @"Здесь появятся игры, в которые вы играли." :
                         _mode == 2 ? @"Добавить игру в избранное можно в меню во время игры." :
-                        @"Игр пока нет.\n\nПоложите файлы игр в папку ROMs на iPad (через iTunes → «Программы» → «Общие файлы», Filza или SSH). Подробнее — в «Настройки → Как положить игры».";
+                        @"Игр пока нет.\n\nЗагрузите игры по Wi-Fi с компьютера (вкладка «Настройки») или положите файлы в папку ROMs (iTunes, Filza, SSH). Подробнее — в «Настройки → Как положить игры».";
         UILabel *l = (UILabel *)[self emptyHint];
         l.text = msg;
         self.tableView.tableFooterView = l;

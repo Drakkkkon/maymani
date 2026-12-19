@@ -1,6 +1,7 @@
 #import "MRPanels.h"
 #import "MRCatalog.h"
 #import "MRLibrary.h"
+#import "MRWifi.h"
 
 static NSString *SizeText(long long b) {
     if (b >= 1048576) return [NSString stringWithFormat:@"%.1f МБ", b / 1048576.0];
@@ -97,7 +98,8 @@ static NSString *HelpGames(void) {
     return @"КАК ПОЛОЖИТЬ ИГРЫ\n\n"
     @"Игры лежат в папке ROMs, по одной папке на консоль: ROMs/NES, ROMs/SNES, ROMs/GameBoy, ROMs/GBA, ROMs/MegaDrive, ROMs/PlayStation и так далее. "
     @"Папки создаются при первом запуске.\n\n"
-    @"Способы:\n• iTunes на компьютере: iPad → «Программы» → «Общие файлы» → Мое_ретро.\n• Filza на самом iPad (джейлбрейк): /var/mobile/Applications/…/Documents/ROMs.\n• SSH/SFTP с компьютера.\n\n"
+    @"Проще всего — по Wi-Fi: «Настройки → Загрузка игр по Wi-Fi», затем открыть показанный адрес в браузере компьютера и перетащить файлы.\n\n"
+    @"Другие способы:\n• iTunes на компьютере: iPad → «Программы» → «Общие файлы» → Мое_ретро.\n• Filza на самом iPad (джейлбрейк): /var/mobile/Applications/…/Documents/ROMs.\n• SSH/SFTP с компьютера.\n\n"
     @"Файлы cue/bin для дисковых консолей: в списке показывается файл .cue (или .chd, .pbp), .bin лежит рядом.\n\n"
     @"BIOS кладите в папку system: для PlayStation — scph1001.bin (или scph5501.bin, scph7001.bin); без BIOS ядро pcsx_rearmed работает в упрощённом режиме, часть игр идёт хуже. Для Sega CD, PC-FX, 3DO, Atari 5200 и других тоже нужны свои BIOS.\n\n"
     @"Игры в программу не входят: используйте только свои копии.";
@@ -119,10 +121,10 @@ static NSString *HelpPsx(void) {
 @implementation MRSettingsController
 - (id)init { return [super initWithStyle:UITableViewStyleGrouped]; }
 - (void)viewDidLoad { [super viewDidLoad]; self.title = @"Настройки"; }
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return 4; }
-- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return s == 0 ? 4 : (s == 1 ? 1 : (s == 2 ? 3 : 3)); }
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return 5; }
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return s == 0 ? 1 : (s == 1 ? 4 : (s == 2 ? 1 : (s == 3 ? 3 : 3))); }
 - (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s {
-    return s == 0 ? @"Игра" : (s == 1 ? @"Экранные кнопки" : (s == 2 ? @"Справка" : @"О программе"));
+    return s == 0 ? @"Игры" : (s == 1 ? @"Игра" : (s == 2 ? @"Экранные кнопки" : (s == 3 ? @"Справка" : @"О программе")));
 }
 - (void)swChanged:(UISwitch *)sw {
     NSString *k = sw.tag == 1 ? @"sound" : sw.tag == 2 ? @"smooth" : sw.tag == 3 ? @"buttons" : @"x";
@@ -134,6 +136,10 @@ static NSString *HelpPsx(void) {
     UITableViewCell *c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:nil];
     c.selectionStyle = UITableViewCellSelectionStyleNone;
     if (ip.section == 0) {
+        c.selectionStyle = UITableViewCellSelectionStyleBlue;
+        c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+        c.textLabel.text = @"Загрузка игр по Wi-Fi";
+    } else if (ip.section == 1) {
         NSArray *n = [NSArray arrayWithObjects:@"Звук", @"Сглаживание картинки", @"Показывать кнопки", @"Громкость", nil];
         c.textLabel.text = [n objectAtIndex:ip.row];
         if (ip.row == 3) {
@@ -148,14 +154,14 @@ static NSString *HelpPsx(void) {
             [sw addTarget:self action:@selector(swChanged:) forControlEvents:UIControlEventValueChanged];
             c.accessoryView = sw;
         }
-    } else if (ip.section == 1) {
+    } else if (ip.section == 2) {
         c.textLabel.text = @"Прозрачность";
         UISlider *s = [[UISlider alloc] initWithFrame:CGRectMake(0, 0, 180, 30)];
         s.minimumValue = 0.15f; s.maximumValue = 0.95f;
         s.value = MRPrefF(@"padopacity", 0.55f);
         [s addTarget:self action:@selector(opChanged:) forControlEvents:UIControlEventValueChanged];
         c.accessoryView = s;
-    } else if (ip.section == 2) {
+    } else if (ip.section == 3) {
         c.selectionStyle = UITableViewCellSelectionStyleBlue;
         c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
         NSArray *n = [NSArray arrayWithObjects:@"Как положить игры и BIOS", @"Геймпад", @"PlayStation", nil];
@@ -169,7 +175,8 @@ static NSString *HelpPsx(void) {
 }
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)ip {
     [t deselectRowAtIndexPath:ip animated:YES];
-    if (ip.section != 2) return;
+    if (ip.section == 0) { [self.navigationController pushViewController:[[MRWifiController alloc] init] animated:YES]; return; }
+    if (ip.section != 3) return;
     NSString *title = ip.row == 0 ? @"Игры и BIOS" : ip.row == 1 ? @"Геймпад" : @"PlayStation";
     NSString *txt = ip.row == 0 ? HelpGames() : ip.row == 1 ? HelpPad() : HelpPsx();
     [self.navigationController pushViewController:[[MRTextController alloc] initWithTitle:title text:txt] animated:YES];
