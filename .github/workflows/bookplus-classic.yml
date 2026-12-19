@@ -70,6 +70,9 @@ jobs:
         run: |
           git clone -q --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git /tmp/sdks
           (cd /tmp/sdks && git sparse-checkout set iPhoneOS9.3.sdk)
+          # в SDK нет описания liblaunch, а libSystem на него ссылается: убираем ссылку (мы линкуем с flat_namespace)
+          sed -i 's# /usr/lib/system/liblaunch.dylib,##' /tmp/sdks/iPhoneOS9.3.sdk/usr/lib/libSystem.tbd
+          grep -c liblaunch /tmp/sdks/iPhoneOS9.3.sdk/usr/lib/libSystem.tbd || true
       - name: Сборка
         run: |
           export LD_LIBRARY_PATH=$HOME/tc/lib:${LD_LIBRARY_PATH:-}
