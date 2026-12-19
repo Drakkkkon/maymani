@@ -8,7 +8,7 @@ final class Theme {
     int tile, soft, softText, navActive, danger, offText;
     /** Тема «Windows 95» (только для Windows-версии): плоские цвета, объёмные рамки. */
     boolean retro;
-    int season, titleA, titleB, bar;
+    int season, titleA, titleB, bar, desk, ball;
 
     private Theme(boolean dark, int bg, int card, int border, int ink, int muted, int off, int onAccent, int accent, int gold, int scrim) {
         this.dark = dark; this.bg = bg; this.card = card; this.border = border; this.ink = ink; this.muted = muted;
@@ -35,6 +35,8 @@ final class Theme {
     // ---- сезонные схемы темы «Windows 95»: 0 классическая, 1 зима, 2 весна, 3 лето, 4 осень, 5 Хэллоуин
     static final String[] SEASON_NAMES = {"Классика", "Зима", "Весна", "Лето", "Осень", "Хэллоуин"};
     private static final int[] SEASON_SEL = {0xff000080, 0xff0B5A3A, 0xff2A7A2A, 0xff0060C0, 0xff803000, 0xff602000};
+    private static final int[] SEASON_DESK = {0xff008080, 0xff0B3D2E, 0xff3C7A3C, 0xff2A8AC0, 0xff6B4A1E, 0xff150A1C};
+    private static final int[] SEASON_BALL = {0xff0000F0, 0xffD02020, 0xff20A040, 0xffE0A010, 0xffD06010, 0xffE07010};
     private static final int[] SEASON_BAR = {0xff000080, 0xffB01E1E, 0xff2A7A2A, 0xff0060C0, 0xffB05000, 0xffC05000};
     private static final int[] SEASON_TA = {0xff000080, 0xff9E1414, 0xff2A7A2A, 0xff0060C0, 0xff803000, 0xff201020};
     private static final int[] SEASON_TB = {0xff1084D0, 0xff0B5A3A, 0xff80D080, 0xff40A0E0, 0xffC08020, 0xffC05000};
@@ -59,7 +61,7 @@ final class Theme {
         int sn = Math.max(0, Math.min(SEASON_NAMES.length - 1, season));
         Theme t = new Theme(false, 0xffC0C0C0, 0xffFFFFFF, 0xff808080, 0xff000000, 0xff404040, 0xffC0C0C0, 0xffFFFFFF, SEASON_SEL[sn], 0xff806000, 0x8c000000);
         t.tile = 0xffFFFFFF; t.soft = 0xffFFFFFF; t.softText = 0xff000000; t.navActive = SEASON_SEL[sn]; t.danger = 0xffD01010; t.offText = 0xff808080;
-        t.retro = true; t.season = sn; t.titleA = SEASON_TA[sn]; t.titleB = SEASON_TB[sn]; t.bar = SEASON_BAR[sn];
+        t.retro = true; t.season = sn; t.desk = SEASON_DESK[sn]; t.ball = SEASON_BALL[sn]; t.titleA = SEASON_TA[sn]; t.titleB = SEASON_TB[sn]; t.bar = SEASON_BAR[sn];
         return t;
     }
 

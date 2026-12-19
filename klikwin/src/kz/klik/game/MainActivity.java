@@ -12,8 +12,8 @@ import javax.swing.*;
 
 /** Окно программы для Windows: хозяйство вокруг игры — окно, меню по правой кнопке, настройки, вход в облако, диалоги, обновления. */
 public class MainActivity {
-    static final String VERSION_NAME = "0.3.0-alpha";
-    static final int VERSION_CODE = 4;
+    static final String VERSION_NAME = "0.3.1-alpha";
+    static final int VERSION_CODE = 5;
     static final String UPDATE_URL = "https://drakkkkon.github.io/maymani/updates/klik-win.json";
     private static final String[] MONTHS = {"янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"};
 

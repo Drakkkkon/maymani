@@ -11,6 +11,7 @@ final class Stats {
     final ArrayList<Day> days = new ArrayList<>();
     double totalEarned, maxIncome;
     double playSeconds;
+    int maxStreak;
     private int lastBuys = -1;
     private double sinceSave;
 
@@ -35,6 +36,8 @@ final class Stats {
         if (inc > d.maxInc) d.maxInc = inc;
         if (inc > maxIncome) maxIncome = inc;
         playSeconds += dt;
+        int stk = e.streakNow(today());
+        if (stk > maxStreak) maxStreak = stk;
         if (lastBuys < 0) lastBuys = e.buyCount;
         if (e.buyCount > lastBuys) d.buys += e.buyCount - lastBuys;
         lastBuys = e.buyCount;
@@ -64,6 +67,7 @@ final class Stats {
         totalEarned = Double.longBitsToDouble(pr.getLong("st_earned", 0));
         maxIncome = Double.longBitsToDouble(pr.getLong("st_maxinc", 0));
         playSeconds = Double.longBitsToDouble(pr.getLong("st_time", 0));
+        maxStreak = pr.getInt("st_streak", 0);
         if (Double.isNaN(totalEarned) || totalEarned < 0) totalEarned = 0;
         if (Double.isNaN(maxIncome) || maxIncome < 0) maxIncome = 0;
         if (Double.isNaN(playSeconds) || playSeconds < 0) playSeconds = 0;
@@ -88,7 +92,7 @@ final class Stats {
             sb.append(d.day).append('|').append(d.earned).append('|').append(d.maxInc).append('|').append(d.buys).append('|').append(d.event);
         }
         pr.edit().putLong("st_earned", Double.doubleToLongBits(totalEarned)).putLong("st_maxinc", Double.doubleToLongBits(maxIncome))
-                .putLong("st_time", Double.doubleToLongBits(playSeconds)).putString("st_days", sb.toString()).apply();
+                .putLong("st_time", Double.doubleToLongBits(playSeconds)).putInt("st_streak", maxStreak).putString("st_days", sb.toString()).apply();
         sinceSave = 0;
     }
 }
