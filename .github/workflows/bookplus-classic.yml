@@ -47,6 +47,13 @@ jobs:
         run: |
           set -e
           cd /tmp
+          if ! sudo apt-get install -y -q libdispatch-dev; then
+            git clone --depth 1 https://github.com/swiftlang/swift-corelibs-libdispatch.git
+            cmake -S swift-corelibs-libdispatch -B ldbuild -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DBUILD_TESTING=OFF -DENABLE_SWIFT=OFF -DCMAKE_INSTALL_PREFIX=$HOME/tc
+            cmake --build ldbuild && cmake --install ldbuild
+          fi
+          export CPPFLAGS="-I$HOME/tc/include" LDFLAGS="-L$HOME/tc/lib -Wl,-rpath,$HOME/tc/lib"
+          export LD_LIBRARY_PATH=$HOME/tc/lib:${LD_LIBRARY_PATH:-}
           git clone --depth 1 https://github.com/tpoechtrager/cctools-port.git
           cd cctools-port/cctools
           ./configure --prefix=$HOME/tc --target=arm-apple-darwin11 --with-libtapi=$HOME/tc
