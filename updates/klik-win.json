@@ -1,7 +1,7 @@
 {
- "version": "0.2.1-alpha",
- "versionCode": 3,
- "url": "https://github.com/Drakkkkon/maymani/raw/archives/klik/Klik_Windows_v0.2.1-alpha.zip",
- "sha256": "6a779e763ae0d00e88d144ef8c019fe69dee1934db1f30cffb8ae4c8461edbb7",
- "notes": "Плашка вместо кнопки при автоулучшении, точки «можно купить» в меню."
+ "version": "0.3.0-alpha",
+ "versionCode": 4,
+ "url": "https://github.com/Drakkkkon/maymani/raw/archives/klik/Klik_Windows_v0.3.0-alpha.zip",
+ "sha256": "ca10d3bd8d7ee8b04c7e3ffbc79ed8e9a5150e9cd4bc3e23ae1cc103ed20bbf9",
+ "notes": "Тема Windows 95, сезонные схемы, раздел «Статистика», названия Solo…Decet."
 }
