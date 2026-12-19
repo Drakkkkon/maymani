@@ -8,6 +8,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Vibrator;
 import android.text.InputType;
 import android.view.View;
 import android.view.ViewGroup;
@@ -17,6 +18,7 @@ import android.widget.TextView;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.Random;
 
 /** Окно игры: хозяйство вокруг экрана — настройки, вход в облако, окна подтверждения, проверка обновлений. */
 public class MainActivity extends Activity {
@@ -26,15 +28,25 @@ public class MainActivity extends Activity {
     private Cloud.Session session;
     private Cloud.Update update;
     private boolean cloudBusy, conflictOpen;
+    private Sfx sfx;
+    private Vibrator vibrator;
+    private final Random rnd = new Random();
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = getSharedPreferences("klik", 0);
         Store.load(prefs, economy);
         game = new GameView(this, economy, prefs);
-        game.th = prefs.getBoolean("dark", false) ? Theme.dark() : Theme.light();
+        int theme = prefs.getInt("theme", prefs.getBoolean("dark", false) ? 1 : 0);
+        game.themeId = theme; game.accentId = prefs.getInt("accent", 0);
+        game.th = Theme.make(game.themeId, game.accentId);
         game.fs = prefs.getFloat("fs", 1f);
+        game.soundOn = prefs.getBoolean("sound", true); game.volume = prefs.getInt("volume", 60); game.vibOn = prefs.getBoolean("vib", true);
+        try { sfx = new Sfx(this); } catch (Exception ex) { sfx = null; }
+        vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE);
         loadSession();
+        if (session != null) economy.flags |= Economy.FLAG_CLOUD;
+        if (game.themeId == 1) economy.flags |= Economy.FLAG_NIGHT;
         hideSystemBars();
         setContentView(game);
         checkUpdate(false);
@@ -46,6 +58,8 @@ public class MainActivity extends Activity {
         game.pauseGame();
         if (signedIn()) cloudUpload(false);
     }
+
+    @Override protected void onDestroy() { super.onDestroy(); if (sfx != null) sfx.release(); }
 
     @Override protected void onResume() { super.onResume(); hideSystemBars(); game.resumeGame(); }
 
@@ -59,19 +73,62 @@ public class MainActivity extends Activity {
                 | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
     }
 
-    private void say(String text) { game.status = text; game.invalidate(); }
+    private void say(String text) { game.toast(text); }
 
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
     // ---------------------------------------------------------------- настройки внешнего вида
-    void setDark(boolean dark) {
-        game.th = dark ? Theme.dark() : Theme.light();
-        prefs.edit().putBoolean("dark", dark).apply();
+    void chooseTheme(int t) {
+        game.themeId = t;
+        game.th = Theme.make(t, game.accentId);
+        prefs.edit().putInt("theme", t).apply();
+        if (t == 1) { economy.flags |= Economy.FLAG_NIGHT; Store.save(prefs, economy); }
+        game.invalidate();
+    }
+
+    void setAccent(int a) {
+        game.accentId = a;
+        game.th = Theme.make(game.themeId, a);
+        prefs.edit().putInt("accent", a).apply();
+        game.invalidate();
     }
 
     void setFontScale(float f) {
         game.fs = f;
         prefs.edit().putFloat("fs", f).apply();
+        game.invalidate();
+    }
+
+    void setSoundOn(boolean on) {
+        game.soundOn = on;
+        prefs.edit().putBoolean("sound", on).apply();
+        if (on) sfx(GameView.S_SWITCH);
+        game.invalidate();
+    }
+
+    void setVibration(boolean on) {
+        game.vibOn = on;
+        prefs.edit().putBoolean("vib", on).apply();
+        if (on) buzz(30);
+        game.invalidate();
+    }
+
+    void setVolume(int v, boolean persist) {
+        game.volume = v;
+        if (persist) { prefs.edit().putInt("volume", v).apply(); sfx(GameView.S_TAP); }
+    }
+
+    // ---------------------------------------------------------------- звук и вибрация
+    private void buzz(long ms) {
+        if (vibrator == null || !game.vibOn) return;
+        try { vibrator.vibrate(ms); } catch (Exception ignored) { }
+    }
+
+    void sfx(int kind) {
+        if (sfx != null && game.soundOn && game.volume > 0) sfx.play(kind, game.volume / 100f);
+        if (kind == GameView.S_BUY) buzz(12);
+        else if (kind == GameView.S_REWARD) buzz(25);
+        else if (kind == GameView.S_PRESTIGE) buzz(60);
     }
 
     // ---------------------------------------------------------------- версия и обновления
@@ -174,6 +231,7 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() { public void run() {
                 if (fs == null) { say(ferr); return; }
                 session = fs; saveSession();
+                economy.flags |= Economy.FLAG_CLOUD; Store.save(prefs, economy);
                 prefs.edit().remove("cloud_ts").apply();
                 say("Вы вошли как " + fs.email + ".");
                 cloudCheckOnStart();
@@ -300,11 +358,19 @@ public class MainActivity extends Activity {
     void confirmPrestige() {
         if (!economy.canPrestige()) return;
         final double next = Economy.PRESTIGE_MULT[economy.prestige + 1];
+        final int points = economy.nextPrestigePoints();
         new AlertDialog.Builder(this).setTitle("Получить престиж?")
                 .setMessage("Деньги и уровни всех способностей обнулятся. Доход навсегда станет ×" + GameView.fmtMult(next)
-                        + ". Автоулучшения останутся.")
+                        + ", и вы получите " + points + " очков престижа и случайную реликвию. Автоулучшения, фигуры, награды и реликвии останутся.")
                 .setPositiveButton("Получить", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
-                    if (economy.doPrestige()) { Store.save(prefs, economy); game.page = 0; game.invalidate(); }
+                    if (!economy.doPrestige()) return;
+                    int relic = economy.dropRelic(rnd);
+                    Store.save(prefs, economy);
+                    String l2 = "Доход навсегда ×" + GameView.fmtMult(Economy.PRESTIGE_MULT[economy.prestige]) + ". Очков престижа: +" + points + ".";
+                    if (economy.prestige == Economy.DARK_OPEN_AT) l2 += " Открыта «Тьма».";
+                    l2 += relic >= 0 ? " Найдена реликвия «" + Content.RELIC_NAMES[relic] + "»." : " Все реликвии собраны: +5 очков.";
+                    game.page = 0;
+                    game.celebratePrestige("Престиж ×" + GameView.fmtMult(Economy.PRESTIGE_MULT[economy.prestige]), l2);
                 } })
                 .setNegativeButton("Отмена", null).show();
     }
