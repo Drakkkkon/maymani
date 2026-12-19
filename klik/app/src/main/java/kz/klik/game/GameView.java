@@ -151,9 +151,11 @@ final class GameView extends View {
         return Math.max(1, m) + " мин";
     }
 
+    /** Названия способностей: музыкальные составы латиницей. Группа указана на странице. */
+    static final String[] ENSEMBLE = {"Solo", "Duo", "Trio", "Quartet", "Quintet", "Sextet", "Septet", "Octet", "Nonet", "Decet"};
+
     static String abilityName(int group, int n) {
-        if (group == 0) return n + (n == 1 ? " точка" : n < 5 ? " точки" : " точек");
-        return n + " · " + Content.TABS[group];
+        return ENSEMBLE[Math.max(1, Math.min(10, n)) - 1];
     }
 
     private void hit(float x, float y, float w, float h, int snd, Runnable r) {

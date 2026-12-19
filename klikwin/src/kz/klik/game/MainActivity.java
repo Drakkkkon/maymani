@@ -12,12 +12,14 @@ import javax.swing.*;
 
 /** Окно программы для Windows: хозяйство вокруг игры — окно, меню по правой кнопке, настройки, вход в облако, диалоги, обновления. */
 public class MainActivity {
-    static final String VERSION_NAME = "0.2.1-alpha";
-    static final int VERSION_CODE = 3;
+    static final String VERSION_NAME = "0.3.0-alpha";
+    static final int VERSION_CODE = 4;
     static final String UPDATE_URL = "https://drakkkkon.github.io/maymani/updates/klik-win.json";
     private static final String[] MONTHS = {"янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"};
 
     private final Economy economy = new Economy();
+    final Stats stats = new Stats();
+    private boolean active = false;
     private GameView game;
     private SharedPreferences prefs;
     private Cloud.Session session;
@@ -60,6 +62,8 @@ public class MainActivity {
         }
         prefs = new FilePrefs(new File(dir, "klik.properties"));
         Store.load(prefs, economy);
+        stats.load(prefs);
+        Theme.seasonPref = prefs.getInt("season", -1);
         game = new GameView(this, economy, prefs);
         game.hasVibration = false;
         game.themeId = prefs.getInt("theme", 0); game.accentId = prefs.getInt("accent", 0);
@@ -71,6 +75,13 @@ public class MainActivity {
         if (session != null) economy.flags |= Economy.FLAG_CLOUD;
         if (game.themeId == 1) economy.flags |= Economy.FLAG_NIGHT;
         buildWindow();
+        active = true;
+        javax.swing.Timer st = new javax.swing.Timer(1000, ev -> {
+            if (!active) return;
+            stats.tick(economy, 1.0);
+            if (stats.dueSave()) stats.save(prefs);
+        });
+        st.start();
         checkUpdate(false);
         if (signedIn()) cloudCheckOnStart();
     }
@@ -144,8 +155,8 @@ public class MainActivity {
         else { desk.pause(); cards.show(root, "mini"); game.resumeGame(); panel.requestFocusInWindow(); }
     }
 
-    private void pauseAll() { if (deskMode) desk.pause(); else game.pauseGame(); }
-    private void resumeAll() { if (deskMode) desk.resume(); else game.resumeGame(); }
+    private void pauseAll() { active = false; stats.save(prefs); if (deskMode) desk.pause(); else game.pauseGame(); }
+    private void resumeAll() { active = true; if (deskMode) desk.resume(); else game.resumeGame(); }
 
     void toMini() {
         if (deskMode) prefs.edit().putInt("dwin_w", root.getWidth()).putInt("dwin_h", root.getHeight()).apply();
@@ -216,6 +227,14 @@ public class MainActivity {
         game.th = Theme.make(t, game.accentId);
         prefs.edit().putInt("theme", t).apply();
         if (t == 1) { economy.flags |= Economy.FLAG_NIGHT; Store.save(prefs, economy); }
+        game.invalidate();
+    }
+
+    /** Сезонная схема темы «Windows 95»: -1 — по дате, 0..5 — выбранная. */
+    void chooseSeason(int s) {
+        Theme.seasonPref = s;
+        prefs.edit().putInt("season", s).apply();
+        game.th = Theme.make(game.themeId, game.accentId);
         game.invalidate();
     }
 
@@ -456,6 +475,8 @@ public class MainActivity {
                 + ", и вы получите " + points + " очков престижа и случайную реликвию. Автоулучшения, фигуры, награды и реликвии останутся.", "Получить", "Отмена");
         if (a != 0 || !economy.doPrestige()) return;
         int relic = economy.dropRelic(rnd);
+        stats.event("Престиж ×" + GameView.fmtMult(Economy.PRESTIGE_MULT[economy.prestige]));
+        stats.save(prefs);
         Store.save(prefs, economy);
         String l2 = "Доход навсегда ×" + GameView.fmtMult(Economy.PRESTIGE_MULT[economy.prestige]) + ". Очков престижа: +" + points + ".";
         if (economy.prestige == Economy.DARK_OPEN_AT) l2 += " Открыта «Тьма».";

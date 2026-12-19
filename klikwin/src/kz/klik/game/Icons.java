@@ -48,6 +48,7 @@ final class Icons {
         gear.append("Z");
         addExtra("settings", 215, new String[]{gear.toString(), "M20.5 16a4.5 4.5 0 1 0 -9 0a4.5 4.5 0 1 0 9 0Z"}, new boolean[]{false, false}, gear.toString());
         String win = "M10 4H22A3 3 0 0 1 25 7V25A3 3 0 0 1 22 28H10A3 3 0 0 1 7 25V7A3 3 0 0 1 10 4Z";
+        addExtra("stats", 140, new String[]{"M6 26V15H11V26Z", "M13.5 26V6H18.5V26Z", "M21 26V11H26V26Z", "M4 28H28"}, new boolean[]{false, false, false, false}, "M13.5 26V6H18.5V26Z");
         addExtra("mini", 160, new String[]{win, "M7 10H25", "M13 24H19"}, new boolean[]{false, false, false}, win);
     }
 

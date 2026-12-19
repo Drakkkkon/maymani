@@ -15,8 +15,8 @@ import javax.swing.*;
  * Рисуется напрямую в Java2D. Деньги, сохранения, аккаунт и облако общие с маленьким окном и телефоном (Economy, Store, Cloud).
  */
 final class DesktopView extends JPanel {
-    static final int P_SETTINGS = 12;
-    private static final String[] TITLES = {"Точки", "Треугольники", "Квадраты", "Пятиугольники", "Шестиугольники", "Тьма", "Перки", "Автоулучшения", "Фигуры", "Награды", "Престиж", "Реликвии", "Настройки"};
+    static final int P_SETTINGS = 12, P_STATS = 13;
+    private static final String[] TITLES = {"Точки", "Треугольники", "Квадраты", "Пятиугольники", "Шестиугольники", "Тьма", "Перки", "Автоулучшения", "Фигуры", "Награды", "Престиж", "Реликвии", "Настройки", "Статистика"};
     private static final String[] NAV_SHORT = {"Точки", "Треугольники", "Квадраты", "Пятиугольники", "Шестиугольники", "Тьма", "Перки", "Автоулучшения", "Фигуры", "Награды", "Престиж", "Реликвии"};
     private static final String[] NAV_ICON = {"dots", "tri", "sq", "pent", "hex", "dark", "perks", "auto", "figs", "ach", "prest", "relics"};
     private static final String[] SHAPE = {"dots", "tri", "sq", "pent", "hex", "moon"};
@@ -26,7 +26,7 @@ final class DesktopView extends JPanel {
     private static final String[] MODE_NAMES = {"×1", "×10", "×25", "MAX"};
     private static final double SB = 236, AW = 304;
 
-    private static final Font REG, BOLD;
+    private static final Font REG, BOLD, RREG, RBOLD;
     static {
         Font r, b;
         try {
@@ -34,6 +34,13 @@ final class DesktopView extends JPanel {
             b = Font.createFont(Font.TRUETYPE_FONT, DesktopView.class.getResourceAsStream("/fonts/Roboto-Bold.ttf"));
         } catch (Exception ex) { r = new Font(Font.SANS_SERIF, Font.PLAIN, 12); b = new Font(Font.SANS_SERIF, Font.BOLD, 12); }
         REG = r; BOLD = b;
+        Font rr0 = r, rb0 = b;
+        try {
+            java.util.HashSet<String> fam = new java.util.HashSet<>(java.util.Arrays.asList(GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames()));
+            for (String nm : new String[]{"Tahoma", "MS Sans Serif", "Arial", "Liberation Sans"})
+                if (fam.contains(nm)) { rr0 = new Font(nm, Font.PLAIN, 12); rb0 = new Font(nm, Font.BOLD, 12); break; }
+        } catch (Throwable ignored) { }
+        RREG = rr0; RBOLD = rb0;
     }
 
     private static final class Hit { double x, y, w, h; int snd; Runnable run; boolean rep; }
@@ -53,10 +60,14 @@ final class DesktopView extends JPanel {
     int page = 0, mode = 1, autoGroup = 0, prestSub = 0;
     private boolean running = false;
     private long last, lastSave, lastCloud, lastSample, now;
-    private double s = 1, W = 1280, H = 800;
+    private double s = 1, W = 1280, H = 800, HB = 800;
+    private int statsPeriod = 1;
+    private boolean snowOn;
+    private final double[][] flakes = new double[70][5];
+    private int tableRows = 0;
     private double mx = -1, my = -1;      // мышь в единицах рисунка
     private boolean aside;
-    private final double[] scroll = new double[13];
+    private final double[] scroll = new double[14];
     private double maxScroll, ty, clipT, clipB;
     private boolean scrolling;
     private final double[] hist = new double[120];
@@ -82,6 +93,8 @@ final class DesktopView extends JPanel {
     DesktopView(MainActivity act, Economy e, SharedPreferences prefs, GameView shared) {
         this.act = act; this.e = e; this.prefs = prefs; this.sh = shared;
         setOpaque(true); setFocusable(true);
+        snowOn = prefs.getBoolean("snow", true);
+        for (double[] f : flakes) { f[0] = rnd.nextDouble(); f[1] = rnd.nextDouble(); f[2] = 18 + rnd.nextDouble() * 30; f[3] = rnd.nextDouble() * 6.28; f[4] = 1.2 + rnd.nextDouble() * 2.0; }
         timer = new Timer(33, ev -> step());
         MouseAdapter ma = new MouseAdapter() {
             @Override public void mousePressed(MouseEvent ev) {
@@ -109,7 +122,7 @@ final class DesktopView extends JPanel {
             public void actionPerformed(ActionEvent ev) {
                 if (overlay == OV_DAILY) { dailyDismissedDay = GameView.todayNumber(); overlay = OV_NONE; }
                 else if (overlay == OV_PRESTIGE) overlay = OV_NONE;
-                else if (page == P_SETTINGS) page = 0;
+                else if (page == P_SETTINGS || page == P_STATS) page = 0;
                 repaint();
             }
         });
@@ -201,7 +214,7 @@ final class DesktopView extends JPanel {
 
     // ---------------------------------------------------------------- ввод
     private void goPage(int pg) {
-        if (pg < 0 || pg > P_SETTINGS) return;
+        if (pg < 0 || pg > P_STATS) return;
         if (page != pg) { page = pg; act.sfx(GameView.S_NAV); }
         repaint();
     }
@@ -267,24 +280,68 @@ final class DesktopView extends JPanel {
         return mx >= x && mx <= x + w && my >= sy && my <= sy + h && (!scrolling || (my >= clipT && my <= clipB));
     }
 
+    private boolean R() { return th != null && th.retro; }
+
+    /** Прямоугольник по границам пикселей экрана, без сглаживания: так выглядят рамки Windows 95. */
+    private void snap(double x, double y, double w, double h, int color) {
+        double x0 = Math.round(x * s) / s, y0 = Math.round(y * s) / s;
+        double x1 = Math.round((x + w) * s) / s, y1 = Math.round((y + h) * s) / s;
+        Object aa = g.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+        g.setColor(c(color)); g.fill(new Rectangle2D.Double(x0, y0, Math.max(0, x1 - x0), Math.max(0, y1 - y0)));
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, aa);
+    }
+    private double px() { return Math.max(1, Math.round(s)) / s; }
+
+    private void frame2(double x, double y, double w, double h, int tlOut, int brOut, int tlIn, int brIn) {
+        double u = px();
+        snap(x, y, w, u, tlOut); snap(x, y, u, h, tlOut);
+        snap(x, y + h - u, w, u, brOut); snap(x + w - u, y, u, h, brOut);
+        snap(x + u, y + u, w - 2 * u, u, tlIn); snap(x + u, y + u, u, h - 2 * u, tlIn);
+        snap(x + u, y + h - 2 * u, w - 2 * u, u, brIn); snap(x + w - 2 * u, y + u, u, h - 2 * u, brIn);
+    }
+    /** Выпуклая серая панель (кнопка, окно). */
+    private void raised(double x, double y, double w, double h) { snap(x, y, w, h, 0xffC0C0C0); frame2(x, y, w, h, 0xffDFDFDF, 0xff0A0A0A, 0xffFFFFFF, 0xff808080); }
+    /** Утопленное поле (белое, чёрное или цветное). */
+    private void sunken(double x, double y, double w, double h, int fill) { snap(x, y, w, h, fill); frame2(x, y, w, h, 0xff808080, 0xffFFFFFF, 0xff0A0A0A, 0xffDFDFDF); }
+
     private void rr(double x, double y, double w, double h, double r, int color) {
+        if (R()) { snap(x, y, w, h, color); return; }
         g.setColor(c(color)); g.fill(new RoundRectangle2D.Double(x, y, w, h, r * 2, r * 2));
     }
     private void ring(double x, double y, double w, double h, double r, double sw, int color) {
+        if (R()) {
+            double u = px() * Math.max(1, Math.round(sw));
+            snap(x, y, w, u, color); snap(x, y + h - u, w, u, color); snap(x, y, u, h, color); snap(x + w - u, y, u, h, color);
+            return;
+        }
         g.setColor(c(color)); g.setStroke(new BasicStroke((float) sw));
         g.draw(new RoundRectangle2D.Double(x + sw / 2, y + sw / 2, w - sw, h - sw, r * 2, r * 2));
     }
-    private void card(double x, double y, double w, double h, double r) { rr(x, y, w, h, r, th.card); ring(x, y, w, h, r, 1, th.border); }
+    private void card(double x, double y, double w, double h, double r) {
+        if (R()) { raised(x, y, w, h); return; }
+        rr(x, y, w, h, r, th.card); ring(x, y, w, h, r, 1, th.border);
+    }
+    /** Кнопка-площадка: в обычных темах закрашенная скруглённая, в Windows 95 — объёмная серая. Возвращает цвет подписи. */
+    private int pad(double x, double y, double w, double h, double r, int bg, int fg, boolean hv, boolean on, boolean sunk) {
+        if (R()) {
+            if (sunk) sunken(x, y, w, h, 0xffFFFFFF); else raised(x, y, w, h);
+            return on || sunk ? 0xff000000 : 0xff808080;
+        }
+        rr(x, y, w, h, r, hv ? Theme.mix(bg, 0xff000000, 0.12f) : bg);
+        return fg;
+    }
+    private Font fnt(boolean bold) { return R() ? (bold ? RBOLD : RREG) : (bold ? BOLD : REG); }
     private void disc(double cx, double cy, double r, int color) { g.setColor(c(color)); g.fill(new Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r)); }
 
     private double textW(String t, double size, boolean bold) {
-        return (bold ? BOLD : REG).deriveFont((float) size).getStringBounds(t, g.getFontRenderContext()).getWidth();
+        return fnt(bold).deriveFont((float) size).getStringBounds(t, g.getFontRenderContext()).getWidth();
     }
 
     /** align: 0 слева, 1 по центру, 2 справа; maxW > 0 — обрезать с многоточием. Размеры умножаются на выбранный размер шрифта. */
     private void text(String t, double x, double y, double size, int color, boolean bold, int align, double maxW) {
         double sz = size * sh.fs;
-        Font f = (bold ? BOLD : REG).deriveFont((float) sz);
+        Font f = fnt(bold).deriveFont((float) sz);
         g.setFont(f);
         double w = f.getStringBounds(t, g.getFontRenderContext()).getWidth();
         if (maxW > 0 && w > maxW) {
@@ -320,6 +377,15 @@ final class DesktopView extends JPanel {
     /** style 0 — акцентная, 1 — спокойная, 2 — недоступная. */
     private void button(double x, double y, double w, double h, String label, int style, int snd, Runnable r) {
         boolean hv = r != null && hover(x, y, w, h);
+        if (R()) {
+            if (style == 0) snap(x - px(), y - px(), w + 2 * px(), h + 2 * px(), 0xff0A0A0A);
+            raised(x, y, w, h);
+            if (style == 2) { text(label, x + w / 2 + 1, y + h / 2 + 5.5, 12.5, 0xffFFFFFF, true, 1, w - 14); text(label, x + w / 2, y + h / 2 + 4.5, 12.5, 0xff808080, true, 1, w - 14); }
+            else text(label, x + w / 2, y + h / 2 + 4.5, 12.5, 0xff000000, style == 0, 1, w - 14);
+            if (hv) ring(x + 4, y + 4, w - 8, h - 8, 0, 1, 0xff808080);
+            if (r != null) hit(x, y, w, h, snd, r);
+            return;
+        }
         int bg = style == 0 ? th.accent : style == 1 ? th.soft : th.offBg;
         int fg = style == 0 ? th.onAccent : style == 1 ? th.softText : th.offText;
         rr(x, y, w, h, 11, hv ? Theme.mix(bg, style == 0 ? 0xff000000 : th.accent, 0.12f) : bg);
@@ -329,6 +395,16 @@ final class DesktopView extends JPanel {
 
     private void seg(double x, double y, String[] labels, double itemW, int sel, java.util.function.IntConsumer action) {
         double h = 34;
+        if (R()) {
+            for (int i = 0; i < labels.length; i++) {
+                final int ii = i;
+                double ix = x + i * (itemW + 2);
+                if (i == sel) { sunken(ix, y + 2, itemW, h - 4, 0xffFFFFFF); } else raised(ix, y + 2, itemW, h - 4);
+                text(labels[i], ix + itemW / 2, y + h / 2 + 4.5, 12.5, 0xff000000, i == sel, 1, itemW - 6);
+                hit(ix, y, itemW, h, GameView.S_SWITCH, () -> action.accept(ii));
+            }
+            return;
+        }
         rr(x, y, itemW * labels.length + 6, h, 11, th.offBg);
         for (int i = 0; i < labels.length; i++) {
             final int ii = i;
@@ -340,6 +416,13 @@ final class DesktopView extends JPanel {
     }
 
     private void toggle(double x, double y, boolean on, Runnable r) {
+        if (R()) {
+            sunken(x + 2, y + 2, 20, 20, 0xffFFFFFF);
+            if (on) check(x + 12, y + 12, 0xff000000);
+            text(on ? "Вкл" : "Выкл", x + 28, y + 17, 12.5, 0xff000000, false, 0, 40);
+            hit(x - 4, y - 4, 52, 32, GameView.S_SWITCH, r);
+            return;
+        }
         rr(x, y, 44, 24, 12, on ? th.accent : th.offBg);
         disc(on ? x + 32 : x + 12, y + 12, 9, on ? th.onAccent : th.card);
         hit(x - 4, y - 4, 52, 32, GameView.S_SWITCH, r);
@@ -352,7 +435,16 @@ final class DesktopView extends JPanel {
         g.draw(p);
     }
 
+    /** Сегментный индикатор Windows 95: утопленное окошко с рядом синих блоков. */
+    private void segBar(double x, double y, double w, double h, double frac, int color) {
+        sunken(x, y, w, h, 0xffFFFFFF);
+        double pad = 2.5, bw = 9, gp = 2, inner = w - 2 * pad;
+        int n = (int) Math.floor((inner + gp) / (bw + gp)), fill = (int) Math.ceil(clamp(frac, 0, 1) * n - 1e-9);
+        for (int i = 0; i < fill; i++) snap(x + pad + i * (bw + gp), y + pad, bw, h - 2 * pad, color);
+    }
+
     private void bar(double x, double y, double w, double h, double frac, int color) {
+        if (R()) { segBar(x, y, w, Math.max(h, 12), frac, th.bar); return; }
         rr(x, y, w, h, h / 2, th.track);
         if (frac > 0) rr(x, y, Math.max(h, w * Math.min(1, frac)), h, h / 2, color);
     }
@@ -363,7 +455,7 @@ final class DesktopView extends JPanel {
 
     /** Плитка-значок раздела: мягкий фон и линейный значок. */
     private void iconTile(String kind, double x, double y, double size, boolean dim) {
-        rr(x, y, size, size, size * 0.26, th.tile);
+        if (R()) sunken(x, y, size, size, 0xffFFFFFF); else rr(x, y, size, size, size * 0.26, th.tile);
         Composite oc = g.getComposite();
         if (dim) g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.42f));
         icon(kind, x + size * 0.14, y + size * 0.14, size * 0.72);
@@ -382,16 +474,246 @@ final class DesktopView extends JPanel {
             th = sh.th;
             s = clamp(Math.min(getWidth() / 1280.0, getHeight() / 800.0), 0.72, 2.4);
             W = getWidth() / s; H = getHeight() / s;
-            aside = W >= 1400 && page != P_SETTINGS;
+            aside = W >= 1400 && page != P_SETTINGS && page != P_STATS;
             hits.clear(); sliderOn = false; scrolling = false; ty = 0;
             g.scale(s, s);
+            HB = R() ? H - 34 : H;
             g.setColor(c(th.bg)); g.fillRect(0, 0, (int) Math.ceil(W) + 1, (int) Math.ceil(H) + 1);
-            drawSidebar();
+            if (R()) drawSidebarRetro(); else drawSidebar();
             drawMain();
             if (aside) drawAside();
+            if (R()) { drawSnow(); drawTaskbar(); }
             drawToast();
             if (overlay != OV_NONE) drawOverlay();
         } finally { g.dispose(); }
+    }
+
+
+    // ---------------------------------------------------------------- Windows 95: окно, меню-дерево, панель задач
+    private int lcdColor() { return th.season == 1 ? 0xffFF4040 : 0xff3CFF3C; }
+
+    private void titleBar(double x, double y, double w, double h, String title) {
+        Object aa = g.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+        g.setPaint(new GradientPaint((float) x, (float) y, c(th.titleA), (float) (x + w), (float) y, c(th.titleB)));
+        g.fill(new Rectangle2D.Double(x, y, w, h));
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, aa);
+        text(title, x + 10, y + h / 2 + 5, 13.5, 0xffFFFFFF, true, 0, w - 24);
+        if (th.season == 1 && w > 300) {   // зима: гирлянда под заголовком
+            int[] cols = {0xffFF3030, 0xffFFD020, 0xff30B0FF, 0xff40E060};
+            g.setColor(c(0xff202020)); g.setStroke(new BasicStroke(1f));
+            Path2D.Double wire = new Path2D.Double();
+            double yy = y + h + 1;
+            wire.moveTo(x, yy);
+            for (double px = x; px <= x + w; px += 4) wire.lineTo(px, yy + 3 * Math.abs(Math.sin((px - x) / 26.0 * Math.PI / 1.0)) );
+            g.draw(wire);
+            int k = 0;
+            for (double px = x + 13; px < x + w - 6; px += 26, k++) {
+                double by = yy + 3 * Math.abs(Math.sin((px - x) / 26.0 * Math.PI)) + 4;
+                boolean lit = ((now / 500) + k) % 3 != 0;
+                int col = cols[k % 4];
+                disc(px, by + 1, 3.6, lit ? col : Theme.mix(col, 0xff202020, 0.6f));
+            }
+        }
+    }
+
+    private void folder(double x, double y) {
+        snap(x, y + 2, 7, 3, 0xff0A0A0A); snap(x, y + 4, 16, 11, 0xff0A0A0A); snap(x + 1, y + 5, 14, 9, 0xffFFFF40);
+    }
+
+    private void treeRow(String label, String icon, double y, int badge, boolean on, boolean dim, Runnable r) {
+        double x = 12, w = SB - 24, h = 27;
+        boolean hv = hover(x, y, w, h);
+        if (on) snap(x, y, w, h, th.navActive); else if (hv) snap(x, y, w, h, 0xffE4E4E4);
+        snap(x + 20, y + 2.5, 22, 22, 0xffFFFFFF);
+        Composite oc = g.getComposite();
+        if (dim) g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.45f));
+        icon(icon, x + 21, y + 3.5, 20);
+        g.setComposite(oc);
+        text(label, x + 50, y + 18, 13, on ? 0xffFFFFFF : 0xff000000, on, 0, w - 90);
+        drawDot(x + w - 14, y + h / 2, badge);
+        hit(x, y, w, h, GameView.S_NAV, r);
+    }
+
+    private void drawSidebarRetro() {
+        snap(0, 0, SB, H, 0xffC0C0C0);
+        titleBar(0, 0, SB, 32, "Клик " + MainActivity.VERSION_NAME);
+        sunken(6, 38, SB - 12, HB - 44, 0xffFFFFFF);
+        double y = 46;
+        for (int grp = 0; grp < 2; grp++) {
+            folder(16, y + 3);
+            text(grp == 0 ? "Способности" : "Развитие", 40, y + 16, 13, 0xff000000, true, 0, 170);
+            y += 26;
+            for (int k = 0; k < 6; k++) {
+                final int pg = grp * 6 + k;
+                treeRow(NAV_SHORT[pg], NAV_ICON[pg], y, badge(pg), page == pg, pg == Content.P_DARK && !e.darkOpen(), () -> goPage(pg));
+                y += 29;
+            }
+            y += 6;
+        }
+        folder(16, y + 3);
+        text("Программа", 40, y + 16, 13, 0xff000000, true, 0, 170);
+        y += 26;
+        treeRow("Статистика", "stats", y, 0, page == P_STATS, false, () -> goPage(P_STATS)); y += 29;
+        treeRow("Настройки", "settings", y, 0, page == P_SETTINGS, false, () -> goPage(P_SETTINGS)); y += 29;
+        treeRow("В маленькое окно", "mini", y, 0, false, false, act::toMini);
+        String acc = act.signedIn() ? act.email() : "Не вошли в аккаунт";
+        String sub = act.signedIn() ? (sh.cloudLine.isEmpty() ? "Облако включено" : sh.cloudLine) : "Прогресс только на этом компьютере";
+        double ay = HB - 6 - 54;
+        raised(12, ay, SB - 24, 46);
+        text(acc, 22, ay + 20, 12, 0xff000000, true, 0, SB - 48);
+        text(sub, 22, ay + 36, 10.5, 0xff404040, false, 0, SB - 48);
+        hit(12, ay, SB - 24, 46, GameView.S_NAV, () -> goPage(P_SETTINGS));
+    }
+
+    private void drawTaskbar() {
+        double y = HB;
+        raised(0, y, W, 34);
+        double sx = 4, sw = 86;
+        if (page == P_SETTINGS) sunken(sx, y + 4, sw, 27, 0xffE0E0E0); else raised(sx, y + 4, sw, 27);
+        snap(sx + 9, y + 10, 6, 6, 0xffE02020); snap(sx + 16, y + 10, 6, 6, 0xff20B020);
+        snap(sx + 9, y + 17, 6, 6, 0xff2040E0); snap(sx + 16, y + 17, 6, 6, 0xffF0C020);
+        text("Пуск", sx + 30, y + 22, 13, 0xff000000, true, 0, 50);
+        hit(sx, y + 4, sw, 27, GameView.S_NAV, () -> goPage(P_SETTINGS));
+        sunken(sx + sw + 8, y + 4, 250, 27, 0xffE0E0E0);
+        text("Клик — " + TITLES[page], sx + sw + 18, y + 22, 12.5, 0xff000000, true, 0, 230);
+        sunken(W - 96, y + 4, 90, 27, 0xffC0C0C0);
+        text(new java.text.SimpleDateFormat("HH:mm").format(new java.util.Date()), W - 51, y + 22, 13, 0xff000000, false, 1, 80);
+        text(Theme.SEASON_NAMES[th.season] + (Theme.seasonPref < 0 ? " · по дате" : ""), W - 106, y + 22, 12, 0xff404040, false, 2, 200);
+    }
+
+    private void drawSnow() {
+        if (!snowOn || th.season != 1) return;
+        double t = now / 1000.0, ww = W - SB;
+        Composite oc = g.getComposite();
+        g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.85f));
+        for (double[] f : flakes) {
+            double fx = SB + (((f[0] * ww + Math.sin(t * 0.7 + f[3]) * 16) % ww) + ww) % ww;
+            double fy = ((f[1] * HB + t * f[2]) % HB + HB) % HB;
+            snap(fx, fy, f[4], f[4], 0xffFFFFFF);
+        }
+        g.setComposite(oc);
+    }
+
+    // ---------------------------------------------------------------- статистика
+    private static String dateStr(long day) {
+        java.time.LocalDate d = java.time.LocalDate.ofEpochDay(day);
+        return String.format("%02d.%02d", d.getDayOfMonth(), d.getMonthValue());
+    }
+
+    private double groupBox(double x, double y, double w, String title, String[][] rows) {
+        double h = 46 + rows.length * 26 + 8;
+        card(x, y, w, h, 16);
+        text(title, x + 18, y + 29, 14.5, th.ink, true, 0, w - 36);
+        for (int i = 0; i < rows.length; i++) {
+            double ry = y + 56 + i * 26;
+            text(rows[i][0], x + 18, ry + 6, 12.5, th.muted, false, 0, w * 0.45);
+            text(rows[i][1], x + w - 18, ry + 6, 13, th.ink, true, 2, w * 0.55 - 20);
+            if (i > 0) { g.setColor(c(Theme.alpha(th.border, 0.55f))); g.fill(new Rectangle2D.Double(x + 18, ry - 12, w - 36, 1)); }
+        }
+        return h;
+    }
+
+    private double drawStats(double x, double y, double w, double bottom) {
+        Stats st = act.stats;
+        long today = GameView.todayNumber();
+        seg(x, y, new String[]{"7 дней", "30 дней", "Всё время"}, 104, statsPeriod, i -> statsPeriod = i);
+        text("Учёт ведётся с версии 0.3.0 на этом компьютере", x + w, y + 22, 12, th.muted, false, 2, w - 360);
+        y += 50;
+        double gap = 16, cw = (w - gap) / 2;
+        Stats.Day best = st.best();
+        String[][] a = {
+            {"Заработано", GameView.fmt(st.totalEarned)},
+            {"Время в игре", st.playSeconds < 60 ? "меньше минуты" : GameView.fmtTime(st.playSeconds)},
+            {"Престижей", String.valueOf(e.prestige)},
+            {"Всего уровней", String.valueOf(e.total())},
+            {"Покупок", String.valueOf(e.buyCount)}};
+        String[][] b = {
+            {"Лучший день", best == null || best.earned <= 0 ? "—" : dateStr(best.day) + " · " + GameView.fmt(best.earned)},
+            {"Максимум дохода", GameView.fmt(Math.max(st.maxIncome, e.income())) + " /с"},
+            {"Серия дней", e.streakNow(today) + " дн."},
+            {"Наград получено", e.achDoneCount() + " из " + Content.ACH_COUNT},
+            {"Фигур собрано", Integer.bitCount(e.figDone) + " из 5"}};
+        double h1 = groupBox(x, y, cw, "За всё время", a);
+        groupBox(x + cw + gap, y, cw, "Рекорды", b);
+        y += h1 + gap;
+        // сегодня
+        Stats.Day td = st.today0();
+        card(x, y, w, 84, 16);
+        text("Сегодня", x + 18, y + 29, 14.5, th.ink, true, 0, 200);
+        String[][] tr = {{"Заработано", GameView.fmt(td.earned)}, {"Покупок", String.valueOf(td.buys)},
+            {"Подарок дня", e.dailyDay(today) != 0 ? "ждёт вас" : "получен"}};
+        for (int i = 0; i < 3; i++) {
+            double cx = x + 18 + (w - 36) * (i + 0.0) / 3.0 + 110;
+            text(tr[i][0], cx, y + 29, 12, th.muted, false, 0, (w - 36) / 3 - 20);
+            text(tr[i][1], cx, y + 56, 17, th.ink, true, 0, (w - 36) / 3 - 20);
+        }
+        y += 84 + gap;
+        // выбор периода
+        long start = statsPeriod == 0 ? today - 6 : statsPeriod == 1 ? today - 29 : today;
+        java.util.ArrayList<Stats.Day> list = new java.util.ArrayList<>();
+        for (Stats.Day d : st.days) { if (d.day <= today) list.add(d); }
+        java.util.Collections.sort(list, (p1, p2) -> Long.compare(p1.day, p2.day));
+        if (statsPeriod == 2 && !list.isEmpty()) start = list.get(0).day;
+        java.util.ArrayList<Stats.Day> inRange = new java.util.ArrayList<>();
+        for (Stats.Day d : list) if (d.day >= start) inRange.add(d);
+        // график
+        double chH = 250;
+        card(x, y, w, chH, 16);
+        text("Доход в секунду по дням", x + 18, y + 29, 14.5, th.ink, true, 0, w - 36);
+        double gx = x + 18, gy = y + 46, gw = w - 36, gh = chH - 46 - 18;
+        boolean rt = R();
+        if (rt) sunken(gx, gy, gw, gh, 0xff000000); else rr(gx, gy, gw, gh, 12, th.tile);
+        int lineC = rt ? lcdColor() : th.accent;
+        int gridC = rt ? 0xff0A4A0A : Theme.alpha(th.border, 0.8f);
+        double ix = gx + 56, iw = gw - 76, iy = gy + 14, ih = gh - 40;
+        g.setStroke(new BasicStroke(1f));
+        for (int k = 0; k <= 4; k++) { g.setColor(c(gridC)); g.draw(new Line2D.Double(ix, iy + ih * k / 4.0, ix + iw, iy + ih * k / 4.0)); }
+        double mxv = 1;
+        for (Stats.Day d : inRange) mxv = Math.max(mxv, d.maxInc);
+        int txtC = rt ? 0xff30B030 : th.muted;
+        text(GameView.fmt(mxv), ix - 8, iy + 4, 11, txtC, false, 2, 52);
+        text("0", ix - 8, iy + ih + 4, 11, txtC, false, 2, 52);
+        double span = Math.max(1, today - start);
+        text(dateStr(start), ix, iy + ih + 22, 11, txtC, false, 0, 80);
+        text("сегодня", ix + iw, iy + ih + 22, 11, txtC, false, 2, 80);
+        if (inRange.isEmpty()) text("История начнётся с сегодняшнего дня", ix + iw / 2, iy + ih / 2, 13, txtC, false, 1, iw);
+        else {
+            Path2D.Double line = new Path2D.Double(), area = new Path2D.Double();
+            boolean first = true; double lastX = ix, lastY = iy + ih;
+            for (Stats.Day d : inRange) {
+                double px = ix + iw * ((d.day - start) / span), py = iy + ih - ih * (d.maxInc / mxv);
+                if (d.event.startsWith("Престиж")) {
+                    g.setColor(c(0xffE03030)); g.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, new float[]{4f, 3f}, 0f));
+                    g.draw(new Line2D.Double(px, iy, px, iy + ih));
+                }
+                if (first) { line.moveTo(px, py); area.moveTo(px, iy + ih); area.lineTo(px, py); first = false; } else { line.lineTo(px, py); area.lineTo(px, py); }
+                lastX = px; lastY = py;
+            }
+            area.lineTo(lastX, iy + ih); area.closePath();
+            if (!rt) { g.setColor(c(Theme.alpha(th.accent, 0.14f))); g.fill(area); }
+            g.setColor(c(lineC)); g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)); g.draw(line);
+            for (Stats.Day d : inRange) disc(ix + iw * ((d.day - start) / span), iy + ih - ih * (d.maxInc / mxv), 3, lineC);
+        }
+        y += chH + gap;
+        // таблица по дням
+        int rowsN = Math.min(inRange.size(), 40);
+        double tH = 52 + 30 + Math.max(1, rowsN) * 26 + 6;
+        card(x, y, w, tH, 16);
+        text("По дням", x + 18, y + 29, 14.5, th.ink, true, 0, 200);
+        double[] cx = {0, 0.14, 0.30, 0.52, 0.72};
+        String[] hd = {"Дата", "Покупок", "Заработано", "Макс. доход /с", "Событие"};
+        double tw = w - 36;
+        for (int i = 0; i < 5; i++) text(hd[i], x + 18 + tw * cx[i], y + 64, 12, th.muted, true, 0, tw * (i == 4 ? 0.28 : 0.2));
+        g.setColor(c(Theme.alpha(th.border, 0.8f))); g.fill(new Rectangle2D.Double(x + 18, y + 72, tw, 1));
+        if (inRange.isEmpty()) text("Пока нет записей: игра начала вести историю", x + 18, y + 98, 12.5, th.muted, false, 0, tw);
+        for (int r = 0; r < rowsN; r++) {
+            Stats.Day d = inRange.get(inRange.size() - 1 - r);
+            double ry = y + 98 + r * 26;
+            String[] cells = {d.day == today ? dateStr(d.day) + " (сегодня)" : dateStr(d.day), String.valueOf(d.buys), GameView.fmt(d.earned), GameView.fmt(d.maxInc), d.event.isEmpty() ? "—" : d.event};
+            for (int i = 0; i < 5; i++) text(cells[i], x + 18 + tw * cx[i], ry, 12.5, i == 4 && d.event.startsWith("Престиж") ? th.danger : th.ink, false, 0, tw * (i == 4 ? 0.28 : 0.2));
+        }
+        return y + tH + 8;
     }
 
     // ---------------------------------------------------------------- левое меню
@@ -415,8 +737,9 @@ final class DesktopView extends JPanel {
             y += 10;
         }
         // низ
-        double by = H - 18;
+        double by = HB - 18;
         by -= 38; navButton("Настройки", "settings", by, page == P_SETTINGS, () -> goPage(P_SETTINGS), false);
+        by -= 38; navButton("Статистика", "stats", by, page == P_STATS, () -> goPage(P_STATS), false);
         by -= 38; navButton("В маленькое окно", "mini", by, false, act::toMini, false);
         // аккаунт
         String acc = act.signedIn() ? act.email() : "Не вошли в аккаунт";
@@ -490,6 +813,7 @@ final class DesktopView extends JPanel {
     }
 
     private void drawDot(double x, double y, int kind) {
+        if (R()) { if (kind != 0) { snap(x - 5, y - 5, 10, 10, 0xff0A0A0A); snap(x - 4, y - 4, 8, 8, kind == 2 ? 0xffFF0000 : 0xff2020FF); } return; }
         if (kind == 2) disc(x, y, 4.5, th.danger); else if (kind == 1) disc(x, y, 4.5, th.accent);
     }
 
@@ -508,6 +832,16 @@ final class DesktopView extends JPanel {
     private void drawMain() {
         double x = mainX(), r = mainR(), w = r - x;
         // шапка
+        if (R()) {
+            titleBar(SB, 0, W - SB, 32, TITLES[page]);
+            text(subtitle(), x, 66, 12.5, 0xff000000, false, 0, w - 340);
+            sunken(r - 310, 42, 310, 34, 0xff000000);
+            text("Деньги", r - 302, 64, 11, th.season == 1 ? 0xffFF8080 : 0xff30A030, false, 0, 80);
+            text(GameView.fmt(e.money), r - 8, 67, 21, lcdColor(), true, 2, 220);
+            sunken(r - 310, 80, 310, 24, 0xff000000);
+            text("Доход", r - 302, 97, 11, th.season == 1 ? 0xffFF8080 : 0xff30A030, false, 0, 80);
+            text("+" + GameView.fmt(e.income()) + " /с", r - 8, 97, 14, lcdColor(), true, 2, 220);
+        } else {
         text(TITLES[page], x, 58, 28, th.ink, true, 0, w - 330);
         text(subtitle(), x, 82, 12.5, th.muted, false, 0, w - 330);
         // деньги
@@ -517,9 +851,10 @@ final class DesktopView extends JPanel {
         double pw = textW(rate, 12.5 * sh.fs, true) + 24;
         rr(r - pw, 76, pw, 24, 12, th.soft);
         text(rate, r - pw / 2, 92, 12.5, th.softText, true, 1, pw);
+        }
         double top = 116;
         if (!aside && e.dailyDay(GameView.todayNumber()) != 0)
-            button(r - 330 - 150, 40, 140, 36, "Подарок дня", 1, GameView.S_OPEN, () -> openOverlay(OV_DAILY));
+            button(r - 330 - 150, R() ? 50 : 40, 140, 36, "Подарок дня", 1, GameView.S_OPEN, () -> openOverlay(OV_DAILY));
         // панель инструментов страницы
         boolean abil = page <= 5 && !(page == 5 && !e.darkOpen());
         if (abil) {
@@ -547,7 +882,7 @@ final class DesktopView extends JPanel {
             text("Очков престижа: " + e.pts, r, top + 22, 12.5, th.muted, true, 2, 300);
         }
         boolean tools = abil || page == 7 || page == 10;
-        double cTop = tools ? top + 50 : top + 4, bottom = H - 22;
+        double cTop = tools ? top + 50 : top + 4, bottom = HB - 22;
         beginScroll(cTop, bottom);
         double end;
         switch (page) {
@@ -558,6 +893,7 @@ final class DesktopView extends JPanel {
             case 10: end = prestSub == 1 ? drawShop(x, cTop, w, bottom) : drawPrestige(x, cTop, w, bottom); break;
             case 11: end = drawRelics(x, cTop, w, bottom); break;
             case P_SETTINGS: end = drawSettings(x, cTop, w, bottom); break;
+            case P_STATS: end = drawStats(x, cTop, w, bottom); break;
             case 5: end = e.darkOpen() ? abilityGrid(5, false, true, x, cTop, w, bottom) : drawLocked(x, cTop, w); break;
             default: end = abilityGrid(page, false, false, x, cTop, w, bottom);
         }
@@ -575,6 +911,7 @@ final class DesktopView extends JPanel {
             case 10: return "Бонус ×" + GameView.fmtMult(e.prestigeMult()) + " · получено " + e.prestige + " из " + Economy.PRESTIGE_MAX;
             case 11: { int used = 0; for (int k = 0; k < e.slots(); k++) if (e.equip[k] >= 0) used++; return used + " из " + e.slots() + " слотов занято"; }
             case P_SETTINGS: return "Вид, звук, аккаунт и обновления";
+            case P_STATS: return "Заработок, рекорды и история по дням";
             case 5: return e.darkOpen() ? "Тёмные способности сильнее обычных, но замедляют остальные" : "Откроется после " + Economy.DARK_OPEN_AT + "-го престижа";
             default: return "Десять способностей · всего уровней " + e.total();
         }
@@ -608,7 +945,7 @@ final class DesktopView extends JPanel {
         double gap = 14, cw = (w - gap) / 2;
         double ch = clamp((bottom - y - gap * 4) / 5, 80, 116);
         Theme base = th;
-        if (darkBranch) th = dk;
+        if (darkBranch && !base.retro) th = dk;
         for (int j = 0; j < 10; j++) {
             int col = j / 5, row = j % 5;
             abilityCard(group * 10 + j, j, group, auto, darkBranch, x + col * (cw + gap), y + row * (ch + gap), cw, ch);
@@ -625,7 +962,7 @@ final class DesktopView extends JPanel {
         Icons.drawCount(g, darkBranch ? "moon" : SHAPE[group], j + 1, tx, tyy, tsz, th.dark);
         double textX = tx + tsz + 16, btnW = 116, btnX = x + w - 14 - btnW, btnH = h - 30, btnY = y + 15;
         double barW = btnX - 16 - textX;
-        String name = darkBranch ? Content.DARK_NAMES[j] : group == 0 ? GameView.abilityName(0, j + 1) : NAMES_SINGULAR[group] + " " + (j + 1);
+        String name = darkBranch ? Content.DARK_NAMES[j] : GameView.abilityName(group, j + 1);
         text(name, textX, y + h * 0.33, 15.5, th.ink, true, 0, barW);
         int l = e.levels[i];
         if (!auto) {
@@ -633,15 +970,20 @@ final class DesktopView extends JPanel {
             if (darkBranch && e.darkPenalty(j) > 0) subT += " · −" + e.darkPenalty(j) + "%";
             text(subT, textX, y + h * 0.54, 12, th.muted, false, 0, barW);
             double by = y + h * 0.72;
+            if (R()) {
+                segBar(textX, by - 4, barW, 14, l / 500.0, th.bar);
+                for (int m : Economy.MILESTONES) snap(textX + barW * m / 500.0 - 0.5, by + 11, 1.2, 4, l >= m ? th.bar : 0xff808080);
+            } else {
             rr(textX, by, barW, 6, 3, th.track);
             rr(textX, by, Math.max(6, barW * l / 500.0), 6, 3, th.accent);
             for (int m : Economy.MILESTONES) rr(textX + barW * m / 500.0 - 1, by - 2, 2, 10, 1, l >= m ? th.accent : th.muted);
+            }
             final double[] q = e.quote(i, mode);
             boolean maxed = l >= Economy.MAX_LEVEL, ok = !maxed && q[1] > 0 && q[0] <= e.money;
             if (!maxed && e.autoOwned[i] && e.autoOn[i]) {
                 // автоулучшение включено: кнопки покупки нет, вместо неё спокойная плашка; уровни растут сами
-                rr(btnX, btnY, btnW, btnH, 12, th.soft);
-                ring(btnX, btnY, btnW, btnH, 12, 1, Theme.alpha(th.accent, 0.35f));
+                if (R()) sunken(btnX, btnY, btnW, btnH, 0xffFFFFFF);
+                else { rr(btnX, btnY, btnW, btnH, 12, th.soft); ring(btnX, btnY, btnW, btnH, 12, 1, Theme.alpha(th.accent, 0.35f)); }
                 double pulse = 0.5 + 0.5 * Math.sin(now / 420.0);
                 disc(btnX + btnW / 2, btnY + btnH * 0.30, 3.5, Theme.alpha(th.accent, (float) (0.45 + 0.55 * pulse)));
                 text("Автоулучшение", btnX + btnW / 2, btnY + btnH * 0.56, 12.5, th.softText, true, 1, btnW - 8);
@@ -650,7 +992,7 @@ final class DesktopView extends JPanel {
             }
             boolean hv = ok && hover(btnX, btnY, btnW, btnH);
             int bg = ok ? th.accent : th.offBg, fg = ok ? th.onAccent : th.offText;
-            rr(btnX, btnY, btnW, btnH, 12, hv ? Theme.mix(bg, 0xff000000, 0.12f) : bg);
+            fg = pad(btnX, btnY, btnW, btnH, 12, bg, fg, hv, ok, false);
             if (maxed) text("MAX", btnX + btnW / 2, btnY + btnH / 2 + 5, 15, fg, true, 1, btnW - 8);
             else {
                 text("+" + Math.max(1, (int) q[1]) + " ур.", btnX + btnW / 2, btnY + btnH * 0.42, 14.5, fg, true, 1, btnW - 10);
@@ -664,14 +1006,15 @@ final class DesktopView extends JPanel {
                 double price = e.autoPrice(i);
                 boolean ok = e.money >= price, hv = ok && hover(btnX, btnY, btnW, btnH);
                 int bg = ok ? th.accent : th.offBg, fg = ok ? th.onAccent : th.offText;
-                rr(btnX, btnY, btnW, btnH, 12, hv ? Theme.mix(bg, 0xff000000, 0.12f) : bg);
+                fg = pad(btnX, btnY, btnW, btnH, 12, bg, fg, hv, ok, false);
                 text("Купить", btnX + btnW / 2, btnY + btnH * 0.42, 14.5, fg, true, 1, btnW - 10);
                 text(GameView.fmt(price), btnX + btnW / 2, btnY + btnH * 0.74, 12, fg, false, 1, btnW - 10);
                 if (ok) hit(btnX, btnY, btnW, btnH, GameView.S_BUY, () -> { if (e.buyAuto(i)) { flash[i] = now; Store.save(prefs, e); } });
             } else {
                 boolean on = e.autoOn[i], hv = hover(btnX, btnY, btnW, btnH);
                 int bg = on ? th.accent : th.offBg, fg = on ? th.onAccent : th.offText;
-                rr(btnX, btnY, btnW, btnH, 12, hv ? Theme.mix(bg, on ? 0xff000000 : th.accent, 0.12f) : bg);
+                if (R()) fg = pad(btnX, btnY, btnW, btnH, 0, bg, fg, hv, true, on);
+                else rr(btnX, btnY, btnW, btnH, 12, hv ? Theme.mix(bg, on ? 0xff000000 : th.accent, 0.12f) : bg);
                 text(on ? "ВКЛ" : "ВЫКЛ", btnX + btnW / 2, btnY + btnH * 0.42, 14.5, fg, true, 1, btnW - 10);
                 text("авто", btnX + btnW / 2, btnY + btnH * 0.74, 12, fg, false, 1, btnW - 10);
                 hit(btnX, btnY, btnW, btnH, GameView.S_SWITCH, () -> { e.autoOn[i] = !e.autoOn[i]; Store.save(prefs, e); });
@@ -782,7 +1125,7 @@ final class DesktopView extends JPanel {
             if (ready) {
                 double bw = 108, bh = 40, bx = px + cw - 14 - bw, by = py + (ch - bh) / 2;
                 button(bx, by, bw, bh, "Забрать +" + Content.ACH_PCT[a] + "%", 0, GameView.S_REWARD, () -> {
-                    if (e.claimAch(a)) { toast("Награда «" + Content.ACH_NAMES[a] + "»: доход +" + Content.ACH_PCT[a] + "%"); Store.save(prefs, e); }
+                    if (e.claimAch(a)) { toast("Награда «" + Content.ACH_NAMES[a] + "»: доход +" + Content.ACH_PCT[a] + "%"); act.stats.event("Награда: " + Content.ACH_NAMES[a]); Store.save(prefs, e); }
                 });
             } else text("+" + Content.ACH_PCT[a] + "%", px + cw - 18, py + ch / 2 + 5, 14, done ? th.softText : th.muted, true, 2, 60);
         }
@@ -909,31 +1252,56 @@ final class DesktopView extends JPanel {
         double lx = x, rx = x + cw + gap;
         // --- левый столбец: оформление, шрифт, звук
         double yy = y;
-        card(lx, yy, cw, 244, 16);
+        boolean rtTheme = sh.themeId == 3;
+        double chH = rtTheme ? 362 : 244;
+        card(lx, yy, cw, chH, 16);
         text("Оформление", lx + 20, yy + 30, 15, th.ink, true, 0, cw - 40);
-        double tw = (cw - 40 - 24) / 3;
-        for (int t = 0; t < 3; t++) {
+        double tw = (cw - 40 - 12 * 3) / 4;
+        String[] tnames = {Content.THEME_NAMES[0], Content.THEME_NAMES[1], Content.THEME_NAMES[2], "Windows 95"};
+        for (int t = 0; t < 4; t++) {
             final int tt = t;
             double px = lx + 20 + t * (tw + 12), py = yy + 46;
             Theme p = Theme.make(t, sh.accentId);
+            Theme keep = th; th = p;
             rr(px, py, tw, 74, 12, p.bg);
-            rr(px + 8, py + 8, tw - 16, 20, 7, p.card);
-            rr(px + 14, py + 14, 28, 8, 4, p.accent);
-            rr(px + 8, py + 36, (tw - 24) / 2, 30, 7, p.card);
-            rr(px + 16 + (tw - 24) / 2, py + 36, (tw - 24) / 2, 30, 7, p.card);
-            ring(px, py, tw, 74, 12, sh.themeId == t ? 2.5 : 1, sh.themeId == t ? th.accent : th.border);
-            text(Content.THEME_NAMES[t], px + tw / 2, py + 94, 12, sh.themeId == t ? th.ink : th.muted, sh.themeId == t, 1, tw);
+            if (p.retro) { rr(px + 4, py + 4, tw - 8, 14, 0, p.titleA); rr(px + 6, py + 24, tw - 12, 18, 0, p.card); rr(px + 6, py + 46, (tw - 16) / 2, 22, 0, p.card); rr(px + 10 + (tw - 16) / 2, py + 46, (tw - 16) / 2, 22, 0, p.card); }
+            else {
+                rr(px + 8, py + 8, tw - 16, 20, 7, p.card);
+                rr(px + 14, py + 14, 28, 8, 4, p.accent);
+                rr(px + 8, py + 36, (tw - 24) / 2, 30, 7, p.card);
+                rr(px + 16 + (tw - 24) / 2, py + 36, (tw - 24) / 2, 30, 7, p.card);
+            }
+            th = keep;
+            ring(px, py, tw, 74, 12, sh.themeId == t ? 2.5 : 1, sh.themeId == t ? (R() ? 0xff000000 : th.accent) : th.border);
+            text(tnames[t], px + tw / 2, py + 94, 12, sh.themeId == t ? th.ink : th.muted, sh.themeId == t, 1, tw);
             hit(px, py, tw, 100, GameView.S_SWITCH, () -> act.chooseTheme(tt));
         }
-        text("Цвет акцента", lx + 20, yy + 170, 12.5, th.muted, false, 0, 200);
-        for (int a = 0; a < 5; a++) {
-            final int aid = a;
-            double cx = lx + 36 + a * 48, cy = yy + 204;
-            disc(cx, cy, 15, th.dark ? Theme.ACCENT_DARK[a] : Theme.ACCENT_LIGHT[a]);
-            if (sh.accentId == a) { g.setColor(c(th.ink)); g.setStroke(new BasicStroke(2f)); g.draw(new Ellipse2D.Double(cx - 19, cy - 19, 38, 38)); check(cx, cy, th.dark ? 0xff0B1220 : 0xffFFFFFF); }
-            hit(cx - 20, cy - 20, 40, 40, GameView.S_TAP, () -> act.setAccent(aid));
+        if (!rtTheme) {
+            text("Цвет акцента", lx + 20, yy + 170, 12.5, th.muted, false, 0, 200);
+            for (int a = 0; a < 5; a++) {
+                final int aid = a;
+                double cx = lx + 36 + a * 48, cy = yy + 204;
+                disc(cx, cy, 15, th.dark ? Theme.ACCENT_DARK[a] : Theme.ACCENT_LIGHT[a]);
+                if (sh.accentId == a) { g.setColor(c(th.ink)); g.setStroke(new BasicStroke(2f)); g.draw(new Ellipse2D.Double(cx - 19, cy - 19, 38, 38)); check(cx, cy, th.dark ? 0xff0B1220 : 0xffFFFFFF); }
+                hit(cx - 20, cy - 20, 40, 40, GameView.S_TAP, () -> act.setAccent(aid));
+            }
+        } else {
+            text("Сезонная схема", lx + 20, yy + 170, 12.5, th.muted, false, 0, 200);
+            double chipW = (cw - 40 - 3 * 8) / 4;
+            for (int k = 0; k < 7; k++) {
+                final int kk = k;
+                double bx = lx + 20 + (k % 4) * (chipW + 8), by2 = yy + 180 + (k / 4) * 36;
+                boolean on = Theme.seasonPref == k - 1;
+                if (on) sunken(bx, by2, chipW, 30, 0xffFFFFFF); else raised(bx, by2, chipW, 30);
+                text(k == 0 ? "По дате" : Theme.SEASON_NAMES[k - 1], bx + chipW / 2, by2 + 20, 12.5, 0xff000000, on, 1, chipW - 6);
+                hit(bx, by2, chipW, 30, GameView.S_SWITCH, () -> act.chooseSeason(kk - 1));
+            }
+            text("Сейчас: " + Theme.SEASON_NAMES[Theme.seasonNow()] + (Theme.seasonPref < 0 ? " (по дате)" : ""), lx + 20, yy + 268, 13, th.ink, true, 0, cw - 40);
+            paragraph("Зима: с 1 декабря по 10 января. Весна: март–май. Лето: июнь–август. Осень: сентябрь–ноябрь. Хэллоуин: 25–31 октября.", lx + 20, yy + 288, cw - 40, 11.5, th.muted, 16, 2);
+            text("Снег на фоне в зимней схеме", lx + 20, yy + 338, 13, th.ink, false, 0, cw - 120);
+            toggle(lx + cw - 64, yy + 322, snowOn, () -> { snowOn = !snowOn; prefs.edit().putBoolean("snow", snowOn).apply(); });
         }
-        yy += 244 + gap;
+        yy += chH + gap;
         card(lx, yy, cw, 128, 16);
         text("Размер шрифта", lx + 20, yy + 30, 15, th.ink, true, 0, cw - 40);
         int sel = sh.fs < 0.95f ? 0 : sh.fs > 1.05f ? 2 : 1;
@@ -946,9 +1314,14 @@ final class DesktopView extends JPanel {
         toggle(lx + cw - 64, yy + 46, sh.soundOn, () -> act.setSoundOn(!sh.soundOn));
         text("Громкость", lx + 20, yy + 100, 13, th.muted, false, 0, 100);
         sliderX = lx + 110; sliderW = cw - 110 - 70; sliderY = yy + 96 - ty; sliderOn = true;
+        if (R()) {
+            sunken(sliderX, yy + 93, sliderW, 7, 0xffFFFFFF);
+            raised(sliderX + sliderW * sh.volume / 100.0 - 6, yy + 85, 12, 23);
+        } else {
         rr(sliderX, yy + 94, sliderW, 5, 2.5, th.track);
         rr(sliderX, yy + 94, sliderW * sh.volume / 100.0, 5, 2.5, sh.soundOn ? th.accent : th.muted);
         disc(sliderX + sliderW * sh.volume / 100.0, yy + 96.5, 9, sh.soundOn ? th.accent : th.muted);
+        }
         text(sh.volume + "%", lx + cw - 20, yy + 101, 12.5, th.muted, true, 2, 50);
         double leftEnd = yy + 126;
         // --- правый столбец: окно, аккаунт, обновления
@@ -1048,7 +1421,7 @@ final class DesktopView extends JPanel {
         else text("Подарок на сегодня уже получен", x + w / 2, y + 116, 12.5, th.muted, false, 1, w - 36);
         // события
         y += 150 + 14;
-        double lh = H - 24 - y;
+        double lh = HB - 24 - y;
         if (lh > 60) {
             card(x, y, w, lh, 16);
             text("События", x + 18, y + 28, 12, th.muted, false, 0, 100);
@@ -1063,7 +1436,7 @@ final class DesktopView extends JPanel {
         if (t > 3400) return;
         float a = t < 200 ? t / 200f : t > 3000 ? 1 - (t - 3000) / 400f : 1f;
         double tw = Math.min(W - 80, textW(toastText, 13.5 * sh.fs, true) + 44);
-        double x = (W + SB) / 2 - tw / 2, y = H - 74 - (1 - a) * 12;
+        double x = (W + SB) / 2 - tw / 2, y = HB - 74 - (1 - a) * 12;
         Composite oc = g.getComposite();
         g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.max(0, Math.min(1, a))));
         rr(x, y, tw, 42, 21, th.dark ? 0xff2A3A5C : 0xff16213A);
@@ -1139,6 +1512,7 @@ final class DesktopView extends JPanel {
         int relic = e.claimDaily(today, rnd);
         if (relic == -2) { overlay = OV_NONE; return; }
         Store.save(prefs, e);
+        act.stats.event("Подарок дня");
         overlay = OV_NONE;
         String msg = "Подарок дня: +" + GameView.fmt(amount);
         if (day == 7) msg += relic >= 0 ? " и реликвия «" + Content.RELIC_NAMES[relic] + "»" : " и 5 очков престижа";
