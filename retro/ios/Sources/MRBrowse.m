@@ -103,6 +103,7 @@ void MRPlayGame(NSDictionary *game, UIViewController *from) {
     [super viewDidLoad];
     self.tableView.rowHeight = 62;
     if (_mode == 0) {
+        self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemRefresh target:self action:@selector(refreshList)];
         _search = [[UISearchBar alloc] initWithFrame:CGRectMake(0, 0, 320, 44)];
         _search.delegate = self;
         _search.placeholder = @"Поиск";
@@ -110,7 +111,8 @@ void MRPlayGame(NSDictionary *game, UIViewController *from) {
     }
 }
 
-- (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; [self reload]; }
+- (void)refreshList { [MRLibrary invalidate]; [self reload]; }
+- (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; [MRLibrary invalidate]; [self reload]; }
 
 - (void)reload {
     self.title = [self titleText];

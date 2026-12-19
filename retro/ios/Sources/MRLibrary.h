@@ -11,4 +11,5 @@
 + (BOOL)isFavorite:(NSDictionary *)game;
 + (void)setFavorite:(BOOL)f game:(NSDictionary *)game;
 + (void)invalidate;
++ (NSString *)diagnosticText;   // для экрана «Что видит программа»
 @end

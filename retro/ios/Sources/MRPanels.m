@@ -122,7 +122,7 @@ static NSString *HelpPsx(void) {
 - (id)init { return [super initWithStyle:UITableViewStyleGrouped]; }
 - (void)viewDidLoad { [super viewDidLoad]; self.title = @"Настройки"; }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return 5; }
-- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return s == 0 ? 1 : (s == 1 ? 4 : (s == 2 ? 1 : (s == 3 ? 3 : 3))); }
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return s == 0 ? 2 : (s == 1 ? 4 : (s == 2 ? 1 : (s == 3 ? 3 : 3))); }
 - (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s {
     return s == 0 ? @"Игры" : (s == 1 ? @"Игра" : (s == 2 ? @"Экранные кнопки" : (s == 3 ? @"Справка" : @"О программе")));
 }
@@ -138,7 +138,7 @@ static NSString *HelpPsx(void) {
     if (ip.section == 0) {
         c.selectionStyle = UITableViewCellSelectionStyleBlue;
         c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-        c.textLabel.text = @"Загрузка игр по Wi-Fi";
+        c.textLabel.text = ip.row == 0 ? @"Загрузка игр по Wi-Fi" : @"Что видит программа (проверка игр)";
     } else if (ip.section == 1) {
         NSArray *n = [NSArray arrayWithObjects:@"Звук", @"Сглаживание картинки", @"Показывать кнопки", @"Громкость", nil];
         c.textLabel.text = [n objectAtIndex:ip.row];
@@ -175,7 +175,11 @@ static NSString *HelpPsx(void) {
 }
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)ip {
     [t deselectRowAtIndexPath:ip animated:YES];
-    if (ip.section == 0) { [self.navigationController pushViewController:[[MRWifiController alloc] init] animated:YES]; return; }
+    if (ip.section == 0) {
+        if (ip.row == 0) [self.navigationController pushViewController:[[MRWifiController alloc] init] animated:YES];
+        else [self.navigationController pushViewController:[[MRTextController alloc] initWithTitle:@"Что видит программа" text:[MRLibrary diagnosticText]] animated:YES];
+        return;
+    }
     if (ip.section != 3) return;
     NSString *title = ip.row == 0 ? @"Игры и BIOS" : ip.row == 1 ? @"Геймпад" : @"PlayStation";
     NSString *txt = ip.row == 0 ? HelpGames() : ip.row == 1 ? HelpPad() : HelpPsx();
