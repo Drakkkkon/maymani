@@ -1,0 +1,54 @@
+name: Book Plus Android APK
+
+# Собирает приложение Book Plus Android без Gradle (aapt2, javac, d8) и подписывает отладочным ключом bookplus/android/debug.jks
+# (ключ публичный, как у других отладочных APK на сайте; поверх неё новая версия ставится без удаления старой).
+# Если версии из bookplus/android/VERSION ещё нет в релизах — публикует релиз bookplus-android-v<версия> с файлом APK.
+on:
+  push:
+    branches: [main]
+    paths: ['bookplus/android/**', '.github/workflows/bookplus-android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: bookplus
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Сборка и подпись
+        run: |
+          VER="$(tr -d '\r\n ' < bookplus/android/VERSION)"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          export SDK_BT=$(ls -d "$ANDROID_HOME"/build-tools/35.* | sort -V | tail -1)
+          export SDK_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+          export KEYSTORE="$GITHUB_WORKSPACE/bookplus/android/debug.jks" KEYPASS=android
+          echo "SDK_BT=$SDK_BT" >> "$GITHUB_ENV"
+          sh bookplus/android/build.sh "$GITHUB_WORKSPACE/BookPlus_Android_v${VER}.apk"
+          ls -la BookPlus_Android_v${VER}.apk
+          sha256sum BookPlus_Android_v${VER}.apk
+      - name: Проверка APK
+        run: |
+          "$SDK_BT/aapt2" dump badging "BookPlus_Android_v${VER}.apk" | head -8
+          unzip -l "BookPlus_Android_v${VER}.apk" | grep -E "classes.dex|assets/index.html|AndroidManifest"
+      - name: Релиз
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="bookplus-android-v${VER}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "BookPlus_Android_v${VER}.apk" --clobber
+          else
+            gh release create "$TAG" "BookPlus_Android_v${VER}.apk" --title "Book Plus Android ${VER}" --notes "Book Plus Android ${VER}. APK подписан отладочным ключом."
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BookPlus_Android_v${{ env.VER }}
+          path: BookPlus_Android_v${{ env.VER }}.apk

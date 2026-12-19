@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Book+</title>
+<style>
+:root{--bg:#fdfbff;--sf:#eef0f9;--sf2:#e4e7f2;--on:#1b1b1f;--dim:#5c5f6b;--pr:#0b57d0;--onpr:#fff;--prc:#d3e3fd;--ok:#146c2e;--bad:#b3261e;--line:#c4c6d0;--chipOzon:#e6eeff;--chipOzonT:#0b5cff;--chipWB:#f8e5f6;--chipWBT:#9d1b92;--chipFlip:#fff0d0;--chipFlipT:#7a5200}
+@media (prefers-color-scheme:dark){:root{--bg:#121316;--sf:#1e2024;--sf2:#2a2d33;--on:#e3e2e6;--dim:#a9acb8;--pr:#a8c7fa;--onpr:#062e6f;--prc:#0842a0;--ok:#7bd88f;--bad:#f2b8b5;--line:#44474f;--chipOzon:#1a2b52;--chipOzonT:#a8c7fa;--chipWB:#4a1f47;--chipWBT:#f5b8f0;--chipFlip:#4a3a10;--chipFlipT:#f6d88a}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--on);font:16px/1.35 Roboto,"Segoe UI",system-ui,sans-serif}
+#app{display:flex;flex-direction:column;height:100%;max-width:760px;margin:0 auto}
+header{display:flex;align-items:center;gap:8px;padding:14px 16px 8px;min-height:58px}
+header h1{font-size:22px;font-weight:500;margin:0;flex:1}
+header button.ic{width:44px;height:44px;border-radius:22px;border:0;background:transparent;color:var(--on);font-size:22px}
+main{flex:1;overflow-y:auto;padding:0 16px 90px}
+nav{display:flex;background:var(--sf);padding:8px 8px 10px}
+nav button{flex:1;border:0;background:transparent;color:var(--dim);font-size:12px;padding:0;display:flex;flex-direction:column;align-items:center;gap:4px}
+nav button i{font-style:normal;width:64px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:20px}
+nav button.on{color:var(--on);font-weight:600}
+nav button.on i{background:var(--prc)}
+.chips{display:flex;gap:8px;margin:4px 0 10px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:transparent;color:var(--on);border-radius:8px;padding:6px 12px;font-size:14px}
+.chip.on{background:var(--prc);border-color:var(--prc);font-weight:600}
+.card{background:var(--sf);border-radius:16px;padding:14px;margin-bottom:10px}
+.card.tap:active{background:var(--sf2)}
+.row{display:flex;align-items:center;gap:10px}
+.sp{flex:1}
+.mk{font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px}
+.mk.Ozon{background:var(--chipOzon);color:var(--chipOzonT)}.mk.WB{background:var(--chipWB);color:var(--chipWBT)}.mk.Flip{background:var(--chipFlip);color:var(--chipFlipT)}
+.dim{color:var(--dim);font-size:13px}
+.bar{height:6px;background:var(--sf2);border-radius:3px;overflow:hidden;margin:8px 0 2px}
+.bar i{display:block;height:100%;background:var(--pr)}
+.btn{border:0;border-radius:20px;background:var(--pr);color:var(--onpr);font-size:15px;font-weight:600;padding:11px 22px}
+.btn.ghost{background:transparent;color:var(--pr);border:1px solid var(--line)}
+.btn[disabled]{opacity:.38}
+.book{display:flex;align-items:center;gap:12px;background:var(--sf);border-radius:14px;padding:10px 12px;margin-bottom:8px;border:2px solid transparent}
+.book.cur{border-color:var(--pr)}
+.cv{width:34px;height:48px;border-radius:4px;flex:none}
+.book b{display:block;font-size:15px}
+.shelf{text-align:right}.shelf b{font-size:17px}
+.mark{font-size:24px;width:28px;text-align:center;color:var(--dim)}.book.done .mark{color:var(--ok)}
+input[type=text],input[type=tel],input[type=search]{width:100%;font-size:18px;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--on)}
+input:focus{outline:2px solid var(--pr);border-color:transparent}
+label.f{display:block;margin:12px 0 4px;font-size:13px;color:var(--dim)}
+.msg{margin:10px 0;padding:10px 12px;border-radius:12px;font-weight:600}
+.msg.ok{background:rgba(20,108,46,.14);color:var(--ok)}.msg.bad{background:rgba(179,38,30,.14);color:var(--bad)}
+.banner{background:rgba(179,38,30,.14);color:var(--bad);padding:8px 16px;font-size:14px}
+.empty{text-align:center;color:var(--dim);padding:40px 0}
+h2{font-size:16px;margin:18px 0 8px}
+.bk{display:flex;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)}
+.bk .sp b{display:block}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+'use strict';
+/* ---------- данные: свои настройки и режим «без компьютера» ---------- */
+var LS = {
+  get: function (k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+var cfg = LS.get('bp_cfg', { mode: '', addr: '', code: '' });   // mode: '' (не настроено) | 'pc' | 'demo'
+var S = { tab: 'orders', filter: 'wait', orders: [], counts: {}, open: null, order: null, books: [], q: '', msg: null, err: '', busy: false };
+
+function parseCode(raw) {
+  var v = String(raw || '').trim();
+  if (!v) return '';
+  var d = /^\d+$/.test(v) ? v : ((v.match(/(\d{2,})/) || [])[1] || '');
+  if (!d) return v;
+  if (d.length >= 8) d = d.slice(0, -1);
+  return String(parseInt(d, 10));
+}
+function norm(s) { return String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim(); }
+var RU = 'йцукенгшщзхъфывапролджэячсмитьбю', EN = "qwertyuiop[]asdfghjkl;'zxcvbnm,.";
+function fixLayout(s) { return norm(s).split('').map(function (c) { var i = EN.indexOf(c); return i < 0 ? c : RU[i]; }).join(''); }
+function searchBooks(books, text, limit) {
+  var q = norm(text); if (!q) return [];
+  var vars = [q.split(' ')], f = fixLayout(text);
+  if (f !== q && !/^\d+$/.test(q)) vars.push(f.split(' '));
+  var res = [];
+  books.forEach(function (b) {
+    var hay = norm([b.code, b.author, b.title, b.place].join(' '));
+    for (var i = 0; i < vars.length; i++) {
+      if (vars[i].every(function (w) { return hay.indexOf(w) >= 0; })) {
+        var w0 = vars[i][0], rank = b.code === w0 ? 0 : norm(b.author).indexOf(w0) === 0 ? 1 : norm(b.title).indexOf(w0) === 0 ? 2 : 3;
+        res.push([rank, norm(b.author), norm(b.title), b]); break;
+      }
+    }
+  });
+  res.sort(function (a, b) { return a[0] - b[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0) || (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0); });
+  return res.slice(0, limit || 50).map(function (r) { return r[3]; });
+}
+
+/* ---------- тестовые данные (как в программе для Windows) ---------- */
+var DB = [['16601','Толстой Л. Н.','Война и мир. Том 1','К2-01',3500,'#a35d5d'],['16602','Пушкин А. С.','Капитанская дочка','К2-02',2500,'#7e9bb5'],['16603','Абай Кунанбаев','Слова назидания','К2-15',4500,'#c9a66b'],['16604','Толстой Л. Н.','Война и мир. Том 2','К2-01',3500,'#a35d5d'],['16605','Пушкин А. С.','Евгений Онегин','К2-02',2800,'#6b8e6b'],['16606','Ауэзов М. О.','Путь Абая. Том 1','К2-16',5200,'#8c6a4a'],['16607','Достоевский Ф. М.','Преступление и наказание','К3-04',3900,'#5d6b8c'],['16608','Достоевский Ф. М.','Идиот','К3-04',3600,'#7a5d8c'],['16609','Достоевский Ф. М.','Братья Карамазовы','К3-05',4200,'#4a5a6b'],['16610','Гоголь Н. В.','Мёртвые души','К3-07',2900,'#6b8e6b'],['16611','Гоголь Н. В.','Ревизор','К3-07',1900,'#b58a4a'],['16612','Чехов А. П.','Рассказы','К3-11',2600,'#7e9bb5'],['16613','Тургенев И. С.','Отцы и дети','К3-12',2400,'#8c5d6b'],['16614','Лермонтов М. Ю.','Герой нашего времени','К3-13',2300,'#5d8c8a'],['16615','Булгаков М. А.','Мастер и Маргарита','К4-01',4800,'#3f4a5e'],['16616','Пастернак Б. Л.','Доктор Живаго','К4-02',4100,'#8c7a5d'],['16617','Бунин И. А.','Тёмные аллеи','К4-03',2700,'#5e3f4a'],['16618','Горький М.','На дне','К4-05',1800,'#6b6b6b'],['16619','Шолохов М. А.','Тихий Дон. Том 1','К4-06',4400,'#a38a5d'],['16620','Островский А. Н.','Гроза','К4-08',1700,'#5d8c6b']].map(function (r) { return { code: r[0], author: r[1], title: r[2], place: r[3], price: r[4], cover: r[5] }; });
+var DEMO_ORD = [['Ozon','48213377-0142-1','09:12',['16603','16602','16601'],2,'wait'],['WB','3318452907','09:05',['16615'],0,'wait'],['Ozon','48213377-0139-1','08:47',['16607'],0,'wait'],['WB','3318440116','08:31',['16610'],0,'wait'],['Flip','Ф-2291','вчера',['16612','16614'],0,'wait'],['Ozon','48213377-0135-1','вчера',['16620'],0,'wait'],['Ozon','48213377-0131-1','вчера',['16618'],1,'packed'],['WB','3318430001','вчера',['16605','16604'],2,'packed'],['Flip','Ф-2280','вчера',['16606'],1,'packed']];
+function demoSeed() {
+  var id = 0, iid = 0, orders = DEMO_ORD.map(function (o) {
+    id++; return { id: id, market: o[0], number: o[1], created: o[2], status: o[5], items: o[3].map(function (c, i) {
+      var b = DB.filter(function (x) { return x.code === c; })[0]; iid++;
+      return { id: iid, code: c, author: b.author, title: b.title, place: b.place, price: b.price, cover: b.cover, packed: i < o[4] ? 1 : 0 };
+    }) };
+  });
+  return { orders: orders };
+}
+var demo = LS.get('bp_demo', null) || demoSeed();
+function demoSave() { LS.set('bp_demo', demo); }
+function sum(o) { var t = o.items.length, d = o.items.filter(function (i) { return i.packed; }).length; return { id: o.id, market: o.market, number: o.number, created: o.created, status: o.status, total: t, done: d, sum: o.items.reduce(function (a, i) { return a + i.price; }, 0) }; }
+
+/* ---------- связь: с программой на компьютере или тестовый режим ---------- */
+var pending = {}, seq = 0;
+window.__cb = function (id, status, text) { var p = pending[id]; if (!p) return; delete pending[id]; p(status, text); };
+function rawHttp(method, url, body) {
+  return new Promise(function (resolve) {
+    if (window.Native && Native.http) {
+      var id = 'r' + (++seq); pending[id] = function (st, tx) { resolve([st, tx]); };
+      Native.http(id, method, url, body ? JSON.stringify(body) : '');
+    } else {
+      fetch(url, { method: method, body: body ? JSON.stringify(body) : undefined })
+        .then(function (r) { return r.text().then(function (t) { resolve([r.status, t]); }); })
+        .catch(function (e) { resolve([0, String(e)]); });
+    }
+  });
+}
+function remote(method, path, body) {
+  var base = cfg.addr.replace(/\/+$/, ''); if (!/^https?:\/\//.test(base)) base = 'http://' + base;
+  var url = base + path + (path.indexOf('?') < 0 ? '?' : '&') + 'code=' + encodeURIComponent(cfg.code) + '&client=android';
+  return rawHttp(method, url, body).then(function (r) {
+    if (r[0] === 0) throw new Error('Нет связи с программой на компьютере');
+    var j; try { j = JSON.parse(r[1]); } catch (e) { throw new Error('Непонятный ответ программы'); }
+    if (r[0] === 403) throw new Error('Неверный код подключения');
+    return j;
+  });
+}
+var API = {
+  orders: function (st) {
+    if (cfg.mode === 'demo') return Promise.resolve({ ok: true, orders: demo.orders.filter(function (o) { return st === 'all' || o.status === st; }).map(sum), counts: cnt() });
+    return remote('GET', '/api/orders?status=' + st);
+  },
+  order: function (id) {
+    if (cfg.mode === 'demo') { var o = find(id); var r = sum(o); r.items = o.items; return Promise.resolve({ ok: true, order: r }); }
+    return remote('GET', '/api/orders/' + id);
+  },
+  mark: function (id, code) {
+    if (cfg.mode === 'demo') {
+      var o = find(id); if (o.status !== 'wait') return Promise.resolve({ ok: false, reason: 'closed' });
+      var todo = o.items.filter(function (i) { return i.code === code && !i.packed; })[0];
+      if (!todo) return Promise.resolve({ ok: false, reason: o.items.some(function (i) { return i.code === code; }) ? 'already' : 'not_in_order' });
+      todo.packed = 1; demoSave(); return Promise.resolve({ ok: true, done: sum(o).done, total: o.items.length });
+    }
+    return remote('POST', '/api/orders/' + id + '/mark', { code: code, by: 'android' });
+  },
+  item: function (id, item, packed) {
+    if (cfg.mode === 'demo') { find(id).items.forEach(function (i) { if (i.id === item) i.packed = packed ? 1 : 0; }); demoSave(); return Promise.resolve({ ok: true }); }
+    return remote('POST', '/api/orders/' + id + '/item', { item: item, packed: packed, by: 'android' });
+  },
+  finish: function (id) {
+    if (cfg.mode === 'demo') { var o = find(id), s = sum(o); if (s.done < s.total) return Promise.resolve({ ok: false, reason: 'not_all' }); o.status = 'packed'; demoSave(); return Promise.resolve({ ok: true }); }
+    return remote('POST', '/api/orders/' + id + '/finish', { by: 'android' });
+  },
+  books: function (q) {
+    if (cfg.mode === 'demo') return Promise.resolve({ ok: true, books: q.trim() ? searchBooks(DB, q, 50) : DB });
+    return remote('GET', '/api/books?q=' + encodeURIComponent(q));
+  }
+};
+function find(id) { return demo.orders.filter(function (o) { return o.id === id; })[0]; }
+function cnt() { var c = {}; demo.orders.forEach(function (o) { c[o.status] = (c[o.status] || 0) + 1; }); return c; }
+
+/* ---------- экраны ---------- */
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function bookWord(n) { var m = n % 100, k = n % 10; return n + ' ' + (m > 10 && m < 15 ? 'книг' : k === 1 ? 'книга' : k >= 2 && k <= 4 ? 'книги' : 'книг'); }
+var $app = document.getElementById('app');
+
+function render() {
+  if (!cfg.mode) return renderSetup();
+  var title = S.open ? '' : ({ orders: 'Заказы', books: 'Книги', settings: 'Настройки' })[S.tab];
+  var h = '<header>' + (S.open ? '<button class="ic" data-a="back" aria-label="Назад">←</button><h1>' + esc(S.order ? S.order.number : '') + '</h1>' : '<h1>' + title + '</h1>' + (S.tab === 'orders' ? '<button class="ic" data-a="reload" aria-label="Обновить">↻</button>' : '')) + '</header>';
+  var banner = S.err ? '<div class="banner">' + esc(S.err) + '</div>' : (cfg.mode === 'demo' ? '<div class="banner" style="background:var(--prc);color:var(--on)">Тестовый режим: данные выдуманные, компьютер не нужен</div>' : '');
+  var body = S.open ? orderView() : S.tab === 'orders' ? ordersView() : S.tab === 'books' ? booksView() : settingsView();
+  var nav = S.open ? '' : '<nav>' + [['orders', '▤', 'Заказы'], ['books', '☰', 'Книги'], ['settings', '⚙', 'Настройки']].map(function (t) { return '<button data-a="tab" data-t="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '"><i>' + t[1] + '</i>' + t[2] + '</button>'; }).join('') + '</nav>';
+  var keep = document.activeElement && document.activeElement.id, val = keep ? document.activeElement.value : '', pos = keep ? document.activeElement.selectionStart : 0;
+  $app.innerHTML = h + banner + '<main>' + body + '</main>' + nav;
+  if (keep) { var el = document.getElementById(keep); if (el) { el.value = val; el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} } }
+}
+function ordersView() {
+  var c = S.counts, f = S.filter;
+  var chips = '<div class="chips">' + [['wait', 'Ждут ' + (c.wait || 0)], ['packed', 'Упаковано ' + (c.packed || 0)], ['all', 'Все']].map(function (x) { return '<button class="chip ' + (f === x[0] ? 'on' : '') + '" data-a="filter" data-f="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+  if (!S.orders.length) return chips + '<div class="empty">' + (S.busy ? 'Загружаю…' : 'Здесь пока нет заказов') + '</div>';
+  return chips + S.orders.map(function (o) {
+    var pct = o.total ? Math.round(o.done * 100 / o.total) : 0;
+    return '<div class="card tap" data-a="open" data-id="' + o.id + '"><div class="row"><span class="mk ' + esc(o.market) + '">' + esc(o.market) + '</span><b style="font-size:17px">' + esc(o.number) + '</b><span class="sp"></span><span class="dim">' + esc(o.created) + '</span></div>' +
+      '<div class="row dim" style="margin-top:6px"><span>' + bookWord(o.total) + '</span><span class="sp"></span><span>' + (o.status === 'wait' ? 'собрано ' + o.done + ' из ' + o.total : o.status === 'packed' ? 'упакован' : 'отменён') + '</span></div>' +
+      (o.status === 'wait' ? '<div class="bar"><i style="width:' + pct + '%"></i></div>' : '') + '</div>';
+  }).join('');
+}
+function orderView() {
+  var o = S.order; if (!o) return '<div class="empty">Загружаю…</div>';
+  var cur = o.items.filter(function (i) { return !i.packed; })[0], wait = o.status === 'wait', all = o.done === o.total;
+  var pct = o.total ? Math.round(o.done * 100 / o.total) : 0;
+  return '<div class="row"><span class="mk ' + esc(o.market) + '">' + esc(o.market) + '</span><span class="dim">' + bookWord(o.total) + ' · ' + String(o.sum).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ₸</span><span class="sp"></span><b>Собрано ' + o.done + ' из ' + o.total + '</b></div><div class="bar"><i style="width:' + pct + '%"></i></div>' +
+    '<div style="margin-top:12px">' + o.items.map(function (i) {
+      return '<div class="book ' + (i.packed ? 'done ' : '') + (wait && i === cur ? 'cur' : '') + '" ' + (wait ? 'data-a="toggle" data-i="' + i.id + '" data-p="' + (i.packed ? 1 : 0) + '"' : '') + '><div class="cv" style="background:' + esc(i.cover || '#b8b8b8') + '"></div><div class="sp"><b>' + esc(i.title) + '</b><span class="dim">' + esc(i.author) + ' · номер ' + esc(i.code) + '</span></div><div class="shelf"><span class="dim">Полка</span><b>' + esc(i.place) + '</b></div><div class="mark">' + (i.packed ? '✔' : '○') + '</div></div>';
+    }).join('') + '</div>' +
+    (wait ? '<p class="dim">' + (cur ? 'Следующая: ' + esc(cur.author) + ' — «' + esc(cur.title) + '», полка ' + esc(cur.place) : 'Все книги пробиты') + '</p>' +
+      '<form data-a="scan"><input id="code" type="tel" inputmode="numeric" autocomplete="off" placeholder="Номер книги или штрихкод"><div style="height:10px"></div><div class="row"><button class="btn" type="submit">Пробить</button><button class="btn ghost" type="button" data-a="finish" ' + (all ? '' : 'disabled') + '>Упаковано</button></div></form>' : '<p class="dim">Заказ ' + (o.status === 'packed' ? 'упакован' : 'закрыт') + '</p>') +
+    (S.msg ? '<div class="msg ' + (S.msg[0] ? 'ok' : 'bad') + '">' + esc(S.msg[1]) + '</div>' : '');
+}
+function booksView() {
+  return '<input id="q" type="search" placeholder="Номер, автор или название" value="' + esc(S.q) + '">' + (S.books.length ? S.books.map(function (b) {
+    return '<div class="bk"><div class="cv" style="width:26px;height:38px;background:' + esc(b.cover || '#b8b8b8') + '"></div><div class="sp"><b>' + esc(b.title) + '</b><span class="dim">' + esc(b.author) + ' · номер ' + esc(b.code) + '</span></div><div class="shelf"><b>' + esc(b.place) + '</b><br><span class="dim">' + String(b.price).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ₸</span></div></div>';
+  }).join('') : '<div class="empty">Ничего не найдено</div>');
+}
+function settingsView() {
+  var ver = window.Native && Native.version ? Native.version() : '';
+  return '<div class="card"><b>' + (cfg.mode === 'demo' ? 'Тестовый режим' : 'Программа на компьютере') + '</b><p class="dim">' + (cfg.mode === 'demo' ? 'Вы смотрите выдуманные данные. Чтобы работать с настоящими заказами, подключитесь к Book Plus Windows.' : 'Адрес: ' + esc(cfg.addr) + '<br>Код: ' + esc(cfg.code) + '<br>' + (S.err ? '<span style="color:var(--bad)">' + esc(S.err) + '</span>' : 'Связь есть')) + '</p><button class="btn ghost" data-a="reset">' + (cfg.mode === 'demo' ? 'Подключиться к компьютеру' : 'Сменить подключение') + '</button></div>' +
+    (cfg.mode === 'demo' ? '<div class="card"><b>Тестовые данные</b><p class="dim">Вернуть заказы в первоначальный вид.</p><button class="btn ghost" data-a="demoreset">Сбросить</button></div>' : '') +
+    '<p class="dim">Book Plus Android ' + esc(ver) + '<br>Сканера штрихкодов с камерой пока нет: номер книги вводится вручную или сканером-«клавиатурой».</p>';
+}
+function renderSetup() {
+  $app.innerHTML = '<header><h1>Book+</h1></header><main><p class="dim">Подключитесь к программе Book Plus Windows на компьютере в той же сети Wi-Fi. Адрес и код показаны в её «Настройках → iPad для упаковки и телефон».</p>' +
+    '<form data-a="connect"><label class="f">Адрес программы</label><input id="addr" type="text" inputmode="url" autocomplete="off" placeholder="192.168.1.20:8765" value="' + esc(cfg.addr) + '"><label class="f">Код подключения</label><input id="pin" type="tel" inputmode="numeric" autocomplete="off" placeholder="4 цифры" value="' + esc(cfg.code) + '"><div style="height:14px"></div><button class="btn" type="submit">Подключиться</button></form>' +
+    (S.err ? '<div class="msg bad">' + esc(S.err) + '</div>' : '') + '<div style="height:18px"></div><button class="btn ghost" data-a="demo">Попробовать без компьютера</button></main>';
+}
+
+/* ---------- действия ---------- */
+function saveCfg() { LS.set('bp_cfg', cfg); }
+function fail(e) { S.err = e.message || String(e); S.busy = false; render(); }
+function load() {
+  if (!cfg.mode) return;
+  if (S.tab === 'orders' && !S.open) {
+    S.busy = true;
+    API.orders(S.filter).then(function (d) { S.orders = d.orders || []; S.counts = d.counts || {}; S.err = ''; S.busy = false; render(); }).catch(fail);
+  } else if (S.open) {
+    API.order(S.open).then(function (d) { S.order = d.order; S.err = ''; render(); }).catch(fail);
+  } else if (S.tab === 'books') {
+    API.books(S.q).then(function (d) { S.books = d.books || []; S.err = ''; render(); }).catch(fail);
+  } else render();
+}
+document.addEventListener('click', function (e) {
+  var t = e.target.closest('[data-a]'); if (!t) return;
+  var a = t.getAttribute('data-a');
+  if (a === 'tab') { S.tab = t.getAttribute('data-t'); S.open = null; S.order = null; S.msg = null; render(); load(); }
+  else if (a === 'filter') { S.filter = t.getAttribute('data-f'); load(); }
+  else if (a === 'reload') load();
+  else if (a === 'open') { S.open = parseInt(t.getAttribute('data-id'), 10); S.order = null; S.msg = null; render(); load(); }
+  else if (a === 'back') goBack();
+  else if (a === 'toggle') { var id = S.open; API.item(id, parseInt(t.getAttribute('data-i'), 10), t.getAttribute('data-p') !== '1').then(load).catch(fail); }
+  else if (a === 'finish') { API.finish(S.open).then(function (r) { if (r.ok) { goBack(); } else { S.msg = [false, 'Сначала пробейте все книги']; render(); } }).catch(fail); }
+  else if (a === 'demo') { cfg = { mode: 'demo', addr: '', code: '' }; saveCfg(); S.err = ''; render(); load(); }
+  else if (a === 'reset') { cfg.mode = ''; S.err = ''; saveCfg(); render(); }
+  else if (a === 'demoreset') { demo = demoSeed(); demoSave(); load(); }
+});
+document.addEventListener('submit', function (e) {
+  var f = e.target.closest('[data-a]'); if (!f) return; e.preventDefault();
+  var a = f.getAttribute('data-a');
+  if (a === 'scan') {
+    var inp = document.getElementById('code'), code = parseCode(inp.value); inp.value = '';
+    if (!code) return;
+    API.mark(S.open, code).then(function (r) {
+      if (r.ok) S.msg = [true, 'Пробита книга ' + code]; else S.msg = [false, r.reason === 'already' ? 'Книга ' + code + ' уже пробита' : r.reason === 'closed' ? 'Заказ уже закрыт' : 'Книги ' + code + ' нет в этом заказе'];
+      S.err = ''; return API.order(S.open);
+    }).then(function (d) { S.order = d.order; render(); var i = document.getElementById('code'); if (i) i.focus(); }).catch(fail);
+  } else if (a === 'connect') {
+    cfg = { mode: 'pc', addr: document.getElementById('addr').value.trim(), code: document.getElementById('pin').value.trim() };
+    if (!cfg.addr) { cfg.mode = ''; S.err = 'Введите адрес программы'; return render(); }
+    S.err = '';
+    remote('GET', '/api/ping').then(function (r) { if (!r.ok) throw new Error('Программа не ответила'); saveCfg(); S.tab = 'orders'; render(); load(); })
+      .catch(function (er) { cfg.mode = ''; S.err = er.message; render(); });
+  }
+});
+document.addEventListener('input', function (e) {
+  if (e.target.id === 'q') { S.q = e.target.value; clearTimeout(window.__qt); window.__qt = setTimeout(function () { API.books(S.q).then(function (d) { S.books = d.books || []; render(); }).catch(fail); }, 200); }
+});
+function goBack() { S.open = null; S.order = null; S.msg = null; render(); load(); }
+window.__back = function () { if (S.open) { goBack(); return true; } if (S.tab !== 'orders' && cfg.mode) { S.tab = 'orders'; render(); load(); return true; } return false; };
+setInterval(function () { if (cfg.mode === 'pc' && !document.hidden && (S.open || (S.tab === 'orders')) && document.activeElement && document.activeElement.id !== 'code') load(); }, 6000);
+render(); load();
+</script>
+</body>
+</html>

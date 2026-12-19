@@ -7,7 +7,7 @@ DEFAULTS = {
     "server_on": True,
     "server_port": 8765,
     "server_code": "",          # код подключения для iPad и телефона
-    "send_covers": False,
+    "send_covers": True,
     "ozon_client_id": "", "ozon_api_key": "", "wb_token": "",
     "flip_sheet_url": "",
     "demo": True,               # тестовые данные, пока не подключены площадки

@@ -441,7 +441,7 @@ class MainWindow(QMainWindow):
         b.clicked.connect(self._new_code)
         row.addWidget(b)
         cv.addLayout(row)
-        self.cb_covers = QCheckBox("Отправлять цвет обложки (картинок книг пока нет)")
+        self.cb_covers = QCheckBox("Отправлять цвет обложки на iPad и телефон (картинок книг пока нет)")
         self.cb_covers.setChecked(bool(self.settings["send_covers"]))
         self.cb_covers.toggled.connect(lambda on: self.settings.set("send_covers", bool(on)))
         cv.addWidget(self.cb_covers)
