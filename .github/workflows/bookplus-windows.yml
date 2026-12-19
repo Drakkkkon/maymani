@@ -43,9 +43,9 @@ jobs:
       - name: Сборка exe
         working-directory: bookplus/windows
         run: |
-          pyinstaller --onefile --noconsole --noupx --name BookPlus \
+          pyinstaller --onefile --noconsole --noupx --name BookPlus --collect-submodules bookplus \
             --exclude-module PySide6.QtQuick --exclude-module PySide6.QtQml --exclude-module PySide6.QtNetwork \
-            --exclude-module PySide6.QtPdf --exclude-module PySide6.QtSvg --exclude-module tkinter \
+            --exclude-module PySide6.QtPdf --exclude-module tkinter \
             run_bookplus.py
           ls -la dist
       - name: Проверка exe — запускается и проходит самопроверку

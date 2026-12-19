@@ -53,6 +53,14 @@ class BookPlusServer:
                 self.end_headers()
                 self.wfile.write(body)
 
+            def _html(self, text):
+                body = text.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
             def _auth(self, q):
                 code = (q.get("code") or [self.headers.get("X-Code", "")])[0]
                 if str(code) != str(srv.settings["server_code"]):
@@ -69,11 +77,19 @@ class BookPlusServer:
                     return
                 parts = [p for p in u.path.split("/") if p]
                 st = srv.store
+                if len(parts) == 2 and parts[0] == "list":
+                    from . import mobile
+                    if parts[1] == "picking":
+                        return self._html(mobile.picking_html(st))
+                    if parts[1] == "shelves":
+                        return self._html(mobile.shelves_html(st, (q.get("q") or [""])[0]))
                 if parts == ["api", "ping"]:
-                    return self._send(200, {"ok": True, "app": "Book Plus Windows", "version": __version__, "counts": st.counts()})
+                    return self._send(200, {"ok": True, "app": "Book Plus Windows", "version": __version__, "counts": st.counts("market")})
                 if parts == ["api", "orders"]:
                     status = (q.get("status") or ["wait"])[0]
-                    return self._send(200, {"ok": True, "orders": st.orders(status), "counts": st.counts()})
+                    group = (q.get("group") or ["market"])[0]       # market (по умолчанию), shop или all
+                    group = None if group == "all" else group
+                    return self._send(200, {"ok": True, "orders": st.orders(status, group), "counts": st.counts(group)})
                 if len(parts) == 3 and parts[:2] == ["api", "orders"]:
                     o = st.order(int(parts[2]))
                     if o and not srv.settings["send_covers"]:

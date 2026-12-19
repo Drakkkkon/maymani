@@ -28,7 +28,7 @@ check(parse_book_code(" 016601 ") == "16601", "лишние пробелы и н
 st = Store()
 st.seed_demo()
 check(st.book_count() == 20, "20 тестовых книг")
-c = st.counts()
+c = st.counts("market")
 check(c.get("wait") == 6 and c.get("packed") == 3, f"заказы {c}")
 
 # --- поиск
@@ -52,7 +52,7 @@ check(not st.finish_order(first["id"])["ok"], "нельзя упаковать, 
 r = st.mark_code(first["id"], book_barcode("16601"))
 check(r["ok"] and r["done"] == 3, "пробита по штрихкоду")
 check(st.finish_order(first["id"])["ok"], "заказ упакован")
-check(st.counts().get("wait") == 5, "ждущих стало 5")
+check(st.counts("market").get("wait") == 5, "ждущих стало 5")
 check(st.find_order_with_code("16615") != [], "подсказка, в каком заказе книга")
 
 # --- сервер для iPad и телефона
@@ -108,5 +108,32 @@ o = st.order(o["id"])
 check(o["done"] == 1 and o["total"] == 3, "повторное получение заказов не стирает отметки")
 st.replace_market_orders("Ozon", [])
 check(st.order(o["id"])["status"] == "cancelled", "пропавший с площадки заказ помечается отменённым")
+
+# --- версия 0.2: новые разделы (хранилище)
+st2 = Store()
+st2.seed_demo()
+check(st2.count("workers") == 3 and st2.unread_messages() == 2, "тестовые данные разделов на месте")
+check(st2.counts("shop") == {"wait": 2} and st2.counts("market") == {"packed": 3, "wait": 6}, "заказы маркетов и магазина считаются отдельно")
+sid, total = st2.sell(["16601", "16602"], "Наличные", "Клиент")
+check(total == 6000 and st2.get_book("16601")["qty"] == 0 and st2.count("sale_items", "sale_id=?", (sid,)) == 2, "продажа списывает книги")
+check(st2.move_book("16603", "К9-01") and st2.get_book("16603")["place"] == "К9-01" and st2.count("stock_moves") == 1, "перемещение пишется в журнал")
+i = st2.save("inv_sessions", {"shelf": "К3-04", "started": "2026-12-19T10:00:00"})
+st2.save("inv_scans", {"session_id": i, "code": "16607"})
+st2.save("inv_scans", {"session_id": i, "code": "16610"})
+rep = st2.inv_report(i)
+check([b["code"] for b in rep["found"]] == ["16607"] and [b["code"] for b in rep["missing"]] == ["16608"] and [b["code"] for b in rep["extra"]] == ["16610"], "отчёт инвентаризации")
+check(st2.next_book_code() == "16621", "следующий номер книги")
+st2.save_book({"code": "20000", "title": "Сам", "price": 100})
+check(st2.get_book("20000")["place"] == "" and st2.get_book("20000")["qty"] == 1, "новая книга получает пустые поля")
+st2.clear_demo()
+check(st2.count("workers") == 0 and st2.book_count() == 1 and st2.counts() == {}, "тестовые данные убираются целиком, своя книга остаётся")
+try:
+    st2.rows("sqlite_master")
+    check(False, "чужие таблицы закрыты")
+except AssertionError:
+    check(True, "чужие таблицы закрыты")
+from bookplus import labels, catalog, sitegen
+check(len(labels.ean13_bits("4006381333931")) == 95 and labels.ean13_bits("4006381333931").startswith("101"), "EAN-13: 95 модулей")
+check(len(labels.code128_bits("P0001")) == 11 * 7 + 13, "CODE128: длина")
 
 print(f"Все проверки пройдены: {ok}")

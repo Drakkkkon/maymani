@@ -11,6 +11,13 @@ DEFAULTS = {
     "ozon_client_id": "", "ozon_api_key": "", "wb_token": "",
     "flip_sheet_url": "",
     "demo": True,               # тестовые данные, пока не подключены площадки
+    "workplace": "Офис",        # Офис | Касса | Склад | Товаровед | Фото
+    "ui_scale": 100,            # размер интерфейса, %
+    "google_file": "",          # файл доступа сервисного аккаунта Google
+    "telegram_token": "", "telegram_chat": "",
+    "ollama_url": "http://127.0.0.1:11434", "ollama_model": "",
+    "site_url": "", "site_folder": "",
+    "sotnya_start": 16601, "sotnya_size": 100,
 }
 
 
