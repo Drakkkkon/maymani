@@ -1,0 +1,4 @@
+Resources/data/
+*.ipa
+*.deb
+build/
