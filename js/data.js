@@ -1,7 +1,7 @@
 // Данные сайта «Мое_Сайты»: программы, версии, журналы. Архивы лежат в ветке archives этого же репозитория (кнопки «Скачать» ведут туда).
 window.HUB ={
  "title": "Мое_Сайты",
- "version": "2.92.0",
+ "version": "2.93.0",
  "date": "2026-12-19",
  "driveFolder": {
   "name": "МайМани",
@@ -14409,7 +14409,125 @@ window.HUB ={
      "sha256": "b266596a8ac350118d7007566b791ddccb10661e29462b702712e1b742c0d2d5"
     }
    ]
-  }
+  },
+ {
+  "id": "bookplus",
+  "name": "Book+",
+  "page": "bookplus.html",
+  "icon": "icons/bookplus.svg",
+  "blurb": "Программа для магазина подержанных книг: заказы Ozon, Wildberries и Flip, поиск по каталогу, отметка собранных книг. Три версии: Book Plus Windows (главная), Book Plus Android и Book Plus Classic (iPad 1, 2010). Пока есть только макеты.",
+  "siteBlurb": "Заказы Ozon, Wildberries, Flip и каталог книг: Windows, Android, iPad 1.",
+  "groups": {
+   "win": "Book Plus Windows (компьютер)",
+   "android": "Book Plus Android (телефон)",
+   "classic": "Book Plus Classic (iPad 1, 2010)"
+  },
+  "versions": [
+   {
+    "v": "0.0.1-design",
+    "name": "Макет окна для Windows 11",
+    "date": "2026-12-19",
+    "time": "07:30",
+    "group": "win",
+    "kind": "proj",
+    "flag": "Только макет",
+    "items": [
+     "Book Plus Windows — главная программа: получает заказы Ozon, Wildberries и Flip, ищет книги в каталоге, показывает заказ и отмечает собранные книги, печатает наклейки",
+     "Основная тема — Fluent (Windows 11), вторая — Windows Aero; переключаются в настройках",
+     "В «Настройках» отдельный раздел «iPad для упаковки»: подключён ли iPad, какие данные туда уходят и что возвращается",
+     "В макете 20 выдуманных книг; настоящий каталог (Excel и облако) подключим позже",
+     "Ключи Ozon и Wildberries понадобятся, когда будем делать настоящую программу"
+    ],
+    "shots": [
+     {
+      "src": "shots/bookplus-win-0.0.1-orders.jpg",
+      "cap": "Заказы маркетов, тема Fluent (рисунок)"
+     },
+     {
+      "src": "shots/bookplus-win-0.0.1-aero.jpg",
+      "cap": "Те же заказы, тема Windows Aero (рисунок)"
+     },
+     {
+      "src": "shots/bookplus-win-0.0.1-ipad.jpg",
+      "cap": "Настройки: подключение iPad (рисунок)"
+     }
+    ],
+    "warn": "Это только рисунки: самой программы пока нет. В архиве картинки (PNG) и страницы (HTML), данные в них тестовые.",
+    "file": "BookPlus_Win_design_v0.0.1.zip",
+    "path": "bookplus/BookPlus_Win_design_v0.0.1.zip",
+    "size": 1284196,
+    "sha256": "5abecbc76278b426e05fa9c4eae756d6a0a46fc73bb5539cf13c5c0a78fb2975"
+   },
+   {
+    "v": "0.0.1-design",
+    "name": "Макет приложения для телефона",
+    "date": "2026-12-19",
+    "time": "07:30",
+    "group": "android",
+    "kind": "proj",
+    "flag": "Только макет",
+    "items": [
+     "Book Plus Android — всё встроено в телефон: заказы, книги, контент, площадки и остальные разделы",
+     "Material 3, светлая и тёмная темы; внизу меню «Заказы, Книги, Контент, Площадки, Ещё» и кнопка «Скан»",
+     "Камера телефона сканирует штрихкод книги и отмечает её в заказе",
+     "В макете 20 выдуманных книг; каталог подключим позже"
+    ],
+    "shots": [
+     {
+      "src": "shots/bookplus-android-0.0.1-orders.jpg",
+      "cap": "Заказы (рисунок)"
+     },
+     {
+      "src": "shots/bookplus-android-0.0.1-scan.jpg",
+      "cap": "Сканер штрихкода (рисунок)"
+     },
+     {
+      "src": "shots/bookplus-android-0.0.1-dark.jpg",
+      "cap": "Тёмная тема (рисунок)"
+     }
+    ],
+    "warn": "Это только рисунки: самой программы пока нет. В архиве картинки (PNG) и страницы (HTML), данные в них тестовые.",
+    "file": "BookPlus_Android_design_v0.0.1.zip",
+    "path": "bookplus/BookPlus_Android_design_v0.0.1.zip",
+    "size": 744568,
+    "sha256": "4412ab7e45bbfb0acda9bd1fb72b2ad55ab9a545b99d2e7d63f4ffad4b59620b"
+   },
+   {
+    "v": "0.0.1-design",
+    "name": "Макет приложения для iPad 1",
+    "date": "2026-12-19",
+    "time": "07:30",
+    "group": "classic",
+    "kind": "proj",
+    "flag": "Только макет",
+    "items": [
+     "Book Plus Classic — родное приложение для iPad 1 (2010, iOS 5.1.1, с джейлбрейком) на подставке в упаковочной",
+     "Получает заказы от программы на компьютере по Wi-Fi; вместо сканера поле «Найти книгу по номеру», кнопка «Пробить» отмечает книгу, отметка уходит обратно на компьютер",
+     "Сам в интернет не ходит: старый iPad не умеет современное шифрование, всё идёт через Book Plus Windows",
+     "Нарисовано в стиле iOS 5: полоски, переключатели, окна-предупреждения и клавиатура как в оригинале"
+    ],
+    "shots": [
+     {
+      "src": "shots/bookplus-classic-0.0.1-orders.jpg",
+      "cap": "Заказы (рисунок)"
+     },
+     {
+      "src": "shots/bookplus-classic-0.0.1-search.jpg",
+      "cap": "Поиск книги по номеру (рисунок)"
+     },
+     {
+      "src": "shots/bookplus-classic-0.0.1-wrong.jpg",
+      "cap": "Предупреждение: этой книги нет в заказе (рисунок)"
+     }
+    ],
+    "warn": "Это только рисунки: самой программы пока нет. В архиве картинки (PNG) и страницы (HTML), данные в них тестовые.",
+    "file": "BookPlus_Classic_design_v0.0.1.zip",
+    "path": "bookplus/BookPlus_Classic_design_v0.0.1.zip",
+    "size": 1709595,
+    "sha256": "73887c4c27b947c426839b78e3daa587bdf6f5df21c0a0273acd7b6305e5df16"
+   }
+  ]
+ }
  ],
  "archives": {
   "base": "https://github.com/Drakkkkon/maymani/raw/archives/",
