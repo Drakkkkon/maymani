@@ -1,6 +1,7 @@
 #import "MRPanels.h"
 #import "MRCatalog.h"
 #import "MRLibrary.h"
+#import "MRGamepad.h"
 #import "MRWifi.h"
 
 static NSString *SizeText(long long b) {
@@ -122,7 +123,7 @@ static NSString *HelpPsx(void) {
 - (id)init { return [super initWithStyle:UITableViewStyleGrouped]; }
 - (void)viewDidLoad { [super viewDidLoad]; self.title = @"Настройки"; }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return 5; }
-- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return s == 0 ? 2 : (s == 1 ? 4 : (s == 2 ? 1 : (s == 3 ? 3 : 3))); }
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return s == 0 ? 3 : (s == 1 ? 4 : (s == 2 ? 1 : (s == 3 ? 3 : 3))); }
 - (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s {
     return s == 0 ? @"Игры" : (s == 1 ? @"Игра" : (s == 2 ? @"Экранные кнопки" : (s == 3 ? @"Справка" : @"О программе")));
 }
@@ -138,7 +139,7 @@ static NSString *HelpPsx(void) {
     if (ip.section == 0) {
         c.selectionStyle = UITableViewCellSelectionStyleBlue;
         c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-        c.textLabel.text = ip.row == 0 ? @"Загрузка игр по Wi-Fi" : @"Что видит программа (проверка игр)";
+        c.textLabel.text = ip.row == 0 ? @"Загрузка игр по Wi-Fi" : ip.row == 1 ? @"Геймпад" : @"Что видит программа (проверка игр)";
     } else if (ip.section == 1) {
         NSArray *n = [NSArray arrayWithObjects:@"Звук", @"Сглаживание картинки", @"Показывать кнопки", @"Громкость", nil];
         c.textLabel.text = [n objectAtIndex:ip.row];
@@ -177,10 +178,12 @@ static NSString *HelpPsx(void) {
     [t deselectRowAtIndexPath:ip animated:YES];
     if (ip.section == 0) {
         if (ip.row == 0) [self.navigationController pushViewController:[[MRWifiController alloc] init] animated:YES];
+        else if (ip.row == 1) [self.navigationController pushViewController:[[MRGamepadController alloc] init] animated:YES];
         else [self.navigationController pushViewController:[[MRTextController alloc] initWithTitle:@"Что видит программа" text:[MRLibrary diagnosticText]] animated:YES];
         return;
     }
     if (ip.section != 3) return;
+    if (ip.row == 1) { [self.navigationController pushViewController:[[MRGamepadController alloc] init] animated:YES]; return; }
     NSString *title = ip.row == 0 ? @"Игры и BIOS" : ip.row == 1 ? @"Геймпад" : @"PlayStation";
     NSString *txt = ip.row == 0 ? HelpGames() : ip.row == 1 ? HelpPad() : HelpPsx();
     [self.navigationController pushViewController:[[MRTextController alloc] initWithTitle:title text:txt] animated:YES];
