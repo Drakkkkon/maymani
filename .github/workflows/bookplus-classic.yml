@@ -21,7 +21,7 @@ jobs:
       - name: Пакеты
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q clang cmake ninja-build make libssl-dev libblocksruntime-dev libdispatch-dev liblzma-dev libxml2-dev uuid-dev zlib1g-dev python3 dpkg-dev zip git
+          sudo apt-get install -y -q clang cmake ninja-build make libssl-dev libblocksruntime-dev liblzma-dev libxml2-dev uuid-dev zlib1g-dev python3 dpkg-dev zip git
       - name: Кэш линкера
         id: tc
         uses: actions/cache/restore@v4
