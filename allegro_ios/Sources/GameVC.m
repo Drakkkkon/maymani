@@ -503,8 +503,8 @@ static void PlaceBand(CALayer *l, int k0, CGFloat y0, int k1, CGFloat y1, CGFloa
                 CGPointMake(x0 + halfLane * s0, y0), CGPointMake(x0 - halfLane * s0, y0));
 }
 
-static const CGFloat kWhiteHalf = kLaneW * 0.56, kWhiteH = 54.0;
-static const CGFloat kOrangeHalf = kLaneW * 0.78, kOrangeH = 112.0, kOrangeBelow = 0.2, kOrangeVis = 0.62;
+static const CGFloat kWhiteHalf = 78.5, kWhiteH = 29.6;                       // как в Pianista: плитка ≈16% ширины поля, высота ≈3%
+static const CGFloat kOrangeHalf = 87.0, kOrangeH = 49.7, kOrangeBelow = 0.2, kOrangeVis = 0.62;
 
 - (void)refreshHUD {
     AGStats s = engine ? engine->st : (AGStats){0};
