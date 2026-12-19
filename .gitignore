@@ -12,3 +12,5 @@ archives/
 windows-app/app/assets/data.js
 __pycache__/
 *.pyc
+
+!bookplus/android/debug.jks
