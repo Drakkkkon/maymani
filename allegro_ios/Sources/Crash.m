@@ -10,6 +10,8 @@
 static char gRunPath[1024], gCrashPath[1024], gBuf[400];
 static int gTrack, gDiff, gSpeed, gWarn;
 static double gLastWrite;
+static char gHistPath[1024], gHist[700];
+static int gOpen;
 
 static unsigned long ResMB(void) {
     struct task_basic_info i; mach_msg_type_number_t c = TASK_BASIC_INFO_COUNT;
@@ -48,6 +50,8 @@ void AGCrashInstall(void) {
     NSString *d = [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES) objectAtIndex:0];
     strlcpy(gRunPath, [[d stringByAppendingPathComponent:@"allegro_run.txt"] fileSystemRepresentation], sizeof(gRunPath));
     strlcpy(gCrashPath, [[d stringByAppendingPathComponent:@"allegro_crash.txt"] fileSystemRepresentation], sizeof(gCrashPath));
+    strlcpy(gHistPath, [[d stringByAppendingPathComponent:@"allegro_hist.txt"] fileSystemRepresentation], sizeof(gHistPath));
+    { int fd = open(gHistPath, O_RDONLY); if (fd >= 0) { ssize_t n = read(fd, gHist, sizeof(gHist) - 1); gHist[n > 0 ? n : 0] = 0; close(fd); } }
     NSSetUncaughtExceptionHandler(&Exc);
     int sigs[] = {SIGSEGV, SIGBUS, SIGABRT, SIGILL, SIGFPE, SIGTRAP};
     for (int i = 0; i < 6; i++) signal(sigs[i], Sig);
@@ -57,7 +61,19 @@ static void Compose(double clock, int done, int total) {
     snprintf(gBuf, sizeof(gBuf), "пьеса %d, сложность %d, скорость %d, время %.1f с, нот пройдено %d из %d, память приложения %lu МБ, свободно %lu МБ, предупреждений о памяти %d",
              gTrack, gDiff, gSpeed, clock, done, total, ResMB(), FreeMB(), gWarn);
 }
+static void HistAdd(const char *s) {
+    size_t l = strlen(gHist), n = strlen(s);
+    if (l + n >= sizeof(gHist) - 1) {
+        size_t cut = l + n - (sizeof(gHist) - 1) + 120;
+        if (cut > l) cut = l;
+        memmove(gHist, gHist + cut, l - cut + 1);
+        l -= cut;
+    }
+    memcpy(gHist + l, s, n + 1);
+    WriteFile(gHistPath, gHist);
+}
 void AGRunBegin(int track, int diff, int speed) {
+    char h[64]; snprintf(h, sizeof(h), ">%d:%luМБ ", track, ResMB()); HistAdd(h); gOpen = 1;
     gTrack = track; gDiff = diff; gSpeed = speed; gWarn = 0; gLastWrite = 0;
     Compose(-1, 0, 0);
     WriteFile(gRunPath, gBuf);
@@ -68,7 +84,10 @@ void AGRunTick(double clock, int done, int total) {
     Compose(clock, done, total);
     WriteFile(gRunPath, gBuf);
 }
-void AGRunEnd(void) { if (gRunPath[0]) unlink(gRunPath); }
+void AGRunEnd(void) {
+    if (gOpen) { char h[40]; snprintf(h, sizeof(h), "<%luМБ\n", ResMB()); HistAdd(h); gOpen = 0; }
+    if (gRunPath[0]) unlink(gRunPath);
+}
 void AGMemoryWarning(void) { gWarn++; }
 
 NSString *AGCrashReport(void) {
@@ -78,6 +97,7 @@ NSString *AGCrashReport(void) {
     [fm removeItemAtPath:[NSString stringWithUTF8String:gCrashPath] error:nil];
     [fm removeItemAtPath:[NSString stringWithUTF8String:gRunPath] error:nil];
     if ([crash length]) return crash;
-    if ([run length]) return [NSString stringWithFormat:@"Система закрыла приложение без сигнала (обычно нехватка памяти).\nПоследнее состояние: %@", run];
+    NSString *hist = gHist[0] ? [NSString stringWithFormat:@"\nИстория (> старт, < конец, МБ):\n%@", [NSString stringWithUTF8String:gHist]] : @"";
+    if ([run length]) return [NSString stringWithFormat:@"Система закрыла приложение без сигнала (обычно нехватка памяти).\nПоследнее состояние: %@%@", run, hist];
     return nil;
 }

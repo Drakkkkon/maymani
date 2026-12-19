@@ -57,6 +57,7 @@ static UIImage *GFX(NSString *name) {
     }
     return self;
 }
+- (void)dealloc { if (img) CGImageRelease(img); }
 - (void)begin { used = 0; }
 - (CALayer *)next {
     CALayer *l;
@@ -519,7 +520,9 @@ static const CGFloat kOrangeHalf = kLaneW * 0.585, kOrangeH = 86.0;
         float acc = (s.p + s.gt * 0.8f + s.g * 0.6f) / done;
         stars = acc >= 0.95f ? 5 : (acc >= 0.85f ? 4 : (acc >= 0.70f ? 3 : (acc >= 0.50f ? 2 : 1)));
     }
-    for (int i = 0; i < 5; i++) starView[i].image = AGStar(36, i < stars);
+    static UIImage *sOn, *sOff;
+    if (!sOn) { sOn = AGStar(36, YES); sOff = AGStar(36, NO); }
+    for (int i = 0; i < 5; i++) starView[i].image = i < stars ? sOn : sOff;
 }
 
 - (void)renderAt:(float)ct dt:(float)dt {
