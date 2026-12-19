@@ -1,0 +1,119 @@
+name: Мое_ретро (iPad 1)
+
+# Кросс-сборка ретро-эмулятора для iPad 1 (iOS 5.1.1, armv7) на Linux: clang + ld64 из cctools-port (с libtapi) + SDK из theos/sdks.
+# Ядра libretro скачиваются с buildbot.libretro.com и проверяются (armv7, iOS не новее 5.0).
+# Результат: .ipa и .deb, релиз retro-v<версия>.
+on:
+  push:
+    branches: [main]
+    paths: ['retro/ios/**', '.github/workflows/retro-ipad.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: retro
+      - name: Пакеты
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q clang cmake ninja-build make libssl-dev libblocksruntime-dev liblzma-dev libxml2-dev uuid-dev zlib1g-dev python3 dpkg-dev zip git
+      - name: Кэш линкера
+        id: tc
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/tc
+          key: ios-ld64-v2
+          restore-keys: ios-tapi-v1
+      - name: Собрать libtapi (один раз)
+        if: steps.tc.outputs.cache-matched-key == ''
+        run: |
+          set -e
+          cd /tmp
+          git clone --depth 1 https://github.com/tpoechtrager/apple-libtapi.git
+          (cd apple-libtapi && INSTALLPREFIX=$HOME/tc ./build.sh && ./install.sh)
+      - name: Сохранить libtapi
+        if: steps.tc.outputs.cache-matched-key == ''
+        uses: actions/cache/save@v4
+        with:
+          path: ~/tc
+          key: ios-tapi-v1
+      - name: Собрать ld64 (один раз)
+        if: steps.tc.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          cd /tmp
+          if ! sudo apt-get install -y -q libdispatch-dev; then
+            git clone --depth 1 https://github.com/swiftlang/swift-corelibs-libdispatch.git
+            cmake -S swift-corelibs-libdispatch -B ldbuild -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DBUILD_TESTING=OFF -DENABLE_SWIFT=OFF -DCMAKE_INSTALL_PREFIX=$HOME/tc
+            cmake --build ldbuild && cmake --install ldbuild
+          fi
+          export CPPFLAGS="-I$HOME/tc/include" LDFLAGS="-L$HOME/tc/lib -Wl,-rpath,$HOME/tc/lib"
+          export LD_LIBRARY_PATH=$HOME/tc/lib:${LD_LIBRARY_PATH:-}
+          git clone --depth 1 https://github.com/tpoechtrager/cctools-port.git
+          cd cctools-port/cctools
+          ./configure --prefix=$HOME/tc --target=arm-apple-darwin11 --with-libtapi=$HOME/tc
+          make -j"$(nproc)"
+          make install
+          ls $HOME/tc/bin
+      - name: Сохранить ld64
+        if: steps.tc.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/tc
+          key: ios-ld64-v2
+      - name: SDK iOS
+        run: |
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git /tmp/sdks
+          (cd /tmp/sdks && git sparse-checkout set iPhoneOS9.3.sdk)
+          # в SDK нет описания liblaunch, а libSystem на него ссылается: убираем ссылку (мы линкуем с flat_namespace)
+          sed -i 's# /usr/lib/system/liblaunch.dylib,##' /tmp/sdks/iPhoneOS9.3.sdk/usr/lib/libSystem.tbd
+      - name: Кэш ядер
+        uses: actions/cache@v4
+        with:
+          path: ~/corecache
+          key: retro-cores-v1-${{ hashFiles('retro/ios/cores/catalog.json') }}
+      - name: Сборка
+        run: |
+          export LD_LIBRARY_PATH=$HOME/tc/lib:${LD_LIBRARY_PATH:-}
+          VER="$(tr -d '\r\n ' < retro/ios/VERSION)"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          CORECACHE=$HOME/corecache SDK=/tmp/sdks/iPhoneOS9.3.sdk LD64=$HOME/tc/bin/arm-apple-darwin11-ld bash retro/ios/build.sh
+          cd retro/ios/build
+          cp MoeRetro_ipad1_v${VER}.ipa MoeRetro_ipad1_v${VER}.deb "$GITHUB_WORKSPACE/"
+          cd "$GITHUB_WORKSPACE"
+          ls -la MoeRetro_ipad1_v${VER}.*
+          file retro/ios/build/MoeRetro.app/MoeRetro
+          ls retro/ios/build/MoeRetro.app/Cores | wc -l
+          unzip -l MoeRetro_ipad1_v${VER}.ipa | tail -3
+          dpkg-deb -I MoeRetro_ipad1_v${VER}.deb | head -8
+      - name: Сведения о файлах
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os
+          ver = os.environ["VER"]
+          cores = json.load(open("retro/ios/build/MoeRetro.app/Cores/cores.json", encoding="utf-8"))["cores"]
+          info = {"version": ver, "cores": [c["id"] for c in cores], "coreCount": len(cores), "coreBytes": sum(c["bytes"] for c in cores), "files": {}}
+          for n in ("MoeRetro_ipad1_v%s.ipa" % ver, "MoeRetro_ipad1_v%s.deb" % ver):
+              d = open(n, "rb").read()
+              info["files"][n] = {"size": len(d), "sha256": hashlib.sha256(d).hexdigest()}
+          json.dump(info, open("retro-info.json", "w"), ensure_ascii=False, indent=1)
+          print(json.dumps(info, ensure_ascii=False, indent=1))
+          PY
+      - name: Релиз
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="retro-v${VER}"
+          FILES="MoeRetro_ipad1_v${VER}.ipa MoeRetro_ipad1_v${VER}.deb retro-info.json"
+          if gh release view "$TAG" >/dev/null 2>&1; then gh release upload "$TAG" $FILES --clobber
+          else gh release create "$TAG" $FILES --prerelease --title "Мое_ретро ${VER} (iPad 1)" --notes "Мое_ретро ${VER} для iPad 1 (iOS 5.1.1, джейлбрейк): ядра libretro внутри. Не проверено на настоящем iPad."; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MoeRetro_v${{ env.VER }}
+          path: retro-info.json
