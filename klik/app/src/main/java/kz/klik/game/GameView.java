@@ -69,6 +69,8 @@ final class GameView extends View {
     private float scrollY = 0, maxScroll = 0;
     private boolean scrolling = false;
     private float clipT, clipB;
+    /** На телефоне есть вибрация, на компьютере нет: тогда строка в настройках не рисуется. */
+    boolean hasVibration = true;
     private boolean sliderOn = false, sliding = false, moved = false;
     private float sliderX, sliderY, sliderW, downY, lastY;
 
@@ -394,6 +396,11 @@ final class GameView extends View {
         }
         sliding = false;
         return true;
+    }
+
+    /** Колесо мыши (для компьютера): положительное значение листает список вниз. */
+    void wheel(float dy) {
+        if (maxScroll > 0 && overlay == OV_NONE) { scrollY = Math.max(0, Math.min(maxScroll, scrollY + dy / scale)); invalidate(); }
     }
 
     private void setSlider(float x) {
@@ -1026,7 +1033,7 @@ final class GameView extends View {
         y += 118;
 
         // звук
-        section(y, 148, "Звук");
+        section(y, hasVibration ? 148 : 108, "Звук");
         text("Звуки игры", 26, y + 51, 12.5f, th.ink, true, Paint.Align.LEFT, 200);
         toggle(336 - 44, y + 36, soundOn, () -> act.setSoundOn(!soundOn));
         text("Громкость", 26, y + 86, 11.5f, th.muted, false, Paint.Align.LEFT, 80);
@@ -1036,9 +1043,11 @@ final class GameView extends View {
         rr(sliderX, sy - 2, sliderW * volume / 100f, 4, 2, soundOn ? th.accent : th.muted);
         p.setStyle(Paint.Style.FILL); p.setColor(soundOn ? th.accent : th.muted); cv.drawCircle(sliderX + sliderW * volume / 100f, sy, 8, p);
         text(volume + "%", 336, sy + 4, 11, th.muted, true, Paint.Align.RIGHT, 40);
-        text("Вибрация", 26, y + 127, 12.5f, th.ink, true, Paint.Align.LEFT, 200);
-        toggle(336 - 44, y + 112, vibOn, () -> act.setVibration(!vibOn));
-        y += 156;
+        if (hasVibration) {
+            text("Вибрация", 26, y + 127, 12.5f, th.ink, true, Paint.Align.LEFT, 200);
+            toggle(336 - 44, y + 112, vibOn, () -> act.setVibration(!vibOn));
+        }
+        y += hasVibration ? 156 : 116;
 
         // аккаунт
         section(y, 122, "Аккаунт и облако");

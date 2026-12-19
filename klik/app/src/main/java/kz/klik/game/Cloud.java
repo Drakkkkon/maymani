@@ -119,9 +119,11 @@ final class Cloud {
     }
 
     // ---------- обновления ----------
-    static Update fetchUpdate() throws CloudException {
+    static Update fetchUpdate() throws CloudException { return fetchUpdate(UPDATE_URL); }
+
+    static Update fetchUpdate(String url) throws CloudException {
         try {
-            JSONObject o = new JSONObject(request("GET", UPDATE_URL, null, null));
+            JSONObject o = new JSONObject(request("GET", url, null, null));
             Update u = new Update();
             u.version = o.optString("version", "");
             u.versionCode = o.optInt("versionCode", 0);

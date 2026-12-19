@@ -10,3 +10,9 @@ archives/
 *.jks
 *.keystore
 windows-app/app/assets/data.js
+
+klikwin/lib/
+klikwin/out/
+klikwin/rt/
+klikwin/app/
+klikwin/dist/
