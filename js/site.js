@@ -55,7 +55,7 @@
 
   /* ======================= Страницы ======================= */
   /* Разделы сайта: на главной только ссылки, версии разложены по APK, веб и Windows. */
-  var TABS = [['index.html', 'Главная'], ['apk.html', 'APK'], ['sites.html', 'Сайты'], ['windows.html', 'Windows']];
+  var TABS = [['index.html', 'Главная'], ['apk.html', 'APK'], ['sites.html', 'Сайты'], ['windows.html', 'Windows'], ['ipad.html', 'iPad (2010)'], ['src.html', 'Исходники']];
   function nav(cur) {
     return '<nav class="tabs" aria-label="Разделы">' + TABS.map(function (t) { return '<a href="' + t[0] + '"' + (t[0] === cur ? ' aria-current="page"' : '') + '>' + t[1] + '</a>'; }).join('') + '</nav>';
   }
@@ -69,11 +69,20 @@
     $('#app').innerHTML = head('index.html', H.title, 'Ссылки на все мои сайты и веб-приложения.') + '<ul class="progs links">' + sites + '</ul>' + foot();
   }
   /* Что показывать в разделе. APK внутри zip записан в поле apk. */
+  var IPAD_HELP = '<section class="card-help"><h2>iPad 1 (2010)</h2><p>Здесь все файлы для первого iPad (iOS 5.1.1, нужен джейлбрейк): сами приложения (.ipa и .deb), а также серверы и макеты, с которыми они работают. Приложения собраны на Linux и пока не проверены на настоящем iPad.</p>' +
+    '<details><summary>Как поставить .deb или .ipa</summary><ol>' +
+    '<li>.deb: скопируйте файл на iPad (через iFile, Filza или по SSH в папку /var/mobile), откройте его в Filza и нажмите «Установить» (или по SSH: <code>dpkg -i имя.deb</code>). Потом перезапустите экран (<code>uicache</code>), значок появится на столе.</li>' +
+    '<li>.ipa: поставьте AppSync Unified, затем откройте файл в Filza или iFile и выберите «Установить».</li>' +
+    '<li>Если iPad пишет про подпись, поставьте в Cydia пакет «Link Identity Editor» или «AppSync Unified».</li></ol></details>' +
+    '<p>Для телефона вместо компьютера есть <a href="ai-center/AI-Bridge-0.2.0.apk" download>AI Bridge (Android)</a>: шлюз для iPad через телефон.</p></section>';
+  /* Разделы: у каждого файла ровно одно место (APK — в APK, exe — в Windows, и так далее). Исключение: страница iPad собирает всё, что нужно iPad. */
   var SECTIONS = {
     apk: { page: 'apk.html', title: 'APK', lead: 'Все версии приложений для Android.', has: function (v) { return v.kind === 'apk' || !!v.apk; },
       show: function (v) { return v.apk ? Object.assign({}, v, v.apk) : v; } },
     web: { page: 'sites.html', title: 'Сайты', lead: 'Все версии веб-сайтов.', has: function (v) { return v.kind === 'web'; } },
-    win: { page: 'windows.html', title: 'Windows', lead: 'Программы для компьютера и прочие архивы.', has: function (v) { return v.kind !== 'web' && v.kind !== 'apk' && !v.apk; } }
+    win: { page: 'windows.html', title: 'Windows', lead: 'Программы для компьютера: установщики и exe.', has: function (v) { return v.kind === 'exe'; } },
+    ipad: { page: 'ipad.html', title: 'iPad (2010)', lead: 'Приложения и всё нужное для первого iPad (iOS 5.1.1).', intro: IPAD_HELP, has: function (v) { return v.kind === 'ipad' || v.ipad === true; } },
+    src: { page: 'src.html', title: 'Исходники', lead: 'Исходники, макеты и архивы изменённых файлов.', has: function (v) { return v.kind === 'proj'; } }
   };
   function renderSection(id) {
     var S = SECTIONS[id], all = [];
@@ -86,7 +95,7 @@
       var cards = list.map(function (v) { all.push(v); return verHtml(S.show ? S.show(v) : v, all.length - 1, false); }).join('');
       return '<details class="grp"><summary><span class="gn"><img src="' + esc(p.icon) + '" alt="" width="32" height="32">' + esc(p.name) + '</span><span class="n">' + plural(list.length, 'версия', 'версии', 'версий') + '</span></summary><p class="note"><a href="' + esc(p.page) + '">Весь журнал «' + esc(p.name) + '» →</a></p><ul class="vers">' + cards + '</ul></details>';
     }).join('');
-    $('#app').innerHTML = head(S.page, S.title, S.lead) + '<div class="tools"><input id="q" type="search" placeholder="Найти программу, версию или слово" aria-label="Поиск по версиям"></div>' + groups + '<p class="note" id="none" hidden>Ничего не найдено.</p>' + foot();
+    $('#app').innerHTML = head(S.page, S.title, S.lead) + (S.intro || '') + '<div class="tools"><input id="q" type="search" placeholder="Найти программу, версию или слово" aria-label="Поиск по версиям"></div>' + groups + '<p class="note" id="none" hidden>Ничего не найдено.</p>' + foot();
     bindVersions();
     bindSearch();
   }

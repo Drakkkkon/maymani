@@ -21,26 +21,44 @@ jobs:
       - name: Пакеты
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q clang cmake ninja-build make libssl-dev liblzma-dev libxml2-dev uuid-dev zlib1g-dev python3 dpkg-dev zip git
+          sudo apt-get install -y -q clang cmake ninja-build make libssl-dev libblocksruntime-dev libdispatch-dev liblzma-dev libxml2-dev uuid-dev zlib1g-dev python3 dpkg-dev zip git
       - name: Кэш линкера
         id: tc
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ~/tc
-          key: ios-ld64-v1
-      - name: Собрать libtapi и ld64 (один раз)
-        if: steps.tc.outputs.cache-hit != 'true'
+          key: ios-ld64-v2
+          restore-keys: ios-tapi-v1
+      - name: Собрать libtapi (один раз)
+        if: steps.tc.outputs.cache-matched-key == ''
         run: |
           set -e
           cd /tmp
           git clone --depth 1 https://github.com/tpoechtrager/apple-libtapi.git
           (cd apple-libtapi && INSTALLPREFIX=$HOME/tc ./build.sh && ./install.sh)
+      - name: Сохранить libtapi
+        if: steps.tc.outputs.cache-matched-key == ''
+        uses: actions/cache/save@v4
+        with:
+          path: ~/tc
+          key: ios-tapi-v1
+      - name: Собрать ld64 (один раз)
+        if: steps.tc.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          cd /tmp
           git clone --depth 1 https://github.com/tpoechtrager/cctools-port.git
           cd cctools-port/cctools
           ./configure --prefix=$HOME/tc --target=arm-apple-darwin11 --with-libtapi=$HOME/tc
           make -j"$(nproc)"
           make install
           ls $HOME/tc/bin
+      - name: Сохранить ld64
+        if: steps.tc.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/tc
+          key: ios-ld64-v2
       - name: SDK iOS
         run: |
           git clone -q --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git /tmp/sdks

@@ -1635,7 +1635,7 @@ window.HUB ={
      "date": "2026-10-31",
      "time": "10:16",
      "group": "site",
-     "kind": "apk",
+     "kind": "proj",
      "items": [
       "Выгрузка Excel, PDF и JSON в APK: приложение распознаёт встроенное окно Android и сразу показывает таблицу с копированием, без ложного «файл скачан».",
       "Копирование таблицы в APK срабатывает надёжно в момент нажатия.",
@@ -2987,7 +2987,7 @@ window.HUB ={
      "date": "2026-10-27",
      "time": "01:50",
      "group": "early",
-     "kind": "apk",
+     "kind": "proj",
      "items": [
       "Android-сборка 2.1 (пакет com.mycompany.mymoney) с кодом Money 1.5 Pro; веб-файлы совпадают с архивом Finance_App_V1_5_Pro.",
       "Содержит «умную синхронизацию» и экспорт для Apple Pages. Логотип и компактный вид из Money 1.6 в эту сборку не попали."
@@ -3070,7 +3070,7 @@ window.HUB ={
      "date": "2026-10-27",
      "time": "01:33",
      "group": "early",
-     "kind": "apk",
+     "kind": "proj",
      "items": [
       "Android-сборка 2.0 с кодом Money 1.4 Auto-Sync; веб-файлы совпадают с архивом Finance_App_V1_4_AutoSync.",
       "Приложение впервые называется «My money» (пакет com.geminialexandr.mymoney) и содержит авто-синхронизацию и экспорт в .xlsx."
@@ -3124,7 +3124,7 @@ window.HUB ={
      "date": "2026-10-27",
      "time": "01:14",
      "group": "early",
-     "kind": "apk",
+     "kind": "proj",
      "items": [
       "Android-сборка 1.2 (пакет com.mycompany.moneyver003) с кодом Money 1.3 Universal; веб-файлы совпадают с архивом Finance_App_V1_3_Universal.",
       "Относительно APK 1.1 добавлены облачная синхронизация, единый интерфейс для ПК и телефона и раздел «Локальные данные»."
@@ -3208,7 +3208,7 @@ window.HUB ={
      "date": "2026-10-27",
      "time": "00:42",
      "group": "early",
-     "kind": "apk",
+     "kind": "proj",
      "items": [
       "Android-сборка 1.1 (пакет com.mycompany.moneyver002) с кодом «Учёт финансов 2.0»: веб-файлы внутри APK совпадают с архивом Finance_App_V2_KZT байт в байт.",
       "Относительно APK 1.0 добавлено всё, что описано в записи V2 KZT: настройки и ручной лимит, тёмная тема, цели, правка и удаление записей, резервные копии, уведомления."
@@ -3267,7 +3267,7 @@ window.HUB ={
      "date": "2026-10-27",
      "time": "00:32",
      "group": "early",
-     "kind": "apk",
+     "kind": "proj",
      "items": [
       "Первая сборка для Android: веб-приложение «Учёт финансов», упакованное через WebIntoApp (APK и AAB для магазинов приложений; пакет com.mycompany.moneyver001, версия 1.0, код сборки 100).",
       "Главный экран: текущий баланс, дневной лимит (баланс, делённый на число оставшихся дней месяца) и «Копилка (Экономия)». Все суммы в тенге (₸).",
@@ -8996,7 +8996,7 @@ window.HUB ={
      "name": "Текущий чат по окну браузера",
      "date": "2026-11-19",
      "group": "win",
-     "kind": "exe",
+     "kind": "proj",
      "items": [
       "Программа сама понимает, какой чат открыт в браузере (по заголовку окна), и показывает размер именно этого чата: значок глаза — чат найден по окну, часов — показан последний чат.",
       "Лимиты одной строкой: Сессия, Неделя, Opus, Sonnet — полоска, проценты и время сброса.",
@@ -14006,7 +14006,8 @@ window.HUB ={
      "file": "Moe_youtube_server_Setup_v0.5.0.exe",
      "url": "https://github.com/Drakkkkon/maymani/releases/download/youtube-v0.5.0/Moe_youtube_server_Setup_v0.5.0.exe",
      "size": 13013043,
-     "sha256": "42b713d6bc160341a1681a9a449661912207d7f37f0b0d04deb553c096670d45"
+     "sha256": "42b713d6bc160341a1681a9a449661912207d7f37f0b0d04deb553c096670d45",
+     "ipad": true
     },
     {
      "v": "0.5.0",
@@ -14022,7 +14023,8 @@ window.HUB ={
      "file": "Moe_youtube_server_v0.5.0.exe",
      "url": "https://github.com/Drakkkkon/maymani/releases/download/youtube-v0.5.0/Moe_youtube_server_v0.5.0.exe",
      "size": 11092918,
-     "sha256": "5cde279d3e8af3b0fc02c901a80fb9cb6b8bfbc5fa4dcde4b82d7141d5b3ddfa"
+     "sha256": "5cde279d3e8af3b0fc02c901a80fb9cb6b8bfbc5fa4dcde4b82d7141d5b3ddfa",
+     "ipad": true
     },
     {
      "v": "0.5.0",
@@ -14038,7 +14040,8 @@ window.HUB ={
      "file": "Moe_youtube_server_windows_v0.5.0.zip",
      "path": "youtube/Moe_youtube_server_windows_v0.5.0.zip",
      "size": 11246455,
-     "sha256": "f5053869c7993206f36dc4cbe6170b626261f9582d9cdec1382e49905d4c4cb2"
+     "sha256": "f5053869c7993206f36dc4cbe6170b626261f9582d9cdec1382e49905d4c4cb2",
+     "ipad": true
     },
     {
      "v": "0.5.0",
@@ -14046,7 +14049,7 @@ window.HUB ={
      "date": "2026-12-18",
      "time": "08:55",
      "group": "server",
-     "kind": "exe",
+     "kind": "ipad",
      "items": [
       "Сервер на телефоне для просмотра вдали от дома; окно программы — по адресу http://localhost:8765/app в браузере телефона",
       "Не запускалось на телефоне"
@@ -14055,7 +14058,8 @@ window.HUB ={
      "file": "Moe_youtube_server_android_v0.5.0.zip",
      "path": "youtube/Moe_youtube_server_android_v0.5.0.zip",
      "size": 45087,
-     "sha256": "3df3191e1a406c6a3cc22f42a9c00b7c3cb534cc6dce8dc56ba9365a8635c7ed"
+     "sha256": "3df3191e1a406c6a3cc22f42a9c00b7c3cb534cc6dce8dc56ba9365a8635c7ed",
+     "ipad": true
     },
     {
      "v": "0.5.0",
@@ -14091,7 +14095,8 @@ window.HUB ={
      "file": "Moe_youtube_server_Setup_v0.4.0.exe",
      "url": "https://github.com/Drakkkkon/maymani/releases/download/youtube-v0.4.0/Moe_youtube_server_Setup_v0.4.0.exe",
      "size": 12975848,
-     "sha256": "7db988ba0b1c9beb8db25bff93c5ce3f1ef6a7d3e78d1fd4848cd14741ca00b6"
+     "sha256": "7db988ba0b1c9beb8db25bff93c5ce3f1ef6a7d3e78d1fd4848cd14741ca00b6",
+     "ipad": true
     },
     {
      "v": "0.4.0",
@@ -14107,7 +14112,8 @@ window.HUB ={
      "file": "Moe_youtube_server_v0.4.0.exe",
      "url": "https://github.com/Drakkkkon/maymani/releases/download/youtube-v0.4.0/Moe_youtube_server_v0.4.0.exe",
      "size": 11059895,
-     "sha256": "875c1f44e57305607a9567bb522779a79c230de448fc999bb26547d52e301cbd"
+     "sha256": "875c1f44e57305607a9567bb522779a79c230de448fc999bb26547d52e301cbd",
+     "ipad": true
     },
     {
      "v": "0.4.0",
@@ -14123,7 +14129,8 @@ window.HUB ={
      "file": "Moe_youtube_server_windows_v0.4.0.zip",
      "path": "youtube/Moe_youtube_server_windows_v0.4.0.zip",
      "size": 11230220,
-     "sha256": "7c9bde9631907c36cdc6e6991732a1f1a65751d8d42327bb6ef9165611261abd"
+     "sha256": "7c9bde9631907c36cdc6e6991732a1f1a65751d8d42327bb6ef9165611261abd",
+     "ipad": true
     },
     {
      "v": "0.4.0",
@@ -14131,7 +14138,7 @@ window.HUB ={
      "date": "2026-12-18",
      "time": "08:17",
      "group": "server",
-     "kind": "exe",
+     "kind": "ipad",
      "items": [
       "Сервер на телефоне для просмотра вдали от дома; облако и автообновление добавлены",
       "Не запускалось на телефоне"
@@ -14140,7 +14147,8 @@ window.HUB ={
      "file": "Moe_youtube_server_android_v0.4.0.zip",
      "path": "youtube/Moe_youtube_server_android_v0.4.0.zip",
      "size": 29211,
-     "sha256": "196900ee22ce8a6b382ac22ea644d8fd4a7cf64a2bd1d5d43cd32d7b2a8f3215"
+     "sha256": "196900ee22ce8a6b382ac22ea644d8fd4a7cf64a2bd1d5d43cd32d7b2a8f3215",
+     "ipad": true
     },
     {
      "v": "0.4.0",
@@ -14163,7 +14171,7 @@ window.HUB ={
      "date": "2026-12-18",
      "time": "08:00",
      "group": "ipad",
-     "kind": "exe",
+     "kind": "ipad",
      "items": [
       "Подписки: на канал можно подписаться из его страницы; сервер сам проверяет каналы раз в 15 минут, число новых видео показывается на значке приложения (только пока приложение открыто — настоящих push-уведомлений на iPad 1 нет)",
       "Перенос подписок без входа в аккаунт Google: файл subscriptions.csv из Google Takeout (страница /import на сервере или просто положить файл рядом с сервером)",
@@ -14188,7 +14196,7 @@ window.HUB ={
      "date": "2026-12-18",
      "time": "08:00",
      "group": "ipad",
-     "kind": "exe",
+     "kind": "ipad",
      "items": [
       "То же приложение 0.3.0 в виде пакета .deb (Filza → установить). Содержимое и журнал — как у карточки .ipa."
      ],
@@ -14213,7 +14221,8 @@ window.HUB ={
      "file": "Moe_youtube_server_windows_v0.3.0.zip",
      "path": "youtube/Moe_youtube_server_windows_v0.3.0.zip",
      "size": 11224213,
-     "sha256": "077457cee0f6f32c9e2b0c5c31e0e2012e75c78ef8da045723f334f0faae1e6e"
+     "sha256": "077457cee0f6f32c9e2b0c5c31e0e2012e75c78ef8da045723f334f0faae1e6e",
+     "ipad": true
     },
     {
      "v": "0.3.0",
@@ -14221,7 +14230,7 @@ window.HUB ={
      "date": "2026-12-18",
      "time": "08:00",
      "group": "server",
-     "kind": "exe",
+     "kind": "ipad",
      "items": [
       "Сервер на телефоне: телефон раздаёт Wi-Fi, iPad подключается к нему и смотрит видео вдали от дома",
       "install.sh ставит Python, ffmpeg и nodejs в Termux; start.sh запускает сервер",
@@ -14231,7 +14240,8 @@ window.HUB ={
      "file": "Moe_youtube_server_android_v0.3.0.zip",
      "path": "youtube/Moe_youtube_server_android_v0.3.0.zip",
      "size": 23762,
-     "sha256": "ed90d3f3df999ce3b49c17cab19b542950551e33f7f28f816e567167eb3cb631"
+     "sha256": "ed90d3f3df999ce3b49c17cab19b542950551e33f7f28f816e567167eb3cb631",
+     "ipad": true
     },
     {
      "v": "0.3.0",
@@ -14276,8 +14286,14 @@ window.HUB ={
       "Остальное как в 0.2.0-alpha; на живой Windows и с настоящим входом в аккаунт ещё не запускалось"
      ],
      "shots": [
-      {"src": "shots/klik-win-0.2.1-main.jpg", "cap": "Плашка автоулучшения у первой способности и точки в меню (тестовый экран Linux)"},
-      {"src": "shots/klik-win-0.2.1-auto.jpg", "cap": "Страница автоулучшений с точками на группах (тестовый экран Linux)"}
+      {
+       "src": "shots/klik-win-0.2.1-main.jpg",
+       "cap": "Плашка автоулучшения у первой способности и точки в меню (тестовый экран Linux)"
+      },
+      {
+       "src": "shots/klik-win-0.2.1-auto.jpg",
+       "cap": "Страница автоулучшений с точками на группах (тестовый экран Linux)"
+      }
      ],
      "file": "Klik_Windows_v0.2.1-alpha.zip",
      "path": "klik/Klik_Windows_v0.2.1-alpha.zip",
@@ -14315,10 +14331,22 @@ window.HUB ={
       "Собрано на GitHub Actions; урезанная Java и отрисовка большого окна проверены на Windows-сборщике. Окно с настоящими нажатиями проверено в Linux на тестовом экране; на живой Windows и с настоящим входом в аккаунт ещё не запускалось. Нет платной подписи: Windows может предупредить («Подробнее» → «Выполнить в любом случае»)"
      ],
      "shots": [
-      {"src": "shots/klik-win-0.2.0-main.jpg", "cap": "Большое окно, светлая тема «Тихий свет» (тестовый экран Linux)"},
-      {"src": "shots/klik-win-0.2.0-figures.jpg", "cap": "Страница «Фигуры» (тестовый экран Linux)"},
-      {"src": "shots/klik-win-0.2.0-night.jpg", "cap": "Ночная тема, страница «Награды» (тестовый экран Linux)"},
-      {"src": "shots/klik-win-0.2.0-settings.jpg", "cap": "Настройки: тема, шрифт, звук, аккаунт, обновления (тестовый экран Linux)"}
+      {
+       "src": "shots/klik-win-0.2.0-main.jpg",
+       "cap": "Большое окно, светлая тема «Тихий свет» (тестовый экран Linux)"
+      },
+      {
+       "src": "shots/klik-win-0.2.0-figures.jpg",
+       "cap": "Страница «Фигуры» (тестовый экран Linux)"
+      },
+      {
+       "src": "shots/klik-win-0.2.0-night.jpg",
+       "cap": "Ночная тема, страница «Награды» (тестовый экран Linux)"
+      },
+      {
+       "src": "shots/klik-win-0.2.0-settings.jpg",
+       "cap": "Настройки: тема, шрифт, звук, аккаунт, обновления (тестовый экран Linux)"
+      }
      ],
      "file": "Klik_Windows_v0.2.0-alpha.zip",
      "path": "klik/Klik_Windows_v0.2.0-alpha.zip",
@@ -14355,9 +14383,18 @@ window.HUB ={
       "Собрано на GitHub Actions; урезанная Java проверена на Windows-сборщике (сохранение, рисование, звуки, интернет). Окно с настоящими нажатиями проверено в Linux на тестовом экране; на живой Windows ещё не запускалось. Нет платной подписи: Windows может предупредить («Подробнее» → «Выполнить в любом случае»)"
      ],
      "shots": [
-      {"src": "shots/klik-win-0.1.0-main.jpg", "cap": "Главное окно (снимок программы на тестовом экране Linux)"},
-      {"src": "shots/klik-win-0.1.0-night.jpg", "cap": "Ночная тема, страница «Реликвии» (тестовый экран Linux)"},
-      {"src": "shots/klik-win-0.1.0-settings.jpg", "cap": "Настройки (тестовый экран Linux)"}
+      {
+       "src": "shots/klik-win-0.1.0-main.jpg",
+       "cap": "Главное окно (снимок программы на тестовом экране Linux)"
+      },
+      {
+       "src": "shots/klik-win-0.1.0-night.jpg",
+       "cap": "Ночная тема, страница «Реликвии» (тестовый экран Linux)"
+      },
+      {
+       "src": "shots/klik-win-0.1.0-settings.jpg",
+       "cap": "Настройки (тестовый экран Linux)"
+      }
      ],
      "file": "Klik_Windows_v0.1.0-alpha.zip",
      "path": "klik/Klik_Windows_v0.1.0-alpha.zip",
@@ -14487,162 +14524,201 @@ window.HUB ={
     }
    ]
   },
- {
-  "id": "bookplus",
-  "name": "Book+",
-  "page": "bookplus.html",
-  "icon": "icons/bookplus.svg",
-  "blurb": "Программа для магазина подержанных книг: заказы Ozon, Wildberries и Flip, поиск по каталогу, отметка собранных книг. Три версии: Book Plus Windows (главная), Book Plus Android и Book Plus Classic (iPad 1, 2010). Для Windows есть первая рабочая версия (альфа), для телефона и iPad пока только макеты.",
-  "siteBlurb": "Заказы Ozon, Wildberries, Flip и каталог книг: Windows, Android, iPad 1.",
-  "groups": {
-   "win": "Book Plus Windows (компьютер)",
-   "android": "Book Plus Android (телефон)",
-   "classic": "Book Plus Classic (iPad 1, 2010)"
-  },
-  "versions": [
-   {
-    "v": "0.1.0-alpha",
-    "name": "Первая программа для Windows",
-    "date": "2026-12-19",
-    "time": "08:35",
-    "group": "win",
-    "kind": "exe",
-    "flag": "Альфа",
-    "items": [
-     "Окно в стиле Fluent (Windows 11) и вторая тема Windows Aero; переключается в «Настройках»",
-     "Заказы маркетов: список «Ждут сборки / Упаковано / Отменены», книги заказа с полкой, поле для номера книги или штрихкода: «пробить» книгу, подсказка, если книга из другого заказа; кнопка «Упаковано», когда всё пробито",
-     "Страница «Книги»: поиск по номеру, автору и названию, слова в любом порядке, ё = е, неверная раскладка исправляется",
-     "Сервер для iPad и телефона: адрес и код в «Настройках → iPad для упаковки и телефон», видно, кто подключён и что происходит; приложений для iPad и Android пока нет",
-     "Получение заказов с Ozon, Wildberries и Flip (ключи в «Настройках → Площадки») написано по старой кассе, но настоящими ключами не проверялось",
-     "Пока тестовые данные: 20 выдуманных книг и 9 заказов; настоящий каталог (Excel и облако) подключим позже",
-     "Нет ещё: печать наклеек, контент, учёт работы, склад и остальные разделы старых программ",
-     "Собрано на GitHub Actions; ядро и окно проверены автотестами (на Linux и на Windows), exe сам проходит проверку при сборке. Живыми руками на вашем компьютере ещё не пробовали"
-    ],
-    "shots": [
-     {
-      "src": "shots/bookplus-win-0.1.0-orders.jpg",
-      "cap": "Заказы, тема Fluent (снимок программы на тестовом экране)"
-     },
-     {
-      "src": "shots/bookplus-win-0.1.0-aero.jpg",
-      "cap": "Заказы, тема Windows Aero (тестовый экран)"
-     },
-     {
-      "src": "shots/bookplus-win-0.1.0-settings.jpg",
-      "cap": "Настройки (тестовый экран)"
-     }
-    ],
-    "warn": "Программа не подписана платным сертификатом: Windows может показать предупреждение SmartScreen. Запуск: распаковать архив и открыть BookPlus.exe.",
-    "file": "BookPlus_Windows_v0.1.0-alpha.zip",
-    "path": "bookplus/BookPlus_Windows_v0.1.0-alpha.zip",
-    "size": 38551968,
-    "sha256": "857cd5d2e38ee9e12f726122983e87b8214b83c2d4f8d7ed0ad0c73ae954f9f9"
+  {
+   "id": "bookplus",
+   "name": "Book+",
+   "page": "bookplus.html",
+   "icon": "icons/bookplus.svg",
+   "blurb": "Программа для магазина подержанных книг: заказы Ozon, Wildberries и Flip, поиск по каталогу, отметка собранных книг. Три версии: Book Plus Windows (главная), Book Plus Android и Book Plus Classic (iPad 1, 2010). Для Windows есть первая рабочая версия (альфа), для телефона и iPad пока только макеты.",
+   "siteBlurb": "Заказы Ozon, Wildberries, Flip и каталог книг: Windows, Android, iPad 1.",
+   "groups": {
+    "win": "Book Plus Windows (компьютер)",
+    "android": "Book Plus Android (телефон)",
+    "classic": "Book Plus Classic (iPad 1, 2010)"
    },
-   {
-    "v": "0.0.1-design",
-    "name": "Макет окна для Windows 11",
-    "date": "2026-12-19",
-    "time": "07:30",
-    "group": "win",
-    "kind": "proj",
-    "flag": "Только макет",
-    "items": [
-     "Book Plus Windows — главная программа: получает заказы Ozon, Wildberries и Flip, ищет книги в каталоге, показывает заказ и отмечает собранные книги, печатает наклейки",
-     "Основная тема — Fluent (Windows 11), вторая — Windows Aero; переключаются в настройках",
-     "В «Настройках» отдельный раздел «iPad для упаковки»: подключён ли iPad, какие данные туда уходят и что возвращается",
-     "В макете 20 выдуманных книг; настоящий каталог (Excel и облако) подключим позже",
-     "Ключи Ozon и Wildberries понадобятся, когда будем делать настоящую программу"
-    ],
-    "shots": [
-     {
-      "src": "shots/bookplus-win-0.0.1-orders.jpg",
-      "cap": "Заказы маркетов, тема Fluent (рисунок)"
-     },
-     {
-      "src": "shots/bookplus-win-0.0.1-aero.jpg",
-      "cap": "Те же заказы, тема Windows Aero (рисунок)"
-     },
-     {
-      "src": "shots/bookplus-win-0.0.1-ipad.jpg",
-      "cap": "Настройки: подключение iPad (рисунок)"
-     }
-    ],
-    "warn": "Это только рисунки: самой программы пока нет. В архиве картинки (PNG) и страницы (HTML), данные в них тестовые.",
-    "file": "BookPlus_Win_design_v0.0.1.zip",
-    "path": "bookplus/BookPlus_Win_design_v0.0.1.zip",
-    "size": 1284196,
-    "sha256": "5abecbc76278b426e05fa9c4eae756d6a0a46fc73bb5539cf13c5c0a78fb2975"
-   },
-   {
-    "v": "0.0.1-design",
-    "name": "Макет приложения для телефона",
-    "date": "2026-12-19",
-    "time": "07:30",
-    "group": "android",
-    "kind": "proj",
-    "flag": "Только макет",
-    "items": [
-     "Book Plus Android — всё встроено в телефон: заказы, книги, контент, площадки и остальные разделы",
-     "Material 3, светлая и тёмная темы; внизу меню «Заказы, Книги, Контент, Площадки, Ещё» и кнопка «Скан»",
-     "Камера телефона сканирует штрихкод книги и отмечает её в заказе",
-     "В макете 20 выдуманных книг; каталог подключим позже"
-    ],
-    "shots": [
-     {
-      "src": "shots/bookplus-android-0.0.1-orders.jpg",
-      "cap": "Заказы (рисунок)"
-     },
-     {
-      "src": "shots/bookplus-android-0.0.1-scan.jpg",
-      "cap": "Сканер штрихкода (рисунок)"
-     },
-     {
-      "src": "shots/bookplus-android-0.0.1-dark.jpg",
-      "cap": "Тёмная тема (рисунок)"
-     }
-    ],
-    "warn": "Это только рисунки: самой программы пока нет. В архиве картинки (PNG) и страницы (HTML), данные в них тестовые.",
-    "file": "BookPlus_Android_design_v0.0.1.zip",
-    "path": "bookplus/BookPlus_Android_design_v0.0.1.zip",
-    "size": 744568,
-    "sha256": "4412ab7e45bbfb0acda9bd1fb72b2ad55ab9a545b99d2e7d63f4ffad4b59620b"
-   },
-   {
-    "v": "0.0.1-design",
-    "name": "Макет приложения для iPad 1",
-    "date": "2026-12-19",
-    "time": "07:30",
-    "group": "classic",
-    "kind": "proj",
-    "flag": "Только макет",
-    "items": [
-     "Book Plus Classic — родное приложение для iPad 1 (2010, iOS 5.1.1, с джейлбрейком) на подставке в упаковочной",
-     "Получает заказы от программы на компьютере по Wi-Fi; вместо сканера поле «Найти книгу по номеру», кнопка «Пробить» отмечает книгу, отметка уходит обратно на компьютер",
-     "Сам в интернет не ходит: старый iPad не умеет современное шифрование, всё идёт через Book Plus Windows",
-     "Нарисовано в стиле iOS 5: полоски, переключатели, окна-предупреждения и клавиатура как в оригинале"
-    ],
-    "shots": [
-     {
-      "src": "shots/bookplus-classic-0.0.1-orders.jpg",
-      "cap": "Заказы (рисунок)"
-     },
-     {
-      "src": "shots/bookplus-classic-0.0.1-search.jpg",
-      "cap": "Поиск книги по номеру (рисунок)"
-     },
-     {
-      "src": "shots/bookplus-classic-0.0.1-wrong.jpg",
-      "cap": "Предупреждение: этой книги нет в заказе (рисунок)"
-     }
-    ],
-    "warn": "Это только рисунки: самой программы пока нет. В архиве картинки (PNG) и страницы (HTML), данные в них тестовые.",
-    "file": "BookPlus_Classic_design_v0.0.1.zip",
-    "path": "bookplus/BookPlus_Classic_design_v0.0.1.zip",
-    "size": 1709595,
-    "sha256": "73887c4c27b947c426839b78e3daa587bdf6f5df21c0a0273acd7b6305e5df16"
-   }
-  ]
- }
+   "versions": [
+    {
+     "v": "0.1.0-alpha",
+     "name": "Первая программа для телефона",
+     "date": "2026-12-19",
+     "time": "09:00",
+     "group": "android",
+     "kind": "apk",
+     "flag": "Альфа",
+     "items": [
+      "Подключается к программе Book Plus Windows по Wi-Fi: адрес и код из её «Настроек → iPad для упаковки и телефон»",
+      "Заказы: «Ждут / Упаковано / Все», карточки с полосой готовности, внутри книги заказа с полкой; нажатие на книгу отмечает её",
+      "Поле «номер книги или штрихкод» и кнопка «Пробить»: подсказка, если книга из другого заказа или уже пробита; кнопка «Упаковано», когда всё пробито",
+      "Страница «Книги»: поиск по номеру, автору и названию, слова в любом порядке, неверная раскладка исправляется",
+      "Светлая и тёмная тема по настройке телефона",
+      "Тестовый режим «Попробовать без компьютера» с выдуманными заказами",
+      "Нет ещё: сканирования камерой (номер вводится вручную или сканером-«клавиатурой»), заказов с маркетов напрямую",
+      "Экраны проверены на настоящем сервере Book Plus Windows в браузере; на настоящем телефоне ещё не пробовали"
+     ],
+     "shots": [
+      {
+       "src": "shots/bookplus-android-0.1.0-orders.jpg",
+       "cap": "Заказы (снимок экрана, тестовые данные)"
+      },
+      {
+       "src": "shots/bookplus-android-0.1.0-order.jpg",
+       "cap": "Заказ: все книги пробиты"
+      },
+      {
+       "src": "shots/bookplus-android-0.1.0-books.jpg",
+       "cap": "Поиск по книгам"
+      }
+     ],
+     "warn": "APK подписан отладочным ключом (как другие мои APK без Google Play). Android может попросить разрешить установку из этого источника. Программа ходит по обычному http в вашей домашней сети.",
+     "file": "BookPlus_Android_v0.1.0-alpha.apk",
+     "path": "bookplus/BookPlus_Android_v0.1.0-alpha.apk",
+     "size": 25173,
+     "sha256": "e37ce39e229b7ccab332ba9d0abe8e0ef897156774dcf7169207e36436c3e177"
+    },
+    {
+     "v": "0.1.0-alpha",
+     "name": "Первая программа для Windows",
+     "date": "2026-12-19",
+     "time": "08:35",
+     "group": "win",
+     "kind": "exe",
+     "flag": "Альфа",
+     "items": [
+      "Окно в стиле Fluent (Windows 11) и вторая тема Windows Aero; переключается в «Настройках»",
+      "Заказы маркетов: список «Ждут сборки / Упаковано / Отменены», книги заказа с полкой, поле для номера книги или штрихкода: «пробить» книгу, подсказка, если книга из другого заказа; кнопка «Упаковано», когда всё пробито",
+      "Страница «Книги»: поиск по номеру, автору и названию, слова в любом порядке, ё = е, неверная раскладка исправляется",
+      "Сервер для iPad и телефона: адрес и код в «Настройках → iPad для упаковки и телефон», видно, кто подключён и что происходит; приложений для iPad и Android пока нет",
+      "Получение заказов с Ozon, Wildberries и Flip (ключи в «Настройках → Площадки») написано по старой кассе, но настоящими ключами не проверялось",
+      "Пока тестовые данные: 20 выдуманных книг и 9 заказов; настоящий каталог (Excel и облако) подключим позже",
+      "Нет ещё: печать наклеек, контент, учёт работы, склад и остальные разделы старых программ",
+      "Собрано на GitHub Actions; ядро и окно проверены автотестами (на Linux и на Windows), exe сам проходит проверку при сборке. Живыми руками на вашем компьютере ещё не пробовали"
+     ],
+     "shots": [
+      {
+       "src": "shots/bookplus-win-0.1.0-orders.jpg",
+       "cap": "Заказы, тема Fluent (снимок программы на тестовом экране)"
+      },
+      {
+       "src": "shots/bookplus-win-0.1.0-aero.jpg",
+       "cap": "Заказы, тема Windows Aero (тестовый экран)"
+      },
+      {
+       "src": "shots/bookplus-win-0.1.0-settings.jpg",
+       "cap": "Настройки (тестовый экран)"
+      }
+     ],
+     "warn": "Программа не подписана платным сертификатом: Windows может показать предупреждение SmartScreen. Запуск: распаковать архив и открыть BookPlus.exe.",
+     "file": "BookPlus_Windows_v0.1.0-alpha.zip",
+     "path": "bookplus/BookPlus_Windows_v0.1.0-alpha.zip",
+     "size": 38551968,
+     "sha256": "857cd5d2e38ee9e12f726122983e87b8214b83c2d4f8d7ed0ad0c73ae954f9f9"
+    },
+    {
+     "v": "0.0.1-design",
+     "name": "Макет окна для Windows 11",
+     "date": "2026-12-19",
+     "time": "07:30",
+     "group": "win",
+     "kind": "proj",
+     "flag": "Только макет",
+     "items": [
+      "Book Plus Windows — главная программа: получает заказы Ozon, Wildberries и Flip, ищет книги в каталоге, показывает заказ и отмечает собранные книги, печатает наклейки",
+      "Основная тема — Fluent (Windows 11), вторая — Windows Aero; переключаются в настройках",
+      "В «Настройках» отдельный раздел «iPad для упаковки»: подключён ли iPad, какие данные туда уходят и что возвращается",
+      "В макете 20 выдуманных книг; настоящий каталог (Excel и облако) подключим позже",
+      "Ключи Ozon и Wildberries понадобятся, когда будем делать настоящую программу"
+     ],
+     "shots": [
+      {
+       "src": "shots/bookplus-win-0.0.1-orders.jpg",
+       "cap": "Заказы маркетов, тема Fluent (рисунок)"
+      },
+      {
+       "src": "shots/bookplus-win-0.0.1-aero.jpg",
+       "cap": "Те же заказы, тема Windows Aero (рисунок)"
+      },
+      {
+       "src": "shots/bookplus-win-0.0.1-ipad.jpg",
+       "cap": "Настройки: подключение iPad (рисунок)"
+      }
+     ],
+     "warn": "Это только рисунки: самой программы пока нет. В архиве картинки (PNG) и страницы (HTML), данные в них тестовые.",
+     "file": "BookPlus_Win_design_v0.0.1.zip",
+     "path": "bookplus/BookPlus_Win_design_v0.0.1.zip",
+     "size": 1284196,
+     "sha256": "5abecbc76278b426e05fa9c4eae756d6a0a46fc73bb5539cf13c5c0a78fb2975"
+    },
+    {
+     "v": "0.0.1-design",
+     "name": "Макет приложения для телефона",
+     "date": "2026-12-19",
+     "time": "07:30",
+     "group": "android",
+     "kind": "proj",
+     "flag": "Только макет",
+     "items": [
+      "Book Plus Android — всё встроено в телефон: заказы, книги, контент, площадки и остальные разделы",
+      "Material 3, светлая и тёмная темы; внизу меню «Заказы, Книги, Контент, Площадки, Ещё» и кнопка «Скан»",
+      "Камера телефона сканирует штрихкод книги и отмечает её в заказе",
+      "В макете 20 выдуманных книг; каталог подключим позже"
+     ],
+     "shots": [
+      {
+       "src": "shots/bookplus-android-0.0.1-orders.jpg",
+       "cap": "Заказы (рисунок)"
+      },
+      {
+       "src": "shots/bookplus-android-0.0.1-scan.jpg",
+       "cap": "Сканер штрихкода (рисунок)"
+      },
+      {
+       "src": "shots/bookplus-android-0.0.1-dark.jpg",
+       "cap": "Тёмная тема (рисунок)"
+      }
+     ],
+     "warn": "Это только рисунки: самой программы пока нет. В архиве картинки (PNG) и страницы (HTML), данные в них тестовые.",
+     "file": "BookPlus_Android_design_v0.0.1.zip",
+     "path": "bookplus/BookPlus_Android_design_v0.0.1.zip",
+     "size": 744568,
+     "sha256": "4412ab7e45bbfb0acda9bd1fb72b2ad55ab9a545b99d2e7d63f4ffad4b59620b"
+    },
+    {
+     "v": "0.0.1-design",
+     "name": "Макет приложения для iPad 1",
+     "date": "2026-12-19",
+     "time": "07:30",
+     "group": "classic",
+     "kind": "proj",
+     "flag": "Только макет",
+     "items": [
+      "Book Plus Classic — родное приложение для iPad 1 (2010, iOS 5.1.1, с джейлбрейком) на подставке в упаковочной",
+      "Получает заказы от программы на компьютере по Wi-Fi; вместо сканера поле «Найти книгу по номеру», кнопка «Пробить» отмечает книгу, отметка уходит обратно на компьютер",
+      "Сам в интернет не ходит: старый iPad не умеет современное шифрование, всё идёт через Book Plus Windows",
+      "Нарисовано в стиле iOS 5: полоски, переключатели, окна-предупреждения и клавиатура как в оригинале"
+     ],
+     "shots": [
+      {
+       "src": "shots/bookplus-classic-0.0.1-orders.jpg",
+       "cap": "Заказы (рисунок)"
+      },
+      {
+       "src": "shots/bookplus-classic-0.0.1-search.jpg",
+       "cap": "Поиск книги по номеру (рисунок)"
+      },
+      {
+       "src": "shots/bookplus-classic-0.0.1-wrong.jpg",
+       "cap": "Предупреждение: этой книги нет в заказе (рисунок)"
+      }
+     ],
+     "warn": "Это только рисунки: самой программы пока нет. В архиве картинки (PNG) и страницы (HTML), данные в них тестовые.",
+     "file": "BookPlus_Classic_design_v0.0.1.zip",
+     "path": "bookplus/BookPlus_Classic_design_v0.0.1.zip",
+     "size": 1709595,
+     "sha256": "73887c4c27b947c426839b78e3daa587bdf6f5df21c0a0273acd7b6305e5df16",
+     "ipad": true
+    }
+   ]
+  }
  ],
  "archives": {
   "base": "https://github.com/Drakkkkon/maymani/raw/archives/",
