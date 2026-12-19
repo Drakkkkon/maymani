@@ -13995,7 +13995,7 @@ window.HUB ={
      "flag": "Альфа, не проверено на iPad",
      "items": [
       "Первая сборка «Мое_ретро» для iPad 1 (iOS 5.1.1, джейлбрейк): родной вид iOS 5 — вкладки «Библиотека», «Недавние», «Избранное», «Ядра», «Настройки»; в библиотеке слева консоли, справа игры с поиском и алфавитным указателем",
-      "Внутри сразу 52 ядра libretro (около 150 МБ) для 25 направлений: NES, SNES, Game Boy и Color, GBA, Mega Drive с Sega CD и 32X, Master System и Game Gear, PlayStation (pcsx_rearmed и mednafen_psx), PC Engine, PC-FX, Atari 2600/5200/7800/Lynx/Jaguar, Neo Geo Pocket, WonderSwan, Virtual Boy, Intellivision, Channel F, Odyssey 2, Vectrex, Pokémon Mini, Nintendo DS, 3DO и аркады (FBNeo, FBAlpha, MAME). Каждое ядро проверено при сборке: ARMv7 и iOS не новее 5.0",
+      "Внутри сразу 52 ядра libretro (около 150 МБ, в самом файле — 44 МБ) для 25 направлений: NES, SNES, Game Boy и Color, GBA, Mega Drive с Sega CD и 32X, Master System и Game Gear, PlayStation (pcsx_rearmed и mednafen_psx), PC Engine, PC-FX, Atari 2600/5200/7800/Lynx/Jaguar, Neo Geo Pocket, WonderSwan, Virtual Boy, Intellivision, Channel F, Odyssey 2, Vectrex, Pokémon Mini, Nintendo DS, 3DO и аркады (FBNeo, FBAlpha, MAME). Каждое ядро проверено при сборке: ARMv7 и iOS не новее 5.0",
       "Экран «Ядра»: у каждой консоли можно выбрать нужное ядро галочкой (по умолчанию стоит самое быстрое); свои ядра можно положить в папку cores",
       "Экран игры: кнопки на экране под каждую консоль (NES, SNES с X/Y/A/B и L/R, GBA, Mega Drive A/B/C, PlayStation ✕ ○ □ △ с L1/L2/R1/R2, аркады, Atari 2600), без кнопок плеера; картинка через OpenGL ES, звук, портрет и ландшафт",
       "Меню игры: сохранение и загрузка в 4 слота, сброс, ускорение ×2, звук и громкость, показ кнопок, «В избранное», выход; сохранения игр (SRAM) пишутся сами",
@@ -14003,9 +14003,11 @@ window.HUB ={
       "Игры и BIOS кладутся в папки ROMs/<консоль> и system через iTunes («Общие файлы»), Filza или SSH; самих игр и BIOS в программе нет",
       "Чего ещё нет: передача игр по Wi-Fi с компьютера, скачивание ядер из интернета, настройка раскладки кнопок, сенсорный экран Nintendo DS, настройки ядер (звук и режимы PlayStation)"
      ],
-     "warn": "Для iPad 1 с джейлбрейком (iOS 5.1.1). Собрано на Linux тем же способом, что и Мое_ютуб, но на настоящем iPad НЕ запускалось. Готовые ядра libretro с сайта разработчиков для iOS 5.1.1 не проверены никем: на форуме RetroArch сообщали, что часть ядер на iOS 5.1.1 вылетает. PlayStation, Nintendo DS и аркады на процессоре A4 (1 ГГц, 256 МБ) скорее всего будут идти медленно или не запустятся; хорошие шансы у 8–16-битных консолей. Подпись упрощённая: для установки нужен AppSync Unified (или установка через .deb из Cydia/Filza). Файл большой (около 150 МБ), его выкладывает сборщик GitHub Actions в раздел «Релизы».",
+     "warn": "Для iPad 1 с джейлбрейком (iOS 5.1.1). Собрано на Linux тем же способом, что и Мое_ютуб, но на настоящем iPad НЕ запускалось. Готовые ядра libretro с сайта разработчиков для iOS 5.1.1 не проверены никем: на форуме RetroArch сообщали, что часть ядер на iOS 5.1.1 вылетает. PlayStation, Nintendo DS и аркады на процессоре A4 (1 ГГц, 256 МБ) скорее всего будут идти медленно или не запустятся; хорошие шансы у 8–16-битных консолей. Подпись упрощённая: для установки нужен AppSync Unified (или установка через .deb из Cydia/Filza). Файл большой (около 44 МБ), его выкладывает сборщик GitHub Actions в раздел «Релизы».",
      "file": "MoeRetro_ipad1_v0.1.0-alpha.ipa",
      "url": "https://github.com/Drakkkkon/maymani/releases/download/retro-v0.1.0-alpha/MoeRetro_ipad1_v0.1.0-alpha.ipa",
+     "size": 44447711,
+     "sha256": "c961941f491e86410e3c6718f931b5cc0943372d8b4f60ba4a69dd1f59c543b4",
      "ipad": true
     },
     {
@@ -14018,7 +14020,7 @@ window.HUB ={
      "flag": "Альфа, не проверено на iPad",
      "items": [
       "Первая сборка «Мое_ретро» для iPad 1 (iOS 5.1.1, джейлбрейк): родной вид iOS 5 — вкладки «Библиотека», «Недавние», «Избранное», «Ядра», «Настройки»; в библиотеке слева консоли, справа игры с поиском и алфавитным указателем",
-      "Внутри сразу 52 ядра libretro (около 150 МБ) для 25 направлений: NES, SNES, Game Boy и Color, GBA, Mega Drive с Sega CD и 32X, Master System и Game Gear, PlayStation (pcsx_rearmed и mednafen_psx), PC Engine, PC-FX, Atari 2600/5200/7800/Lynx/Jaguar, Neo Geo Pocket, WonderSwan, Virtual Boy, Intellivision, Channel F, Odyssey 2, Vectrex, Pokémon Mini, Nintendo DS, 3DO и аркады (FBNeo, FBAlpha, MAME). Каждое ядро проверено при сборке: ARMv7 и iOS не новее 5.0",
+      "Внутри сразу 52 ядра libretro (около 150 МБ, в самом файле — 44 МБ) для 25 направлений: NES, SNES, Game Boy и Color, GBA, Mega Drive с Sega CD и 32X, Master System и Game Gear, PlayStation (pcsx_rearmed и mednafen_psx), PC Engine, PC-FX, Atari 2600/5200/7800/Lynx/Jaguar, Neo Geo Pocket, WonderSwan, Virtual Boy, Intellivision, Channel F, Odyssey 2, Vectrex, Pokémon Mini, Nintendo DS, 3DO и аркады (FBNeo, FBAlpha, MAME). Каждое ядро проверено при сборке: ARMv7 и iOS не новее 5.0",
       "Экран «Ядра»: у каждой консоли можно выбрать нужное ядро галочкой (по умолчанию стоит самое быстрое); свои ядра можно положить в папку cores",
       "Экран игры: кнопки на экране под каждую консоль (NES, SNES с X/Y/A/B и L/R, GBA, Mega Drive A/B/C, PlayStation ✕ ○ □ △ с L1/L2/R1/R2, аркады, Atari 2600), без кнопок плеера; картинка через OpenGL ES, звук, портрет и ландшафт",
       "Меню игры: сохранение и загрузка в 4 слота, сброс, ускорение ×2, звук и громкость, показ кнопок, «В избранное», выход; сохранения игр (SRAM) пишутся сами",
@@ -14026,9 +14028,11 @@ window.HUB ={
       "Игры и BIOS кладутся в папки ROMs/<консоль> и system через iTunes («Общие файлы»), Filza или SSH; самих игр и BIOS в программе нет",
       "Чего ещё нет: передача игр по Wi-Fi с компьютера, скачивание ядер из интернета, настройка раскладки кнопок, сенсорный экран Nintendo DS, настройки ядер (звук и режимы PlayStation)"
      ],
-     "warn": "Для iPad 1 с джейлбрейком (iOS 5.1.1). Собрано на Linux тем же способом, что и Мое_ютуб, но на настоящем iPad НЕ запускалось. Готовые ядра libretro с сайта разработчиков для iOS 5.1.1 не проверены никем: на форуме RetroArch сообщали, что часть ядер на iOS 5.1.1 вылетает. PlayStation, Nintendo DS и аркады на процессоре A4 (1 ГГц, 256 МБ) скорее всего будут идти медленно или не запустятся; хорошие шансы у 8–16-битных консолей. Подпись упрощённая: для установки нужен AppSync Unified (или установка через .deb из Cydia/Filza). Файл большой (около 150 МБ), его выкладывает сборщик GitHub Actions в раздел «Релизы».",
+     "warn": "Для iPad 1 с джейлбрейком (iOS 5.1.1). Собрано на Linux тем же способом, что и Мое_ютуб, но на настоящем iPad НЕ запускалось. Готовые ядра libretro с сайта разработчиков для iOS 5.1.1 не проверены никем: на форуме RetroArch сообщали, что часть ядер на iOS 5.1.1 вылетает. PlayStation, Nintendo DS и аркады на процессоре A4 (1 ГГц, 256 МБ) скорее всего будут идти медленно или не запустятся; хорошие шансы у 8–16-битных консолей. Подпись упрощённая: для установки нужен AppSync Unified (или установка через .deb из Cydia/Filza). Файл большой (около 44 МБ), его выкладывает сборщик GitHub Actions в раздел «Релизы».",
      "file": "MoeRetro_ipad1_v0.1.0-alpha.deb",
      "url": "https://github.com/Drakkkkon/maymani/releases/download/retro-v0.1.0-alpha/MoeRetro_ipad1_v0.1.0-alpha.deb",
+     "size": 44144758,
+     "sha256": "14a1792e5c686f7db772fd0cd6a3955e8276992f361e85e438a129bdd16584c1",
      "ipad": true
     },
     {
