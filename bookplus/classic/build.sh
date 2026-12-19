@@ -20,7 +20,7 @@ cp Resources/*.png "$OUT/BookPlus.app/"
 sed "s#@VERSION@#$VERSION#g" Resources/Info.plist > "$OUT/BookPlus.app/Info.plist"
 python3 tools/fakesign.py "$OUT/BookPlus.app/BookPlus" kz.drakkkkon.bookplus.classic
 rm -rf "$OUT/ipa"; mkdir -p "$OUT/ipa/Payload"; cp -R "$OUT/BookPlus.app" "$OUT/ipa/Payload/"
-(cd "$OUT/ipa" && zip -qr -X "../../BookPlus_Classic_ipad1_v${VERSION}.ipa" Payload)
+(cd "$OUT/ipa" && zip -qr -X "../BookPlus_Classic_ipad1_v${VERSION}.ipa" Payload)
 P="$OUT/deb"; mkdir -p "$P/DEBIAN" "$P/Applications"; cp -R "$OUT/BookPlus.app" "$P/Applications/"
 cat > "$P/DEBIAN/control" <<CTL
 Package: kz.drakkkkon.bookplus.classic
