@@ -10,3 +10,5 @@ archives/
 *.jks
 *.keystore
 windows-app/app/assets/data.js
+__pycache__/
+*.pyc
