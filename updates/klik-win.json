@@ -1,7 +1,7 @@
 {
- "version": "0.2.0-alpha",
- "versionCode": 2,
- "url": "https://github.com/Drakkkkon/maymani/raw/archives/klik/Klik_Windows_v0.2.0-alpha.zip",
- "sha256": "a2f9ad299a733f7097fb2684efffa8778fbf0453fac46d30b939af2a66015537",
- "notes": "Большое окно на весь экран с меню слева, значки «Костяшки», запоминание входа."
+ "version": "0.2.1-alpha",
+ "versionCode": 3,
+ "url": "https://github.com/Drakkkkon/maymani/raw/archives/klik/Klik_Windows_v0.2.1-alpha.zip",
+ "sha256": "6a779e763ae0d00e88d144ef8c019fe69dee1934db1f30cffb8ae4c8461edbb7",
+ "notes": "Плашка вместо кнопки при автоулучшении, точки «можно купить» в меню."
 }
