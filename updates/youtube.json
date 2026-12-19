@@ -1,10 +1,10 @@
 {
- "version": "0.5.0",
- "notes": "Мое_ютуб сервер 0.5.0: настоящее окно программы в стиле Windows 11, значок у часов, без чёрной консоли",
- "exe_url": "https://github.com/Drakkkkon/maymani/releases/download/youtube-v0.5.0/Moe_youtube_server_v0.5.0.exe",
- "exe_sha256": "5cde279d3e8af3b0fc02c901a80fb9cb6b8bfbc5fa4dcde4b82d7141d5b3ddfa",
- "installer_url": "https://github.com/Drakkkkon/maymani/releases/download/youtube-v0.5.0/Moe_youtube_server_Setup_v0.5.0.exe",
- "installer_sha256": "42b713d6bc160341a1681a9a449661912207d7f37f0b0d04deb553c096670d45",
- "py_url": "https://raw.githubusercontent.com/Drakkkkon/maymani/b41c13ab755323780ff47d1619e0c5d6a975947e/moe_youtube/server/moe_youtube_server.py",
- "py_sha256": "838fe1f41be73c0a9fb92a349f47e0e81e644ba4a75cd83c5111024836d39f5b"
+ "version": "0.6.0",
+ "notes": "Мое_станция 0.6.0 (бывший «Мое_ютуб сервер»): библиотека для iPad — комиксы, PDF, папки с картинками и игры",
+ "exe_url": "https://github.com/Drakkkkon/maymani/releases/download/youtube-v0.6.0/Moe_youtube_server_v0.6.0.exe",
+ "exe_sha256": "6602a59f9a802a1fa14a8ef8cb365dccb568545e28871b5b03df9be204e1ed9f",
+ "installer_url": "https://github.com/Drakkkkon/maymani/releases/download/youtube-v0.6.0/Moe_youtube_server_Setup_v0.6.0.exe",
+ "installer_sha256": "e4649757fb2fbd45003e1feb111d23d8b0a962f09dcc28b7864a2500461ab3ef",
+ "py_url": "https://raw.githubusercontent.com/Drakkkkon/maymani/ee2da2347251e8c0dbb764542253fc3027137cf7/moe_youtube/server/moe_youtube_server.py",
+ "py_sha256": "5922fc620f0fe391365fe9e8134939e4a4ab937d62206a8676e678aa6321609f"
 }
