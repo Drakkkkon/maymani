@@ -1,7 +1,7 @@
 {
- "version": "0.4.0-alpha",
- "versionCode": 4,
- "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/klik/Klik_v0.4.0-alpha.apk",
- "sha256": "cd1fd87822f22bb939367c803b23d90627bbbb06a5a5d034983cdf1e9fbbbd14",
- "notes": "Страница «Мир»: школа забега, миры, самоцветы, питомцы, главы, гардероб шара; туман неизвестности."
+ "version": "0.4.2-alpha",
+ "versionCode": 6,
+ "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/klik/Klik_v0.4.2-alpha.apk",
+ "sha256": "6c2e16440b8f6631cbe236c773ea46c29db14fc820cac5452ec64c7fbca9d32f",
+ "notes": "Сломать предел 500 (до 800), испытания с автоулучшениями за награду, новые значки."
 }
