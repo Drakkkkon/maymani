@@ -61,9 +61,34 @@ def automation(title,name,invoke):
  if($wins.Count -ne 1){throw 'Expected exactly one matching window'}
  $c=[System.Windows.Automation.PropertyCondition]::new($u::NameProperty,$env:FD_BUTTON)
  $all=$wins[0].FindAll($scope::Descendants,$c)
- $buttons=@($all | Where-Object {$_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and $_.Current.IsEnabled -and !$_.Current.IsOffscreen})
- if($buttons.Count -ne 1){throw 'Expected one visible enabled button'}
- if($env:FD_RUN -eq '1'){$buttons[0].GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()}
+ $buttons=@($all | Where-Object {$_.Current.ControlType.Id -eq 50000 -and $_.Current.IsEnabled -and !$_.Current.IsOffscreen})
+ if($buttons.Count -eq 1){
+  if($env:FD_RUN -eq '1'){$buttons[0].GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()}
+ }else{
+  if($buttons.Count -ne 0 -or $all.Count -ne 1){throw 'Expected one enabled button'}
+  Add-Type -TypeDefinition @'
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+public static class NativeButton {
+ [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+ [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr h);
+ [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+ [DllImport("user32.dll")] public static extern bool IsChild(IntPtr p,IntPtr h);
+ [DllImport("user32.dll")] public static extern int GetWindowLongW(IntPtr h,int i);
+ [DllImport("user32.dll")] public static extern IntPtr SendMessageTimeoutW(IntPtr h,uint m,IntPtr w,IntPtr l,uint f,uint t,out IntPtr result);
+}
+'@
+  $h=[IntPtr]$all[0].Current.NativeWindowHandle
+  $parent=[IntPtr]$wins[0].Current.NativeWindowHandle
+  $cls=New-Object System.Text.StringBuilder 256
+  [void][NativeButton]::GetClassName($h,$cls,256)
+  if($cls.ToString() -notmatch '^(Button|WindowsForms[0-9.]+[.]BUTTON[.].+)$' -or ![NativeButton]::IsChild($parent,$h) -or ![NativeButton]::IsWindowVisible($h) -or ![NativeButton]::IsWindowEnabled($h) -or $all[0].Current.IsOffscreen -or ($all[0].Current.ProcessId -ne $wins[0].Current.ProcessId) -or (([NativeButton]::GetWindowLongW($h,-16) -band 15) -gt 1)){throw ("Unsupported control: "+$cls.ToString())}
+  if($env:FD_RUN -eq '1'){
+   $result=[IntPtr]::Zero
+   if([NativeButton]::SendMessageTimeoutW($h,245,[IntPtr]::Zero,[IntPtr]::Zero,2,3000,[ref]$result) -eq [IntPtr]::Zero){throw 'Button timeout'}
+  }
+ }
  'OK'
  """
  exe=Path(os.environ['SystemRoot'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
