@@ -12,13 +12,18 @@ def pix(im):
  buf=io.BytesIO();im.save(buf,'PNG');p=QPixmap();p.loadFromData(buf.getvalue());return p
 class Window(QWidget):
  def __init__(self,name):
-  super().__init__();self.resize(1130,740);self.setWindowTitle(name+'   •   0.9.0 α')
+  super().__init__();self.resize(1130,740);self.setWindowTitle(name+'   •   0.11.0 α')
   self.home=Path(os.getenv('LOCALAPPDATA',str(Path.home())))/'FluentData'/name;self.home.mkdir(parents=True,exist_ok=True)
   self.pool=ThreadPoolExecutor(1);self.settings=QSettings('FluentDesktop',name)
   self.v=QVBoxLayout(self);self.v.setContentsMargins(20,16,20,16);self.v.setSpacing(12);self.head=self.row();self.title=QLabel(name);self.title.setStyleSheet('font-size:25px;font-weight:bold');self.head.addWidget(self.title);self.head.addStretch();self.up=QPushButton('Обновления');self.head.addWidget(self.up)
   self.status=QLabel('Готово');self.bar=self.row();getattr(self,name)();self.v.addWidget(self.status)
   import design
   design.apply(self,name)
+  if name in ('iTester','iMaterial'):
+   bar=QHBoxLayout();self.v.insertLayout(self.v.count()-1,bar);bar.addStretch()
+   if name=='iTester':self.btn('История прогонов',self.history,bar)
+   else:
+    self.btn('Сохранить материал',self.save_material,bar);self.btn('Открыть материал',self.open_material,bar)
  def row(self):
   l=QHBoxLayout();self.v.addLayout(l);return l
  def btn(self,t,fn,l=None,main=False):
@@ -77,8 +82,8 @@ class Window(QWidget):
   def preview(i):
    if not i:return
    p=Path(i.data(256));info.setPlainText(str(p))
-   if p.is_file() and p.suffix.lower() in ['.txt','.md','.csv','.json','.py']:
-    with p.open('rb') as f:info.appendPlainText('\n'+f.read(32768).decode('utf8','replace'))
+   if p.is_file() and p.suffix.lower() in ['.txt','.md','.csv','.json','.py','.log','.ini','.xml','.html','.yaml','.yml']:
+    with p.open('rb') as f:info.appendPlainText('\n'+f.read(262144).decode('utf8','replace'))
   files.currentItemChanged.connect(preview);files.itemDoubleClicked.connect(lambda i:QDesktopServices.openUrl(QUrl.fromLocalFile(str(Path(i.data(256)).parent))))
   self.btn('Индексировать папку',scan,main=True);search.returnPressed.connect(show);dups.toggled.connect(show);self.btn('Найти',show);show()
   def refresh():
@@ -185,12 +190,29 @@ class Window(QWidget):
   self.btn("3D • OpenGL",lambda:features.preview(self),controls,True)
   import importer
   self.btn("Импорт модели • OBJ, STL, PLY, GLB",lambda:importer.browse(self),self.row())
+  def save_material():
+   if not self.maps:raise ValueError('Сначала создай карты')
+   dest=QFileDialog.getExistingDirectory(self,'Папка библиотеки материалов')
+   if dest:
+    snapshot=self.maps.copy();self.job(lambda:material_save(snapshot,dest),self.status.setText)
+  def open_material():
+   file=QFileDialog.getOpenFileName(self,'Материал','','JSON (*.json)')[0]
+   if not file:return
+   def ready(m):
+    if hasattr(self,'src'):del self.src
+    self.maps=m;size.setCurrentText(str(m['BaseColor'].width));names.clear();names.addItems(m.keys());names.setCurrentRow(0);self.status.setText(file)
+   self.job(lambda:material_load(file),ready)
+  self.save_material=save_material;self.open_material=open_material
  def iDirector(self):
   path=self.home/'story.json';shots=json.loads(path.read_text('utf8')) if path.exists() else []
   board=QListWidget();board.setIconSize(QSize(128,80));board.setDragDropMode(QAbstractItemView.InternalMove)
   pane=QWidget();box=QVBoxLayout(pane);view=QLabel('Добавь изображения в раскадровку');view.setAlignment(Qt.AlignCenter);box.addWidget(view,2);note=QPlainTextEdit();note.setPlaceholderText('Действие, камера, свет, звук');box.addWidget(note);duration=QSpinBox();duration.setRange(1,3600);duration.setSuffix(' с');box.addWidget(duration);self.split(board,pane)
-  def save():
-   rows=[board.item(i).data(256) for i in range(board.count())];tmp=path.with_suffix('.tmp');tmp.write_text(json.dumps(rows,ensure_ascii=False),'utf8');tmp.replace(path);self.status.setText(f'{len(rows)} кадров • {sum(r[2] for r in rows)} с • автосохранение • изображения хранятся по исходным путям')
+  def save(write=True):
+   rows=[board.item(i).data(256) for i in range(board.count())];stamp=0
+   for i,r in enumerate(rows):
+    board.item(i).setText(f'{stamp//60:02}:{stamp%60:02} · {Path(r[0]).name} ({r[2]} с)');stamp+=r[2]
+   if not write:return
+   tmp=path.with_suffix('.tmp');tmp.write_text(json.dumps(rows,ensure_ascii=False),'utf8');tmp.replace(path);self.status.setText(f'{len(rows)} кадров • {sum(r[2] for r in rows)} с • автосохранение • изображения хранятся по исходным путям')
   def add(row):
    it=QListWidgetItem(QIcon(row[0]),Path(row[0]).name);it.setData(256,row);board.addItem(it)
   def load():
@@ -198,12 +220,17 @@ class Window(QWidget):
    board.setCurrentRow(board.count()-1);save()
   def select(it):
    if not it:view.clear();return
-   p,n,d=it.data(256);view.setPixmap(QPixmap(p).scaled(650,390,Qt.KeepAspectRatio,Qt.SmoothTransformation));note.blockSignals(True);note.setPlainText(n);note.blockSignals(False);duration.blockSignals(True);duration.setValue(d);duration.blockSignals(False)
+   p,n,d=it.data(256)
+   if Path(p).is_file():view.setPixmap(QPixmap(p).scaled(650,390,Qt.KeepAspectRatio,Qt.SmoothTransformation))
+   else:view.setText('Исходный кадр недоступен')
+   note.blockSignals(True);note.setPlainText(n);note.blockSignals(False);duration.blockSignals(True);duration.setValue(d);duration.blockSignals(False)
   def edit():
    it=board.currentItem()
    if it:it.setData(256,[it.data(256)[0],note.toPlainText(),duration.value()]);save()
   for r in shots:add(r)
-  board.currentItemChanged.connect(select);board.setCurrentRow(0);note.textChanged.connect(edit);duration.valueChanged.connect(edit);board.model().rowsMoved.connect(lambda *a:QTimer.singleShot(0,save))
+  board.currentItemChanged.connect(select);board.setCurrentRow(0);
+  if shots:save(False)
+  note.textChanged.connect(edit);duration.valueChanged.connect(edit);board.model().rowsMoved.connect(lambda *a:QTimer.singleShot(0,save))
   timer=QTimer(self);timer.setSingleShot(True)
   def play(i):
    if 0<=i<board.count():board.setCurrentRow(i);timer.start(duration.value()*1000)
@@ -252,7 +279,7 @@ class Window(QWidget):
    if not m or not prompt:raise ValueError('Укажи модели и вопрос')
    self.settings.setValue('models',models.text())
    def done(answer):
-    path=self.home/(time.strftime('%Y-%m-%d %H-%M-%S')+'.txt');path.write_text(prompt+'\n\n'+answer,'utf8');hist.insertItem(0,path.name);hist.setCurrentRow(0)
+    path=self.home/(time.strftime('%Y-%m-%d %H-%M-%S')+'-'+str(time.time_ns())+'.txt');path.write_text(prompt+'\n\n'+answer,'utf8');hist.insertItem(0,path.name);hist.setCurrentRow(0)
    pool=[r.strip() for r in roles.text().split(',') if r.strip()];self.settings.setValue('roles',roles.text());self.job(lambda:council(prompt,m,p,pool),done)
   self.btn('Обсудить',run,main=True)
   def choose():
@@ -308,9 +335,30 @@ class Window(QWidget):
     path=self.home/('report-'+str(time.time_ns())+'.json');atomic_json(path,results)
     self.status.setText(str(path));dlg=QDialog(self);dlg.resize(780,430);box=QVBoxLayout(dlg);txt=QPlainTextEdit(json.dumps(results,indent=2,ensure_ascii=False));txt.setReadOnly(True);box.addWidget(txt);dlg.exec()
    self.job(lambda:batch(snapshot),done)
+  def select_case(i):
+   if 0<=i<len(cases):
+    x,y,n=cases[i];a.setText(x);b.setText(y);t.setValue(n)
+  combo.currentIndexChanged.connect(select_case)
   fill();self.btn('Запомнить пару',add,tools);self.btn('Убрать пару',remove,tools);self.btn('Прогнать набор',suite,tools,True)
   self.btn("Проверить окно Windows",lambda:features.test_window(self),self.row())
   self.btn('Сценарий Windows',lambda:extra.sequence(self),tools)
+  def history():
+   paths=sorted(self.home.glob('report-*.json'),reverse=True)
+   dlg=QDialog(self);dlg.resize(930,520);dlg.setWindowTitle('История прогонов')
+   box=QVBoxLayout(dlg);choose=QComboBox();area=QPlainTextEdit();area.setReadOnly(True);box.addWidget(choose);box.addWidget(area,1)
+   for p in paths:choose.addItem(time.strftime('%d.%m.%Y %H:%M:%S',time.localtime(p.stat().st_mtime)),str(p))
+   def display():
+    if not choose.currentData():area.setPlainText('Пока нет завершённых наборов.');return
+    results=json.loads(Path(choose.currentData()).read_text('utf8'))
+    counts={k:sum(r.get('status')==k for r in results) for k in ('PASS','FAIL','ERROR')}
+    area.setPlainText('  •  '.join(f'{k}: {v}' for k,v in counts.items())+'\n\n'+json.dumps(results,indent=2,ensure_ascii=False))
+   choose.currentIndexChanged.connect(lambda _:self.safe(display));display()
+   def save():
+    if not choose.currentData():return
+    f=QFileDialog.getSaveFileName(dlg,'Копия отчёта','report.json','JSON (*.json)')[0]
+    if f:shutil.copyfile(choose.currentData(),f)
+   self.btn('Экспорт копии JSON',save,box);dlg.exec()
+  self.history=history
  def iEpoch(self):
   scene=QGraphicsScene(self);view=QGraphicsView(scene);view.setDragMode(QGraphicsView.ScrollHandDrag);self.v.addWidget(view,1)
   year=QSlider(Qt.Horizontal);year.setRange(1800,2026);year.setValue(1900);self.v.addWidget(year);label=QLabel();self.bar.addWidget(label)
@@ -325,7 +373,7 @@ class Window(QWidget):
    text,ok=QInputDialog.getText(self,'Событие','Долгота, широта, название')
    if ok:
     x,y,n=text.split(',',2);x,y=float(x),float(y)
-    if not (-85<=x<=105 and -37<=y<=77):raise ValueError('Вне карты')
+    if not (-85<=x<=105 and -37<=y<=77 and n.strip()):raise ValueError('Вне карты')
     rows.append([year.value(),x,y,n]);atomic_json(data,rows);refill();draw()
   year.valueChanged.connect(draw);self.btn('−',lambda:view.scale(.8,.8));self.btn('+',lambda:view.scale(1.25,1.25));self.btn('Вся карта',lambda:view.fitInView(scene.itemsBoundingRect(),Qt.KeepAspectRatio));self.btn('Добавить событие',add,main=True)
   self.btn('Следующий год с событиями',lambda:rows and year.setValue(min([r[0] for r in rows if r[0]>year.value()] or [min(r[0] for r in rows)])));draw();QTimer.singleShot(0,lambda:view.fitInView(scene.itemsBoundingRect(),Qt.KeepAspectRatio))

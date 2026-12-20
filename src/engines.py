@@ -9,25 +9,27 @@ def index(db,folder):
  with sqlite3.connect(db) as con:
   con.execute('create table if not exists files(path text primary key,size integer,hash text,body text,root text)')
   if 'mtime' not in [r[1] for r in con.execute('pragma table_info(files)')]:con.execute('alter table files add column mtime integer')
+  if 'index_rev' not in [r[1] for r in con.execute('pragma table_info(files)')]:con.execute('alter table files add column index_rev integer default 0')
   con.execute('create index if not exists filehash on files(hash)')
   con.execute('create temp table seen(path text primary key)')
   if not Path(folder).is_dir():raise ValueError('Папка недоступна')
-  skip=0
-  for root,dirs,files in os.walk(folder):
-   dirs[:]=[d for d in dirs if not getattr(Path(root,d),'is_junction',lambda:False)()]
+  skip=0;walk_errors=[]
+  for root,dirs,files in os.walk(folder,onerror=walk_errors.append):
+   dirs[:]=[d for d in dirs if not Path(root,d).is_symlink() and not getattr(Path(root,d),'is_junction',lambda:False)()]
    for n in files:
     p=Path(root,n)
     if p.is_symlink() or not p.is_file() or str(p).startswith(str(db)):continue
     try:
      st=p.stat()
      con.execute('insert or ignore into seen values(?)',(str(p),))
-     if con.execute('select 1 from files where path=? and size=? and mtime=?',(str(p),st.st_size,st.st_mtime_ns)).fetchone():continue
+     if con.execute('select 1 from files where path=? and size=? and mtime=? and index_rev=1',(str(p),st.st_size,st.st_mtime_ns)).fetchone():continue
      body=''
-     if p.suffix.lower() in ('.txt','.md','.csv','.json','.py'):
-      with p.open('rb') as f:body=f.read(32768).decode('utf8','replace').casefold()
-     con.execute('insert or replace into files values(?,?,?,?,?,?)',(str(p),p.stat().st_size,digest(p),body,folder,st.st_mtime_ns))
+     if p.suffix.lower() in ('.txt','.md','.csv','.json','.py','.log','.ini','.xml','.html','.yaml','.yml'):
+      with p.open('rb') as f:body=f.read(262144).decode('utf8','replace').casefold()
+     con.execute('insert or replace into files(path,size,hash,body,root,mtime,index_rev) values(?,?,?,?,?,?,1)',(str(p),st.st_size,digest(p),body,folder,st.st_mtime_ns))
     except OSError:skip+=1
-  con.execute('delete from files where root=? and path not in (select path from seen)',(folder,))
+  skip+=len(walk_errors)
+  if not skip:con.execute('delete from files where root=? and path not in (select path from seen)',(folder,))
  return skip
 def transfer(src,folder):
  src=Path(src);dest=Path(folder)/src.name
@@ -41,15 +43,24 @@ def transfer(src,folder):
   return str(dest)
  finally:tmp.unlink(missing_ok=True)
 def council(question,models,port,roles=None):
+ if not models or not question.strip():raise ValueError('Укажи модели и вопрос')
  url='http://127.0.0.1:'+str(int(port))+'/api/chat'
  def chat(model,prompt):
   body=json.dumps(dict(model=model,stream=False,keep_alive=0,messages=[dict(role='user',content=prompt)],options={'num_ctx':4096,'num_predict':700})).encode()
   with urllib.request.urlopen(urllib.request.Request(url,body,{'Content-Type':'application/json'}),timeout=600) as r:return json.load(r)['message']['content']
- result=[]
+ result=[];first=None
  for i,m in enumerate(models):
   pool=roles or ['Архитектор','Критик','Практик','Редактор'];role=pool[i%len(pool)]
-  result.append(role+' · '+m+'\n'+chat(m,role+'. Ответь кратко по-русски. '+question+'\n'+('\n'.join(result)[-3200:])))
- return '\n\n'.join(result+['Итог\n'+chat(models[0],'Составь общий ответ по-русски, отрази разногласия. '+question+'\n'+'\n'.join(result)[-6500:])])
+  try:
+   answer=chat(m,role+'. Ответь кратко по-русски. '+question+'\n'+('\n'.join(result)[-3200:]))
+   if not answer.strip():raise ValueError('Пустой ответ')
+   result.append(role+' · '+m+'\n'+answer)
+   if not first:first=m
+  except Exception as e:result.append(role+' · '+m+'\nОшибка: '+str(e))
+ if first:
+  try:result.append('Итог\n'+chat(first,'Составь общий ответ по-русски, отрази разногласия. '+question+'\n'+'\n'.join(result)[-6500:]))
+  except Exception as e:result.append('Итог недоступен: '+str(e))
+ return '\n\n'.join(result)
 def maps(path,size,strength,tile=False):
  from PIL import Image,ImageOps,ImageChops,ImageFilter
  with Image.open(path) as im:
@@ -60,9 +71,23 @@ def maps(path,size,strength,tile=False):
   c.paste(part,(0,0));c.paste(ImageOps.mirror(part),(half,0))
   c.paste(ImageOps.flip(c.crop((0,0,size,half))),(0,half))
  h=ImageOps.grayscale(c).filter(ImageFilter.GaussianBlur(1))
- def slope(x,y):return ImageChops.subtract(ImageChops.offset(h,x,y),ImageChops.offset(h,-x,-y),scale=10/max(1,strength),offset=128)
- n=Image.merge('RGB',(slope(1,0),slope(0,1),Image.new('L',h.size,255)))
+ n=normal_map(h,strength,tile)
  return dict(BaseColor=c,Height=h,Normal=n,Roughness=ImageOps.invert(h).point(lambda v:80+v*.6))
+def normal_map(height,strength,tile=False):
+ import numpy as np
+ from PIL import Image
+ h=np.asarray(height.convert('L'),dtype=np.float32)/255
+ rows,cols=h.shape
+ edge='wrap' if tile else 'edge'
+ padded=np.pad(h,1,mode=edge)
+ result=np.empty((rows,cols,3),dtype=np.uint8)
+ for i in range(0,rows,128):
+  j=min(i+128,rows)
+  dx=(padded[i+1:j+1,2:]-padded[i+1:j+1,:-2])*strength*.5
+  dy=(padded[i+2:j+2,1:-1]-padded[i:j,1:-1])*strength*.5
+  inv=1/np.sqrt(1+dx*dx+dy*dy)
+  result[i:j]=np.rint((np.stack((-dx*inv,dy*inv,inv),axis=-1)+1)*127.5).clip(0,255).astype('uint8')
+ return Image.fromarray(result,'RGB')
 def compare(a,b,t):
  from PIL import Image,ImageChops
  with Image.open(a) as x,Image.open(b) as y:
@@ -172,3 +197,27 @@ def copy_tree(src,dst):
    try:transfer(f,folder);count+=1
    except OSError as e:errors.append(str(e))
  return f'{out} • проверено файлов: {count} • ошибок: {len(errors)}\n'+'\n'.join(errors)
+
+# Portable material snapshots: fixed filenames, no external path references.
+def material_save(maps,dest):
+ if set(maps)!=set(('BaseColor','Height','Normal','Roughness')):raise ValueError('Сначала создай карты')
+ out=Path(tempfile.mkdtemp(prefix='Material-',dir=dest))
+ try:
+  for name,image in maps.items():image.save(out/(name+'.png'))
+  atomic_json(out/'material.json',{'format':1,'size':list(maps['BaseColor'].size)})
+ except Exception:
+  shutil.rmtree(out,ignore_errors=True);raise
+ return str(out/'material.json')
+
+def material_load(path):
+ from PIL import Image
+ path=Path(path);data=json.loads(path.read_text('utf8'))
+ if data.get('format')!=1:raise ValueError('Неизвестный формат материала')
+ size=tuple(data.get('size',[]))
+ if len(size)!=2 or size[0]!=size[1] or size[0] not in (512,1024,2048,4096):raise ValueError('Недопустимый размер')
+ result={}
+ for name in ('BaseColor','Height','Normal','Roughness'):
+  with Image.open(path.parent/(name+'.png')) as im:
+   if im.size!=size:raise ValueError('Размер карты '+name+' не совпадает')
+   result[name]=im.convert('RGB' if name in ('BaseColor','Normal') else 'L')
+ return result

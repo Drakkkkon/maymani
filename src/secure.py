@@ -3,7 +3,7 @@ import socket,ssl,hashlib,secrets,tempfile,datetime,time,struct,threading,base64
 from pathlib import Path
 from features import local
 from PyQt5.QtWidgets import *
-from PyQt5.QtCore import QSaveFile,QIODevice
+from PyQt5.QtCore import QSaveFile,QIODevice,QTimer
 
 def identity():
  from cryptography import x509
@@ -37,7 +37,7 @@ class Offer:
   self.listener=socket.socket();self.listener.bind((addr,0));self.listener.listen(3);self.listener.settimeout(.4)
   self.code=addr+':'+str(self.listener.getsockname()[1])+':'+base64.urlsafe_b64encode(pin+self.token).decode()
   self.stop=threading.Event()
- def serve(self):
+ def serve(self,progress=lambda done,total:None):
   end=time.monotonic()+300
   with self.listener:
    while not self.stop.is_set() and time.monotonic()<end:
@@ -51,12 +51,12 @@ class Offer:
        if not secrets.compare_digest(exact(s,16),self.token) or self.stop.is_set():continue
        accepted=True;s.settimeout(30)
        with self.file.open('rb') as f:
-        left=os.fstat(f.fileno()).st_size;s.sendall(struct.pack('!Q',left));h=hashlib.sha256()
+        left=os.fstat(f.fileno()).st_size;total=left;s.sendall(struct.pack('!Q',left));h=hashlib.sha256();progress(0,total)
         while left:
          if self.stop.is_set():return 'Отменено'
          data=f.read(min(left,262144))
          if not data:raise EOFError('Файл изменился')
-         s.sendall(data);h.update(data);left-=len(data)
+         s.sendall(data);h.update(data);left-=len(data);progress(total-left,total)
         s.sendall(h.digest())
         if exact(s,2)!=b'OK':raise IOError('Нет подтверждения')
         return 'Получатель подтвердил сохранение • '+h.hexdigest()
@@ -64,7 +64,10 @@ class Offer:
       if accepted:raise
   return 'Приглашение закрыто'
 
-def receive(code,file):
+def receive(code,file,progress=lambda done,total:None,stop=None):
+ def check():
+  if stop is not None and stop.is_set():raise InterruptedError('Получение отменено')
+ check()
  ip,port,key=code.strip().split(':');key=base64.urlsafe_b64decode(key)
  if not local(ip) or len(key)!=48 or not 1024<=int(port)<=65535:raise ValueError('Неверное приглашение')
  path=Path(file)
@@ -76,16 +79,30 @@ def receive(code,file):
   if not secrets.compare_digest(hashlib.sha256(s.getpeercert(True)).digest(),key[:32]):raise ValueError('Сертификат не совпал')
   s.settimeout(30);s.sendall(key[32:]);left=struct.unpack('!Q',exact(s,8))[0]
   if left>shutil.disk_usage(path.parent).free-64*1024**2:raise IOError('Не хватает места')
-  h=hashlib.sha256()
+  total=left;progress(0,total);h=hashlib.sha256()
   with tempfile.TemporaryDirectory(dir=path.parent) as d:
    temp=Path(d)/'incoming'
    with temp.open('xb') as f:
     while left:
-     b=exact(s,min(left,262144));f.write(b);h.update(b);left-=len(b)
+     check();b=exact(s,min(left,262144));f.write(b);h.update(b);left-=len(b);progress(total-left,total)
    if not secrets.compare_digest(h.digest(),exact(s,32)):raise IOError('Контрольная сумма не совпала')
+   check()
    if os.name=='nt':os.rename(temp,path)
    else:os.link(temp,path)
   s.sendall(b'OK');return 'Сохранено • '+str(path)+' • '+h.hexdigest()
+
+def meter(dlg,box):
+ state=[(0,None)]
+ bar=QProgressBar();bar.setRange(0,0);box.addWidget(bar)
+ label=QLabel('Ожидание соединения…');box.addWidget(label)
+ def progress(done,total):state[0]=(done,total)
+ def update():
+  done,total=state[0]
+  if total is None:return
+  bar.setRange(0,1000);bar.setValue(int(1000*done/max(1,total)) if total else 1000)
+  label.setText(f'{done/1048576:.2f} / {total/1048576:.2f} МиБ')
+ timer=QTimer(dlg);timer.timeout.connect(update);timer.start(100)
+ return progress
 
 def share(w,log):
  if getattr(w,'busy',False):return
@@ -99,9 +116,10 @@ def share(w,log):
  box.addWidget(QLabel('Один файл • '+Path(file).name+'\nПередай код лично или через защищённый чат.\nКто получит код, сможет скачать файл. Срок ожидания 5 минут.'))
  code=QLineEdit(offer.code);code.setReadOnly(True);code.setMinimumWidth(730);box.addWidget(code)
  w.btn('Скопировать код',lambda:QApplication.clipboard().setText(offer.code),box)
+ progress=meter(dlg,box)
  w.btn('Остановить',dlg.reject,box);dlg.finished.connect(lambda *_:offer.stop.set())
  def run():
-  try:return offer.serve()
+  try:return offer.serve(progress)
   except Exception as e:return 'Передача прервана • '+str(e)
  def done(result):
   dlg.accept();log.appendPlainText(result)
@@ -113,4 +131,12 @@ def pickup(w,log):
  code,ok=QInputDialog.getText(w,'Получение TLS 1.3','Код от доверенного отправителя')
  if ok and code:
   f=QFileDialog.getSaveFileName(w,'Новое имя с расширением файла')[0]
-  if f:w.job(lambda:receive(code,f),log.appendPlainText)
+  if not f:return
+  stop=threading.Event();dlg=QDialog(w);dlg.setWindowTitle('Получение файла')
+  box=QVBoxLayout(dlg);box.addWidget(QLabel(Path(f).name));progress=meter(dlg,box)
+  w.btn('Отменить',dlg.reject,box);dlg.finished.connect(lambda *_:stop.set())
+  def run():
+   try:return receive(code,f,progress,stop)
+   except Exception as e:return 'Получение прервано • '+str(e)
+  def done(result):dlg.accept();log.appendPlainText(result)
+  w.job(run,done);dlg.exec()

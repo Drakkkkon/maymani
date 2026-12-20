@@ -19,13 +19,27 @@ def load(path):
  uv=getattr(m.visual,'uv',None)
  if uv is None or len(uv)!=len(v) or not np.isfinite(uv).all():
   uv=xyz[:,np.argsort(m.extents)[-2:]]*.5+.5
- return v,m.faces.copy(),np.column_stack((xyz,m.vertex_normals,uv)).astype('f4')
+ faces=m.faces.copy()
+ normals=vertex_normals(v,faces)
+ return v,faces,np.column_stack((xyz,normals,uv)).astype('f4')
+
+def vertex_normals(v,faces):
+ import numpy as np
+ normals=np.zeros_like(v,dtype=np.float64)
+ tri=v[faces]
+ cross=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])
+ for i in range(3):np.add.at(normals,faces[:,i],cross)
+ lengths=np.linalg.norm(normals,axis=1)
+ good=lengths>1e-20
+ normals[good]/=lengths[good,None]
+ normals[~good]=(0,0,1)
+ return normals
 
 def export(data,maps,tiles):
  import trimesh
  from trimesh.visual.material import PBRMaterial
  v,faces,arr=data
- m=trimesh.Trimesh(v,faces,process=False)
+ m=trimesh.Trimesh(v,faces,vertex_normals=arr[:,3:6],process=False)
  r=maps['Roughness'].convert('L');white=Image.new('L',r.size,255)
  mat=PBRMaterial(baseColorTexture=maps['BaseColor'],normalTexture=maps['Normal'],metallicRoughnessTexture=Image.merge('RGB',(white,r,white)),metallicFactor=0.,roughnessFactor=1.,doubleSided=True)
  m.visual=trimesh.visual.TextureVisuals(uv=arr[:,6:]*tiles,material=mat)
