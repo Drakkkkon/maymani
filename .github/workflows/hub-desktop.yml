@@ -1,0 +1,97 @@
+name: Hub Windows
+on:
+  push:
+    branches: [hub-desktop]
+    paths:
+      - 'hub-desktop/**'
+      - '.github/workflows/hub-desktop.yml'
+      - '!hub-desktop/manifest.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare, test and build
+        working-directory: hub-desktop
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y nsis libgl1 libegl1 libxkbcommon-x11-0
+          pip install -r requirements.txt
+          python prepare_remote.py
+          python -m unittest -v test_manager
+          python capture_suite.py
+          python demo.py
+          curl --fail --retry 3 -L https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip -o runtime.zip
+          unzip -q runtime.zip -d runtime
+          python -m pip install --platform win_amd64 --python-version 312 --only-binary=:all: --target runtime -r requirements.txt
+          python build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hub-Setup
+          path: hub-desktop/delivery/Hub-Setup-*.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hub-Screenshots
+          path: hub-desktop/screenshots/*.png
+  windows:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Hub-Setup
+          path: package
+      - name: Install and test on Windows
+        shell: pwsh
+        run: |
+          $setup=Get-ChildItem package -Filter *.exe | Select-Object -First 1
+          $p=Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0) {exit $p.ExitCode}
+          & "$env:LOCALAPPDATA\Programs\Hub\runtime\python.exe" -X utf8 hub-desktop/windows_smoke.py
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hub-Windows-Screenshot
+          path: Hub-Windows.png
+  publish:
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Hub-Setup
+          path: package
+      - name: Publish release and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          file=$(find package -name 'Hub-Setup-*.exe' -print -quit)
+          name=$(basename "$file")
+          version=${name#Hub-Setup-}
+          version=${version%.exe}
+          gh release create "hub-v$version" "$file" --target "$GITHUB_SHA" --title "Hub $version" --notes "Windows x64 · Individual icons, verified installation, updates, notifications." --prerelease
+          python - "$file" "$version" <<'PY'
+          import hashlib,json,sys,pathlib
+          f=pathlib.Path(sys.argv[1])
+          pathlib.Path('hub-desktop/manifest.json').write_text(json.dumps(dict(version=sys.argv[2],size=f.stat().st_size,sha256=hashlib.sha256(f.read_bytes()).hexdigest()),indent=2))
+          PY
+          git config user.name github-actions
+          git config user.email github-actions[bot]@users.noreply.github.com
+          git add hub-desktop/manifest.json
+          git commit -m "Publish Hub manifest [skip ci]"
+          git push origin HEAD:hub-desktop
