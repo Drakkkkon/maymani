@@ -16,8 +16,8 @@ Exec '"$OUTDIR\runtime\pythonw.exe" "$OUTDIR\start.py" {n}'
 SectionEnd''')
 s=r'''Unicode True
 !include "MUI2.nsh"
-Name "Fluent Desktop 0.11.0 — Master Installer"
-OutFile "FluentDesktop-0.11.0.exe"
+Name "Fluent Desktop 0.12.0 — Master Installer"
+OutFile "FluentDesktop-0.12.0.exe"
 Icon "src/iMaterial.ico"
 RequestExecutionLevel user
 InstallDir "$LOCALAPPDATA\Programs\FluentDesktop"
@@ -44,7 +44,7 @@ File "src/*LICENSE"
 CreateDirectory "$SMPROGRAMS\Fluent Desktop"
 WriteUninstaller "$INSTDIR\Uninstall.exe"
 WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\FluentDesktop" "DisplayName" "Fluent Desktop (Preview)"
-WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\FluentDesktop" "DisplayVersion" "0.11.0"
+WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\FluentDesktop" "DisplayVersion" "0.12.0"
 WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\FluentDesktop" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
 '''
