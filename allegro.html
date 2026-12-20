@@ -10,8 +10,8 @@
 </head>
 <body>
 <div class="wrap" id="app"><noscript>Для страницы нужен JavaScript.</noscript></div>
-<script src="js/data.js?v=ipa9"></script>
-<script src="js/site.js?v=3.7.0-1"></script>
+<script src="js/data.js?v=keys15"></script>
+<script src="js/site.js?v=keys15"></script>
 <script>Hub.renderProgram('allegro');</script>
 <script>
 // Личные сборки Аллегро с Google Диска (список обновляется сам раз в полчаса)
@@ -74,6 +74,41 @@ input.onchange=async function(){
  save.download=b.file;save.href=URL.createObjectURL(blob);save.hidden=false;status.textContent='Готово. Контрольная сумма совпала.';
  }catch(e){status.textContent=e.message}finally{input.disabled=sel.disabled=false}
 };
+})();
+</script>
+<section class="card" id="android-main" style="margin:16px 0">
+<h2>Основная сборка Android · v23 Keys15</h2>
+<p>ARM64 · 329 МиБ · Устанавливается отдельно от прежней v23. Прогресс автоматически не переносится.</p>
+<p>Скачайте четыре части с Google Диска, затем выберите их вместе. Проверка и сборка APK проходят в этом браузере. Сохраните файл и откройте его на Android.</p>
+<p id="apk-links" style="display:flex;flex-wrap:wrap;gap:16px"></p>
+<label>Выбрать части APK <input id="apk-files" type="file" multiple style="max-width:100%"></label>
+<p id="apk-status" role="status"></p>
+<a id="apk-download" hidden>Сохранить Allegro_v23_Keys15.apk</a>
+</section>
+<script>
+(function(){
+ const el=id=>document.getElementById(id), app=el('app'),card=el('android-main');
+ app.insertBefore(card,el('ipad'));
+ const b=window.HUB.programs.find(p=>p.id==='allegro').versions.find(r=>r.apkParts);
+ if(!b){card.hidden=true;return}
+ b.apkParts.forEach((id,i)=>{const a=document.createElement('a');a.href='https://drive.google.com/file/d/'+id+'/view';a.target='_blank';a.rel='noopener';a.textContent='Часть '+(i+1);el('apk-links').append(a)});
+ const input=el('apk-files'),status=el('apk-status'),save=el('apk-download');
+ input.onchange=async function(){
+ input.disabled=true;save.hidden=true;
+ if(save.href)URL.revokeObjectURL(save.href);
+ save.removeAttribute('href');
+ try{
+ const files=Array.from(input.files).sort((a,b)=>a.name.localeCompare(b.name));
+ if(files.length!==4||files.some((f,i)=>f.name!==b.file+'.part'+(i+1)))throw Error('Выберите части .part1–.part4 с исходными именами.');
+ status.textContent='Проверяем APK…';
+ const blob=new Blob(files,{type:'application/vnd.android.package-archive'});
+ if(blob.size!==b.size)throw Error('Размер не совпадает. Проверьте загрузку файлов.');
+ const hash=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
+ if(Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('')!==b.sha256)throw Error('Контрольная сумма не совпала. Скачайте части заново.');
+ save.download=b.file;save.href=URL.createObjectURL(blob);save.hidden=false;status.textContent='Готово. Контрольная сумма APK совпала.';
+ }catch(e){status.textContent=e.message}finally{input.disabled=false}
+ };
+ if(location.hash==='#android-main')card.scrollIntoView();
 })();
 </script>
 </body>

@@ -12340,6 +12340,45 @@ window.HUB ={
    },
    "versions": [
     {
+     "v": "v23 Keys15",
+     "name": "Аллегро · основная сборка Android",
+     "date": "2026-12-21",
+     "group": "android",
+     "kind": "apk",
+     "file": "Allegro_v23_Keys15.apk",
+     "apkParts": [
+      "19d5ac3nSnBduyaHEQl8fCK6AgcsW5EJ6",
+      "1UUDwjOy9yXtsjvmZTLr5lHdMpqrf9YsM",
+      "1oSS-2yJjqpRdywnp6LxCbOzaYGK1cR1v",
+      "1fZ36BrJZ6XPRaJKKEkC-DAyNfgoheVUI"
+     ],
+     "size": 344674865,
+     "sha256": "ece467c1494384d955516d02b18969656a20c988aa22710d5b6b9c50b718c8d1",
+     "url": "https://drakkkkon.github.io/maymani/allegro.html?v=keys15#android-main",
+     "flag": "Основная · ARM64",
+     "warn": "Устанавливается отдельно от старой v23. Кадры сняты в Godot на компьютере с тестовой картой. Запуск на Android не проверен.",
+     "items": [
+      "Игровое поле из v15 перенесено в v23. На деревянной дорожке с перспективой появились белые и оранжевые клавиши.",
+      "При удержании длинная нота остаётся на линии попадания. Удачные нажатия подсвечиваются, поле слегка дрожит.",
+      "Обновлены счёт, комбо и звёзды. Добавлены вступление с названием произведения и аплодисменты.",
+      "Для дуэта, нотного стана, игры с призраком и настольного режима сохранено прежнее отображение v23."
+     ],
+     "shots": [
+      {
+       "src": "shots/allegro/Keys15/Allegro_Play.png",
+       "cap": "Игровое поле · Godot на ПК, тестовая карта"
+      },
+      {
+       "src": "shots/allegro/Keys15/Allegro_Hold.png",
+       "cap": "Удержание длинной ноты · Godot на ПК, тестовая карта"
+      },
+      {
+       "src": "shots/allegro/Keys15/Allegro_Intro.png",
+       "cap": "Вступление · Godot на ПК, тестовая карта"
+      }
+     ]
+    },
+    {
      "v": "2.3.0",
      "name": "Аллегро 2.3.0 для Windows: новая механика нот",
      "date": "2026-12-09",
