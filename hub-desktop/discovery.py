@@ -27,7 +27,14 @@ def norm(s):
 def canon(s):
  s=Path(str(s)).stem if str(s).lower().endswith(('.exe','.lnk')) else str(s)
  return norm(re.sub(r'(?i)[ _.-]+(?:v?\d+(?:\.\d+)*)(?:[-_ ](?:alpha|beta))?$','',s))
-def file_key(p):return os.path.normcase(os.path.abspath(str(p))).casefold()
+def file_key(p):
+ # Windows shell shortcuts may return the long path while Python's TEMP is
+ # represented with an 8.3 alias. Use a single canonical key for both.
+ path=os.path.abspath(str(p))
+ if os.name=='nt' and not path.startswith(('\\\\','//')):
+  try:path=str(Path(path).resolve(strict=False))
+  except (OSError,ValueError):pass
+ return os.path.normcase(path).casefold()
 def good_exe(path):
  try:
   p=Path(os.path.expandvars(str(path).strip().strip('"')))

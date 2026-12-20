@@ -24,14 +24,20 @@ with tempfile.TemporaryDirectory() as temp:
  assert any(x['source']=='iArchive' and 'запущено' in x['title'] for x in w.events)
  # Windows integration: exercise actual WScript-created test shortcut and restore it.
  import shutil,uuid,discovery
- desk=discovery.desktop_path();desk.mkdir(parents=True,exist_ok=True);target=Path(temp)/'Klik.exe';shutil.copy2(sys.executable,target)
+ desk=discovery.desktop_path();desk.mkdir(parents=True,exist_ok=True);target=(Path(temp)/'Klik.exe').resolve();shutil.copy2(sys.executable,target)
  lnk=desk/('Hub-QA-'+uuid.uuid4().hex+'.lnk')
  def quote(x):return "'"+str(x).replace("'","''")+"'"
  try:
   discovery.ps_json("$ErrorActionPreference='Stop'; "+'$w=New-Object -ComObject WScript.Shell; $s=$w.CreateShortcut('+quote(lnk)+'); $s.TargetPath='+quote(target)+'; $s.Arguments="--fixture"; $s.Save(); [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); ConvertTo-Json -InputObject @($true) -Compress')
   assert lnk.is_file(), 'Windows failed to create test shortcut'
-  rows=discovery.assemble(w.apps,discovery.read_links(),desktop=desk)
-  row=next(r for r in rows if discovery.file_key(r['target'])==discovery.file_key(target))
+  links=discovery.read_links()
+  fixture=[r for r in links if r.get('shortcut') and discovery.file_key(r['shortcut'])==discovery.file_key(lnk)]
+  assert fixture, 'Created Windows shortcut was not enumerated by read_links'
+  assert discovery.file_key(fixture[0]['target'])==discovery.file_key(target), 'WScript returned a different target for synthetic shortcut'
+  assert discovery.good_exe(fixture[0]['target']) is not None, 'Synthetic executable rejected by inventory filter'
+  rows=discovery.assemble(w.apps,links,desktop=desk)
+  row=next((r for r in rows if discovery.file_key(r['target'])==discovery.file_key(target)),None)
+  assert row is not None, 'Synthetic executable not found in assembled Windows inventory'
   assert row['id']=='klik' and row['desktop_links']
   n,hidden,errors=w.import_candidates([row],True,desk)
   assert (n,hidden,errors)==(1,1,[]) and target.exists() and not lnk.exists()
