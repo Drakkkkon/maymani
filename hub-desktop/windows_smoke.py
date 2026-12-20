@@ -30,6 +30,10 @@ with tempfile.TemporaryDirectory() as temp:
  assert w.platform_list.count()==1 and w.platform_gallery.layout().count()==3
  assert all(not w.platform_gallery.layout().itemAt(i).widget().pm.isNull() for i in range(3))
  assert w.grab().save(str(Path.cwd()/'Hub-Windows-Allegro.png'))
+ w.search.setText('Allegro_Personal_v24.1_WiFi.apk');QTest.qWait(140)
+ assert w.platform_list.count()==1 and w.platform_gallery.layout().count()==3
+ assert all(not w.platform_gallery.layout().itemAt(i).widget().pm.isNull() for i in range(3))
+ assert w.grab().save(str(Path.cwd()/'Hub-Windows-Allegro241.png'))
  w.search.clear()
  # Diagnostics page of installed build: synthetic records, never actual user data.
  import hub_sdk as sdk

@@ -29,6 +29,10 @@ if __name__=='__main__':
  paths=set()
  for p in programs:
   paths.add(p['icon'])
+  # Keep offline galleries for archived multipart Android releases too.
+  for release in p['versions']:
+   if release.get('apkParts'):
+    paths.update(s['src'] for s in release.get('shots',[])[:3])
   # Latest available screenshot pair, plus Windows and web current edition when different.
   for vs in [p['versions'],[x for x in p['versions'] if x.get('kind')=='exe'],[x for x in p['versions'] if x.get('kind')=='web']]:
    r=next((r for r in vs if r.get('shots')),None)
