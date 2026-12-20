@@ -21,8 +21,8 @@ try:
   try:
    with urllib.request.urlopen(url+'updates.json',timeout=12) as f: data=json.load(f)
    version=data['version']
-   if tuple(map(int,version.split('.'))) <= (0,6,0):
-    QMessageBox.information(w,'Обновления','Установлена версия 0.6.0. Новых версий нет');return
+   if tuple(map(int,version.split('.'))) <= (0,7,0):
+    QMessageBox.information(w,'Обновления','Установлена версия 0.7.0. Новых версий нет');return
    if QMessageBox.question(w,'Обновление','Скачать и запустить мастер версии '+version+'? Перед установкой закрой остальные окна пакета.')!=QMessageBox.Yes:return
    import re
    if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+',version):raise ValueError('Версия')

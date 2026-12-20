@@ -6,10 +6,22 @@ from features import automation
 from pathlib import Path
 import json,time,tempfile,os
 
-def run_steps(steps,action=automation):
+def run_steps(steps,action=automation,wait=0,stop=None):
  report=[]
  for title,button,click in steps:
-  try:report.append([title,button,action(title,button,click)])
+  try:
+   deadline=time.monotonic()+wait
+   while wait:
+    if stop and stop.is_set():break
+    try:
+     result=action(title,button,False);break
+    except RuntimeError:
+     if time.monotonic()>=deadline:raise
+     time.sleep(.35)
+   if stop and stop.is_set():
+    report.append([title,button,'Остановлено']);break
+   if not wait or click:result=action(title,button,click)
+   report.append([title,button,result])
   except Exception as e:
    report.append([title,button,'Ошибка • '+str(e)]);break
   if click:time.sleep(.5)
@@ -32,14 +44,26 @@ def sequence(w):
    steps.append([a.text().strip(),b.text().strip(),bool(mode.currentIndex())])
   elif items.currentRow()>=0:steps.pop(items.currentRow())
   atomic_json(path,steps);refresh()
+ wait=QSpinBox();wait.setRange(0,60);wait.setPrefix('Ожидание кнопки до ');wait.setSuffix(' с');wait.setValue(5);box.addWidget(wait)
+ def move(delta):
+  i=items.currentRow();j=i+delta
+  if i>=0 and 0<=j<len(steps):
+   steps.insert(j,steps.pop(i));atomic_json(path,steps);refresh();items.setCurrentRow(j)
+ w.btn('↑',lambda:move(-1),bar);w.btn('↓',lambda:move(1),bar)
  def run():
+  if getattr(w,'busy',False):raise ValueError('Дождись завершения текущей операции')
   if not steps:return
   summary='\n'.join(items.item(i).text() for i in range(items.count()))
   if QMessageBox.question(dlg,'Выполнить показанные шаги?',summary,QMessageBox.Yes|QMessageBox.No,QMessageBox.No)!=QMessageBox.Yes:return
+  import threading
+  stop=threading.Event();seconds=wait.value()
+  progress=QProgressDialog('Выполняю сценарий…','Остановить после текущей операции',0,0,w)
+  progress.setWindowModality(Qt.WindowModal);progress.canceled.connect(stop.set);progress.show()
   def done(report):
+   progress.close()
    f=w.home/f'run-{time.time_ns()}.json';atomic_json(f,report)
-   QMessageBox.information(w,'Выполнение остановлено' if report[-1][2].startswith('Ошибка') else 'Готово','\n'.join(' • '.join(r) for r in report)+'\n'+str(f))
-  dlg.accept();w.job(lambda:run_steps(steps),done)
+   QMessageBox.information(w,'Выполнение остановлено' if report[-1][2].startswith(('Ошибка','Остановлено')) else 'Готово','\n'.join(' • '.join(r) for r in report)+'\n'+str(f))
+  dlg.accept();w.job(lambda:run_steps(steps,wait=seconds,stop=stop),done)
  refresh();w.btn('Добавить',lambda:change(True),bar);w.btn('Удалить шаг',lambda:change(False),bar);w.btn('Запустить…',run,bar,True);dlg.exec()
 
 def storyboard(rows,path):

@@ -12,7 +12,7 @@ def pix(im):
  buf=io.BytesIO();im.save(buf,'PNG');p=QPixmap();p.loadFromData(buf.getvalue());return p
 class Window(QWidget):
  def __init__(self,name):
-  super().__init__();self.resize(1130,740);self.setWindowTitle(name+'   •   0.6.0 α')
+  super().__init__();self.resize(1130,740);self.setWindowTitle(name+'   •   0.7.0 α')
   self.home=Path(os.getenv('LOCALAPPDATA',str(Path.home())))/'FluentData'/name;self.home.mkdir(parents=True,exist_ok=True)
   self.pool=ThreadPoolExecutor(1);self.settings=QSettings('FluentDesktop',name)
   light=name in ['iDevices','iTester','iArchive']

@@ -4,6 +4,11 @@ from PyQt5.QtCore import *
 import socket,time,secrets,ipaddress,os,json,subprocess
 from pathlib import Path
 
+def local(addr):
+ try:ip=ipaddress.IPv4Address(addr)
+ except ValueError:return False
+ return any(ip in ipaddress.ip_network(n) for n in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16','169.254.0.0/16'))
+
 class PeerDialog(QDialog):
  def __init__(self,parent):
   super().__init__(parent);self.setWindowTitle('iDevices • локальная сеть');self.resize(560,360)
@@ -13,9 +18,18 @@ class PeerDialog(QDialog):
   self.timer=QTimer(self);self.timer.timeout.connect(self.tick);self.timer.start(350);self.last=0
   self.finished.connect(lambda *_:(self.timer.stop(),self.sock.close()))
   self.msg=QLabel('Мой ID   '+self.uid);box.addWidget(self.msg)
+  self.manual=QLineEdit();self.manual.setPlaceholderText('Частный IPv4 второго ПК');box.addWidget(self.manual)
+  self.reply={}
+  parent.btn('Проверить адрес вручную',self.probe,box)
+  self.only=QCheckBox('Только ручной поиск');box.addWidget(self.only)
+ def probe(self):
+  addr=self.manual.text().strip()
+  if not local(addr):raise ValueError('Укажи IPv4 домашней сети')
+  self.sock.sendto(('iDevices/? '+self.uid).encode(),(addr,48764))
+  self.msg.setText('Мой ID '+self.uid+' • запрос отправлен '+addr)
  def tick(self):
   now=time.monotonic()
-  if now-self.last>3:
+  if not self.only.isChecked() and now-self.last>3:
    self.last=now
    try:self.sock.sendto(('iDevices/1 '+self.uid).encode(),('255.255.255.255',48764))
    except OSError as e:self.msg.setText(str(e))
@@ -23,7 +37,15 @@ class PeerDialog(QDialog):
    try:data,(addr,port)=self.sock.recvfrom(128)
    except OSError:break
    import re
-   if port==48764 and ipaddress.ip_address(addr).is_private and re.fullmatch(b'iDevices/1 [a-f0-9]{10}',data) and data[11:].decode()!=self.uid:self.peers[addr]=(data[11:].decode(),now)
+   if port!=48764 or not local(addr) or not re.fullmatch(rb'iDevices/[1?] [a-f0-9]{10}',data):continue
+   uid=data[11:].decode()
+   if uid==self.uid:continue
+   self.peers[addr]=(uid,now)
+   if data[9:10]==b'?' and now-self.reply.get(addr,-10)>2:
+    self.reply[addr]=now
+    try:self.sock.sendto(('iDevices/1 '+self.uid).encode(),(addr,port))
+    except OSError:pass
+  self.reply={a:t for a,t in self.reply.items() if now-t<4}
   self.list.clear();self.peers={k:v for k,v in self.peers.items() if now-v[1]<12}
   for addr,(uid,_) in self.peers.items():self.list.addItem(addr+'   •   '+uid+'   •   личность не проверена')
 
@@ -67,7 +89,7 @@ precision highp float;
 #endif
 varying vec2 uv;
 uniform sampler2D baseTex,normalTex,roughTex;
-uniform float yaw,pitch,aspect,zoom,shape,tiles;
+uniform float yaw,pitch,aspect,zoom,shape,tiles,metal,angle;
 void main(){
  vec2 p=uv*vec2(aspect,1.)/zoom;
  vec3 ro=vec3(0.,0.,3.4),rd=normalize(vec3(p,-2.65));
@@ -91,15 +113,16 @@ void main(){
  vec3 tangent=normalize(cross(abs(n.y)>.995?vec3(1.,0.,0.):vec3(0.,1.,0.),n));
  vec3 nm=texture2D(normalTex,st).rgb*2.-1.;
  n=normalize(n+nm.x*tangent+nm.y*cross(n,tangent));
- vec3 light=rot*normalize(vec3(-.6,.8,.65));
+ vec3 light=rot*normalize(vec3(sin(angle),.8,cos(angle)));
  float rough=texture2D(roughTex,st).r;
  float spec=pow(max(dot(normalize(light-rd),n),0.),mix(90.,5.,rough))*(1.-rough);
- gl_FragColor=vec4(texture2D(baseTex,st).rgb*(.27+.84*max(dot(n,light),0.))+vec3(spec*.6),1.);
+ vec3 albedo=texture2D(baseTex,st).rgb;
+ gl_FragColor=vec4(albedo*(.27+(.84-.72*metal)*max(dot(n,light),0.))+mix(vec3(.6),albedo*2.,metal)*spec,1.);
 }
 """
 class Surface(QOpenGLWidget):
  def __init__(self,m):
-  super().__init__();self.m=m;self.x=.4;self.y=.25;self.zoom=1.;self.shape=0.;self.tiles=1.;self.error='';self.setMinimumSize(500,390)
+  super().__init__();self.m=m;self.x=.4;self.y=.25;self.zoom=1.;self.shape=0.;self.metal=0.;self.angle=-.75;self.tiles=1.;self.error='';self.setMinimumSize(500,390)
   fmt=QSurfaceFormat();fmt.setVersion(2,1);fmt.setProfile(QSurfaceFormat.NoProfile);self.setFormat(fmt)
  def initializeGL(self):
   try:
@@ -122,7 +145,7 @@ class Surface(QOpenGLWidget):
    self.gl.glClearColor(.09,.11,.15,1.);self.gl.glClear(16384)
    p=self.program;p.bind();self.buf.bind();p.enableAttributeArray('vertex');p.setAttributeBuffer('vertex',5126,0,2)
    for i,n in enumerate(['baseTex','normalTex','roughTex']):self.tex[i].bind(i);p.setUniformValue(n,i)
-   for k,v in dict(yaw=self.x,pitch=self.y,zoom=self.zoom,aspect=self.width()/max(1,self.height()),shape=self.shape,tiles=self.tiles).items():p.setUniformValue(k,float(v))
+   for k,v in dict(yaw=self.x,pitch=self.y,zoom=self.zoom,aspect=self.width()/max(1,self.height()),shape=self.shape,tiles=self.tiles,angle=self.angle,metal=self.metal).items():p.setUniformValue(k,float(v))
    self.gl.glDrawArrays(4,0,3);p.release()
   except Exception as e:self.error=str(e);self.update()
  def mousePressEvent(self,e):self.pt=e.pos()
@@ -136,4 +159,18 @@ def preview(parent):
  def change(i):v.shape=float(i);v.update()
  cb=QComboBox();cb.addItems(['Сфера','Куб']);cb.currentIndexChanged.connect(change);layout.addWidget(cb)
  spin=QSpinBox();spin.setPrefix('Повторы   ');spin.setRange(1,12);spin.valueChanged.connect(lambda i:(setattr(v,'tiles',float(i)),v.update()));layout.addWidget(spin)
+ def control(label,attr,low,high,initial,scale):
+  row=QHBoxLayout();layout.addLayout(row);row.addWidget(QLabel(label))
+  sl=QSlider(Qt.Horizontal);sl.setRange(low,high);sl.setValue(initial);row.addWidget(sl)
+  sl.valueChanged.connect(lambda i:(setattr(v,attr,i*scale),v.update()))
+ control('Свет','angle',-314,314,-75,.01);control('Металличность','metal',0,100,0,.01)
+ def save():
+  import mesh
+  f=QFileDialog.getSaveFileName(dlg,'Модель с материалом','material.glb','GLB (*.glb)')[0]
+  if f:
+   data=mesh.model(v.m,cb.currentIndex(),spin.value(),v.metal)
+   out=QSaveFile(f)
+   if not out.open(QIODevice.WriteOnly) or out.write(data)!=len(data) or not out.commit():raise IOError(out.errorString())
+   parent.status.setText(f)
+ parent.btn('Экспорт модели GLB',save,layout)
  dlg.exec()

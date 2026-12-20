@@ -50,3 +50,31 @@ with tempfile.TemporaryDirectory() as d:
   return 'ok'
  assert len(extra.run_steps([['w',x,False] for x in ['first','stop','skip']],fake))==2
  print('0.6 PASS')
+import mesh,struct,threading,features
+for cube in (True,False):
+ raw=mesh.model({key:Image.new('RGB',(8,8),'red') for key in ['BaseColor','Normal','Roughness']},cube,2,.6)
+ magic,version,total,n=struct.unpack_from('<4sIII',raw)
+ assert (magic,version,total)==(b'glTF',2,len(raw))
+ doc=json.loads(raw[20:20+n]);buf=raw[28+n:]
+ assert len(buf)==doc['buffers'][0]['byteLength']
+ for v in doc['bufferViews'][4:]:assert buf[v['byteOffset']:][:4]==b'\x89PNG'
+ assert doc['accessors'][3]['count']==(36 if cube else 11904)
+calls=[]
+def delayed(a,b,c):
+ calls.append(c)
+ if len(calls)==1:raise RuntimeError('loading')
+ return 'ok'
+assert extra.run_steps([['w','b',True]],delayed,2)[0][-1]=='ok' and calls==[False,False,True]
+stop=threading.Event();stop.set()
+assert extra.run_steps([['w','b',True]],delayed,2,stop)[0][-1]=='Остановлено' and len(calls)==3
+assert features.local('192.168.1.2') and not any(map(features.local,['8.8.8.8','127.0.0.1','::1','google.com']))
+class FakeSocket:
+ def recvfrom(self,n):
+  if hasattr(self,'sent'):raise BlockingIOError()
+  return b'iDevices/? aabbccddee',('192.168.1.2',48764)
+ def sendto(self,data,addr):self.sent=(data,addr)
+from types import SimpleNamespace
+peer=SimpleNamespace(sock=FakeSocket(),only=QCheckBox(),reply={},peers={},list=QListWidget(),uid='1122334455')
+peer.only.setChecked(True);features.PeerDialog.tick(peer)
+assert peer.sock.sent==(b'iDevices/1 1122334455',('192.168.1.2',48764)) and peer.list.count()==1
+print('0.7 PASS')
