@@ -50,6 +50,8 @@ final class Icons {
         String win = "M10 4H22A3 3 0 0 1 25 7V25A3 3 0 0 1 22 28H10A3 3 0 0 1 7 25V7A3 3 0 0 1 10 4Z";
         addExtra("stats", 140, new String[]{"M6 26V15H11V26Z", "M13.5 26V6H18.5V26Z", "M21 26V11H26V26Z", "M4 28H28"}, new boolean[]{false, false, false, false}, "M13.5 26V6H18.5V26Z");
         addExtra("mini", 160, new String[]{win, "M7 10H25", "M13 24H19"}, new boolean[]{false, false, false}, win);
+        String globe = "M5 16a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z";
+        addExtra("world", 150, new String[]{globe, "M5 16H27", "M16 5C10 9 10 23 16 27C22 23 22 9 16 5Z"}, new boolean[]{false, false, false}, globe);
     }
 
     private static void addExtra(String kind, int h, String[] lines, boolean[] fill, String tint) {

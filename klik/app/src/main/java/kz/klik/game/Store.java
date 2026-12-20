@@ -30,6 +30,21 @@ final class Store {
         e.dayStreak = Math.max(0, Math.min(7, pr.getInt("streak", 0)));
         e.lastDay = pr.getLong("lastday", -1000);
         e.buyCount = Math.max(0, pr.getInt("bc", 0));
+        e.school = Math.max(-1, Math.min(2, pr.getInt("school", -1)));
+        e.world = Math.max(0, Math.min(3, pr.getInt("world", 0)));
+        for (int k = 0; k < 4; k++) e.gems[k] = Math.max(0, Math.min(99, pr.getInt("gem" + k, 0)));
+        for (int s = 0; s < 3; s++) {
+            int t = pr.getInt("ft" + s, -1);
+            e.furType[s] = t >= 0 && t < 4 ? t : -1;
+            e.furEnd[s] = pr.getLong("fe" + s, 0);
+            e.petLvl[s] = Math.max(1, Math.min(10, pr.getInt("pl" + s, 1)));
+            e.petXp[s] = Math.max(0, Double.longBitsToDouble(pr.getLong("px" + s, 0)));
+        }
+        e.chapRead = pr.getInt("chap", 0);
+        e.seen = pr.getLong("seen", 1L) | 1L;
+        e.skin = pr.getInt("skin", 0);
+        if (!e.skinOpen(e.skin)) e.skin = 0;
+        if (!e.worldOpen(e.world)) e.world = 0;
     }
 
     static void save(SharedPreferences pr, Economy e) {
@@ -43,6 +58,11 @@ final class Store {
                 .putLong("bought", Double.doubleToLongBits(e.bought))
                 .putLong("maxm", Double.doubleToLongBits(e.maxMoney))
                 .putInt("best", e.bestLevel).putInt("streak", e.dayStreak).putLong("lastday", e.lastDay).putInt("bc", e.buyCount);
+        ed.putInt("school", e.school).putInt("world", e.world).putInt("chap", e.chapRead).putLong("seen", e.seen).putInt("skin", e.skin);
+        for (int k = 0; k < 4; k++) ed.putInt("gem" + k, e.gems[k]);
+        for (int s = 0; s < 3; s++) {
+            ed.putInt("ft" + s, e.furType[s]).putLong("fe" + s, e.furEnd[s]).putInt("pl" + s, e.petLvl[s]).putLong("px" + s, Double.doubleToLongBits(e.petXp[s]));
+        }
         for (int k = 0; k < 4; k++) ed.putInt("shop" + k, e.shop[k]);
         for (int s = 0; s < 3; s++) ed.putInt("eq" + s, e.equip[s]);
         for (int i = 0; i < Economy.ALL; i++) ed.putInt("l" + i, e.levels[i]);
@@ -65,6 +85,11 @@ final class Store {
             o.put("fig", e.figDone); o.put("ach", e.achClaimed); o.put("flags", e.flags);
             o.put("bought", e.bought); o.put("maxMoney", sane(e.maxMoney)); o.put("best", e.bestLevel);
             o.put("streak", e.dayStreak); o.put("lastDay", e.lastDay); o.put("bc", e.buyCount);
+            o.put("school", e.school); o.put("world", e.world); o.put("chap", e.chapRead); o.put("seen", e.seen); o.put("skin", e.skin);
+            JSONArray gm = new JSONArray(), ft = new JSONArray(), fe = new JSONArray(), pl = new JSONArray(), px = new JSONArray();
+            for (int k = 0; k < 4; k++) gm.put(e.gems[k]);
+            for (int s = 0; s < 3; s++) { ft.put(e.furType[s]); fe.put(e.furEnd[s]); pl.put(e.petLvl[s]); px.put(e.petXp[s]); }
+            o.put("gems", gm); o.put("furType", ft); o.put("furEnd", fe); o.put("petLvl", pl); o.put("petXp", px);
             return o.toString();
         } catch (Exception ex) { return "{}"; }
     }
@@ -100,6 +125,22 @@ final class Store {
             e.dayStreak = Math.max(0, Math.min(7, o.optInt("streak", 0)));
             e.lastDay = o.optLong("lastDay", -1000);
             e.buyCount = Math.max(0, o.optInt("bc", 0));
+            e.school = Math.max(-1, Math.min(2, o.optInt("school", -1)));
+            e.world = Math.max(0, Math.min(3, o.optInt("world", 0)));
+            e.chapRead = o.optInt("chap", 0);
+            e.seen = o.optLong("seen", 1L) | 1L;
+            e.skin = o.optInt("skin", 0);
+            JSONArray gm = o.optJSONArray("gems"), ft = o.optJSONArray("furType"), fe = o.optJSONArray("furEnd"), pl = o.optJSONArray("petLvl"), px = o.optJSONArray("petXp");
+            for (int k = 0; k < 4; k++) e.gems[k] = gm == null ? 0 : Math.max(0, Math.min(99, gm.optInt(k, 0)));
+            for (int s = 0; s < 3; s++) {
+                int t = ft == null ? -1 : ft.optInt(s, -1);
+                e.furType[s] = t >= 0 && t < 4 ? t : -1;
+                e.furEnd[s] = fe == null ? 0 : fe.optLong(s, 0);
+                e.petLvl[s] = pl == null ? 1 : Math.max(1, Math.min(10, pl.optInt(s, 1)));
+                e.petXp[s] = px == null ? 0 : Math.max(0, px.optDouble(s, 0));
+            }
+            if (!e.skinOpen(e.skin)) e.skin = 0;
+            if (!e.worldOpen(e.world)) e.world = 0;
             return true;
         } catch (Exception ex) { return false; }
     }

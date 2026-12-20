@@ -44,7 +44,8 @@ final class GameView extends View {
     Theme th = Theme.make(0, 0);
     private final Theme dk = Theme.darkBranch();
     float fs = 1f;
-    int page = 0, mode = 1, autoGroup = 0, prestSub = 0;
+    int page = 0, mode = 1, autoGroup = 0, prestSub = 0, worldSub = 0;
+    private int knownChap = -1, knownFur = 0;
     boolean settings = false, running = false;
     boolean updateAvailable = false;
     boolean soundOn = true, vibOn = true;
@@ -92,7 +93,7 @@ final class GameView extends View {
         long old = prefs.getLong("time", nowMs);
         double away = Math.max(0, (nowMs - old) / 1000.0);
         if (overlay != OV_OFFLINE && away >= 60) {
-            offSeconds = Math.min(away, Economy.OFFLINE_MAX_SECONDS);
+            offSeconds = Math.min(away, e.offlineMax());
             offAmount = e.offlineAmount(away);
             if (offAmount > 0) openOverlay(OV_OFFLINE);
         }
@@ -277,6 +278,18 @@ final class GameView extends View {
             path.moveTo(x - r * 0.6f, y - r); path.lineTo(x + r * 0.6f, y - r); path.lineTo(x + r * 0.4f, y + r * 0.1f); path.lineTo(x - r * 0.4f, y + r * 0.1f); path.close();
             path.moveTo(x, y + r * 0.1f); path.lineTo(x, y + r * 0.7f);
             path.moveTo(x - r * 0.45f, y + r * 0.85f); path.lineTo(x + r * 0.45f, y + r * 0.85f);
+        } else if (kind == 13) {  // мир: шар с меридианом и экватором
+            for (int j = 0; j <= 24; j++) {
+                double a = 2 * Math.PI * j / 24;
+                float xx = x + (float) Math.cos(a) * r, yy = y + (float) Math.sin(a) * r;
+                if (j == 0) path.moveTo(xx, yy); else path.lineTo(xx, yy);
+            }
+            path.moveTo(x - r, y); path.lineTo(x + r, y);
+            for (int j = 0; j <= 20; j++) {
+                double a = 2 * Math.PI * j / 20;
+                float xx = x + (float) Math.cos(a) * r * 0.45f, yy = y + (float) Math.sin(a) * r;
+                if (j == 0) path.moveTo(xx, yy); else path.lineTo(xx, yy);
+            }
         } else if (kind == 11) {  // реликвии: самоцвет
             path.moveTo(x - r * 0.8f, y - r * 0.3f); path.lineTo(x - r * 0.45f, y - r * 0.85f); path.lineTo(x + r * 0.45f, y - r * 0.85f);
             path.lineTo(x + r * 0.8f, y - r * 0.3f); path.lineTo(x, y + r * 0.95f); path.close();
@@ -356,6 +369,12 @@ final class GameView extends View {
                 act.sfx(S_REWARD);
             }
             knownReady = rd;
+            int cc = e.chapCount();
+            if (knownChap < 0) knownChap = cc;
+            else if (cc > knownChap) { knownChap = cc; toast("Новая глава: «" + Content.CHAP_NAMES[cc - 1] + "»"); act.sfx(S_REWARD); }
+            int fr = e.furReadyCount(System.currentTimeMillis());
+            if (fr > knownFur) { toast("Самоцвет готов: загляните в «Мир»"); act.sfx(S_REWARD); }
+            knownFur = fr;
         }
         cv = canvas;
         scale = getWidth() / W; H = getHeight() / scale;
@@ -457,6 +476,7 @@ final class GameView extends View {
         else if (page == Content.P_FIGS) drawFigures();
         else if (page == Content.P_ACH) drawAchievements();
         else if (page == Content.P_PREST) drawPrestige();
+        else if (page == Content.P_WORLD) drawWorld();
         else drawRelics();
         drawNav();
     }
@@ -465,6 +485,12 @@ final class GameView extends View {
         p.setLetterSpacing(0.3f);
         text("КЛИК", 180, 21, 11, th.muted, true, Paint.Align.CENTER, 0);
         p.setLetterSpacing(0f);
+        drawBall(158, 17, 7, e.skin);
+        for (int k = 0; k < 3; k++) if (e.petOpen(k)) {
+            final int pk = k;
+            drawPet(k, 214 + k * 28, 18 + (float) Math.sin(now / 260.0 + k * 1.7) * 1.6f, 8);
+            hit(214 + k * 28 - 12, 4, 24, 28, S_TAP, () -> toast(Content.PET_NAMES[pk] + ", ур. " + e.petLvl[pk] + ": " + Content.PET_EFFECT[pk]));
+        }
         if (e.prestige > 0) {
             shape(10, 18, 17, 6, th.accent, 1.4f);
             text("×" + fmtMult(e.prestigeMult()), 28, 21, 11.5f, th.accent, true, Paint.Align.LEFT, 0);
@@ -542,6 +568,14 @@ final class GameView extends View {
             final int i = group * 10 + j;
             float y = top + j * rh;
             card(8, y, 344, ch, 12);
+            if (!e.abilityShown(i)) {
+                float tz = Math.min(ch - 10, 38);
+                rr(15, y + (ch - tz) / 2, tz, tz, 9, th.tile);
+                text("?", 15 + tz / 2, y + ch / 2 + 5 * fs, 16, th.muted, true, Paint.Align.CENTER, 0);
+                text("? ? ?", 15 + tz + 10, y + ch * 0.45f, 12.5f * k, th.muted, true, Paint.Align.LEFT, 200);
+                text("Откроется после покупки предыдущей", 15 + tz + 10, y + ch * 0.74f, 9.5f * k, th.muted, false, Paint.Align.LEFT, 290);
+                continue;
+            }
             float tsz = Math.min(ch - 10, 38), tx = 15, ty = y + (ch - tsz) / 2;
             rr(tx, ty, tsz, tsz, 9, th.tile);
             cluster(darkBranch ? 12 : group, darkBranch ? (j % 3) + 1 : j + 1, tx, ty, tsz, th.ink);
@@ -849,23 +883,122 @@ final class GameView extends View {
         endScroll(y);
     }
 
+    // ---------------------------------------------------------------- страница «Мир»
+    private void fillPoly(float[] pts, float cx, float cy, float sc, int color) {
+        if (pts.length < 6) return;
+        path.reset();
+        for (int j = 0; j < pts.length / 2; j++) {
+            float xx = cx + pts[j * 2] * sc, yy = cy + pts[j * 2 + 1] * sc;
+            if (j == 0) path.moveTo(xx, yy); else path.lineTo(xx, yy);
+        }
+        path.close();
+        p.setStyle(Paint.Style.FILL); p.setColor(color); cv.drawPath(path, p);
+    }
+
+    /** Шар в виде skin: цветной круг с белым значком. */
+    private void drawBall(float cx, float cy, float r, int skin) {
+        p.setStyle(Paint.Style.FILL); p.setColor(Content.SKIN_COLOR[skin]); cv.drawCircle(cx, cy, r, p);
+        p.setColor(Theme.alpha(0xffFFFFFF, 0.35f)); cv.drawCircle(cx - r * 0.3f, cy - r * 0.35f, r * 0.28f, p);
+        for (float[] poly : World.glyph(skin)) fillPoly(poly, cx, cy, r * 0.62f, 0xffFFFFFF);
+    }
+
+    /** Питомец: круглое тельце с глазами; у каждого своя деталь. */
+    private void drawPet(int k, float cx, float cy, float r) {
+        int col = Content.PET_COLOR[k];
+        p.setStyle(Paint.Style.FILL);
+        if (k == 0) fillPoly(new float[]{-0.45f, -0.7f, 0f, -1.75f, 0.45f, -0.7f}, cx, cy, r, 0xffF2C14E);
+        if (k == 1) { fillPoly(new float[]{-0.95f, -0.3f, -0.8f, -1.45f, -0.1f, -0.8f}, cx, cy, r, col); fillPoly(new float[]{0.95f, -0.3f, 0.8f, -1.45f, 0.1f, -0.8f}, cx, cy, r, col); }
+        if (k == 2) fillPoly(new float[]{-0.7f, -0.75f, -0.5f, -1.5f, 0.5f, -1.5f, 0.7f, -0.75f}, cx, cy, r, 0xff2B6B50);
+        p.setColor(col); cv.drawCircle(cx, cy, r, p);
+        p.setColor(0xffFFFFFF); cv.drawCircle(cx - r * 0.38f, cy - r * 0.15f, r * 0.27f, p); cv.drawCircle(cx + r * 0.38f, cy - r * 0.15f, r * 0.27f, p);
+        p.setColor(0xff1B2340); cv.drawCircle(cx - r * 0.34f, cy - r * 0.1f, r * 0.13f, p); cv.drawCircle(cx + r * 0.42f, cy - r * 0.1f, r * 0.13f, p);
+    }
+
+    private void drawWorldIcon(World.Row r, float cx, float cy, boolean dim) {
+        int col = dim ? Theme.alpha(r.color, 0.45f) : r.color;
+        p.setStyle(Paint.Style.FILL);
+        switch (r.icon) {
+            case World.I_WORLD: p.setColor(col); cv.drawCircle(cx, cy, 11, p); p.setColor(Theme.alpha(0xffFFFFFF, 0.3f)); cv.drawCircle(cx - 3.5f, cy - 4, 4, p); break;
+            case World.I_GEM: fillPoly(new float[]{-0.85f, -0.3f, -0.5f, -0.9f, 0.5f, -0.9f, 0.85f, -0.3f, 0, 1f}, cx, cy, 11, col); fillPoly(new float[]{-0.5f, -0.9f, 0f, -0.3f, 0.5f, -0.9f}, cx, cy, 11, Theme.alpha(0xffFFFFFF, 0.35f)); break;
+            case World.I_PET: if (r.dim) { p.setColor(col); cv.drawCircle(cx, cy, 10, p); text("?", cx, cy + 5, 14, 0xffFFFFFF, true, Paint.Align.CENTER, 0); } else drawPet(r.idx, cx, cy + 2, 10); break;
+            case World.I_BOOK: fillPoly(new float[]{-1f, -0.7f, 0f, -0.45f, 0f, 0.8f, -1f, 0.55f}, cx, cy, 11, col); fillPoly(new float[]{1f, -0.7f, 0f, -0.45f, 0f, 0.8f, 1f, 0.55f}, cx, cy, 11, Theme.alpha(col, 0.7f)); break;
+            case World.I_SKIN: drawBall(cx, cy, 12, r.idx); if (r.dim) { p.setColor(Theme.alpha(th.card, 0.55f)); cv.drawCircle(cx, cy, 12.5f, p); } break;
+            case World.I_SCHOOL: shape(r.idx < 0 ? 6 : r.idx == 0 ? 0 : r.idx == 1 ? 1 : 3, cx, cy, 11, col, 2f); break;
+            default: p.setColor(col); cv.drawCircle(cx, cy, 5, p);
+        }
+    }
+
+    private float worldRow(World.Row r, float y, long nowMs) {
+        if (r.kind == World.K_HEAD) {
+            text(r.title, 14, y + 16, 11.5f, th.ink, true, Paint.Align.LEFT, 190);
+            if (!r.right.isEmpty()) text(r.right, W - 14, y + 16, 9.5f, th.muted, false, Paint.Align.RIGHT, 150);
+            return y + 24;
+        }
+        if (r.kind == World.K_TEXT) return paragraph(r.title, 14, y + 12, 332, 10.5f, th.muted, 13.5f, 8) + 4;
+        if (r.kind == World.K_BIG) {
+            card(8, y, 344, 66, 14);
+            text(r.title, 180, y + 38, 28, th.ink, true, Paint.Align.CENTER, 320);
+            text(r.sub, 180, y + 56, 10.5f, th.muted, false, Paint.Align.CENTER, 320);
+            return y + 74;
+        }
+        float h = 54;
+        card(8, y, 344, h, 12);
+        if (r.sel) ring(8, y, 344, h, 12, 2f, th.accent);
+        drawWorldIcon(r, 31, y + h / 2, r.dim);
+        float btnW = 84, btnX = 8 + 344 - 7 - btnW, tx = 54;
+        boolean hasBtn = !r.btn.isEmpty();
+        float tw = (hasBtn ? btnX : 8 + 344 - 70) - 8 - tx;
+        text(r.title, tx, y + h * 0.36f, 12.5f, r.dim ? th.muted : th.ink, true, Paint.Align.LEFT, tw);
+        text(r.sub, tx, y + h * 0.6f, 9.5f, th.muted, false, Paint.Align.LEFT, tw);
+        if (r.frac >= 0) { rr(tx, y + h * 0.76f, tw, 4, 2, th.track); rr(tx, y + h * 0.76f, tw * (float) Math.min(1, r.frac), 4, 2, r.on ? th.accent : th.muted); }
+        if (hasBtn) {
+            float bh = h - 14, by = y + 7;
+            rr(btnX, by, btnW, bh, 10, r.on ? th.accent : (r.sel ? th.soft : th.offBg));
+            int fg = r.on ? th.onAccent : (r.sel ? th.softText : th.offText);
+            if (r.right.isEmpty()) text(r.btn, btnX + btnW / 2, by + bh / 2 + 4 * fs, 11.5f, fg, true, Paint.Align.CENTER, btnW - 6);
+            else { text(r.btn, btnX + btnW / 2, by + bh * 0.44f, 11.5f, fg, true, Paint.Align.CENTER, btnW - 6); text(r.right, btnX + btnW / 2, by + bh * 0.8f, 9f, fg, false, Paint.Align.CENTER, btnW - 6); }
+            if (r.on && r.act != null) hit(btnX, y, 8 + 344 - btnX, h, S_BUY, () -> runWorldAct(r));
+        } else if (!r.right.isEmpty()) text(r.right, 8 + 344 - 12, y + h * 0.5f, 9.5f, th.muted, false, Paint.Align.RIGHT, 80);
+        return y + h + 6;
+    }
+
+    private void runWorldAct(World.Row r) {
+        String msg = r.act.run();
+        if (msg != null) toast(msg);
+        Store.save(prefs, e);
+        bumpT = now;
+    }
+
+    private void drawWorld() {
+        title("Мир");
+        segmented(58, 93, 290, 26, Content.WORLD_TABS, worldSub, i -> { worldSub = i; scrollY = 0; });
+        long nowMs = System.currentTimeMillis();
+        java.util.ArrayList<World.Row> rows = World.rows(e, worldSub, nowMs);
+        beginScroll(LIST_TOP - 4, listBottom());
+        float y = LIST_TOP;
+        for (World.Row r : rows) y = worldRow(r, y, nowMs);
+        endScroll(y);
+    }
+
     // ---------------------------------------------------------------- нижнее меню
     private void drawNav() {
         float top = navTop();
         card(8, top, 344, NAV_H, 18);
-        float cw = (344 - 8) / 6f;
-        for (int i = 0; i < 12; i++) {
+        float cw = (344 - 8) / 7f;
+        long nowMs = System.currentTimeMillis();
+        for (int i = 0; i < 13; i++) {
             final int pg = i;
-            float x = 12 + (i % 6) * cw, y = top + 3 + (i / 6) * 40;
+            float x = 12 + (i % 7) * cw, y = top + 3 + (i / 7) * 40;
             boolean on = page == i && !settings;
+            boolean closed = !e.pageOpen(i);
             if (on) rr(x + 1, y + 1, cw - 2, 38, 12, th.navActive);
             int c = on ? th.softText : th.ink;
-            if (i == Content.P_DARK && !e.darkOpen()) c = Theme.alpha(th.ink, 0.38f);
+            if ((i == Content.P_DARK && !e.darkOpen()) || closed) c = Theme.alpha(th.ink, 0.38f);
             shape(i, x + cw / 2, y + 14, 6.2f, c, 1.5f);
-            text(Content.TABS[i], x + cw / 2, y + 33, 8.8f, c, true, Paint.Align.CENTER, cw - 3);
-            boolean dot = (i == Content.P_ACH && e.achReadyCount() > 0) || (i == Content.P_PREST && e.canPrestige());
-            if (dot) { p.setStyle(Paint.Style.FILL); p.setColor(th.danger); cv.drawCircle(x + cw - 10, y + 8, 3f, p); }
-            hit(x, y, cw, 40, S_NAV, () -> changePage(pg));
+            text(closed ? "???" : Content.TABS[i], x + cw / 2, y + 33, 8.8f, c, true, Paint.Align.CENTER, cw - 3);
+            boolean dot = (i == Content.P_ACH && e.achReadyCount() > 0) || (i == Content.P_PREST && e.canPrestige()) || (i == Content.P_WORLD && World.attention(e, nowMs) > 0);
+            if (dot) { p.setStyle(Paint.Style.FILL); p.setColor(th.danger); cv.drawCircle(x + cw - 8, y + 8, 3f, p); }
+            hit(x, y, cw, 40, S_NAV, () -> { if (e.pageOpen(pg)) changePage(pg); else toast("Откроется позже: " + e.pageHint(pg)); });
         }
     }
 
@@ -932,10 +1065,10 @@ final class GameView extends View {
         text("Доход " + fmt(e.income()) + " /с" + (bonus > 0 ? " · бонус отсутствия +" + bonus + "%" : " · половина обычного"), x + 18, y + 146, 10.5f, th.muted, false, Paint.Align.LEFT, w - 36);
         float by = y + 172;
         text("Накоплено", x + 18, by, 10.5f, th.muted, false, Paint.Align.LEFT, 100);
-        text(fmtTime(offSeconds) + " из 8 ч", x + w - 18, by, 10.5f, th.muted, false, Paint.Align.RIGHT, 140);
+        text(fmtTime(offSeconds) + " из " + (e.offlineMax() / 3600) + " ч", x + w - 18, by, 10.5f, th.muted, false, Paint.Align.RIGHT, 140);
         rr(x + 18, by + 8, w - 36, 8, 4, th.track);
-        rr(x + 18, by + 8, (w - 36) * (float) (offSeconds / Economy.OFFLINE_MAX_SECONDS) * c, 8, 4, th.accent);
-        paragraph("Копится не дольше 8 часов, за это время набегает половина обычного дохода. Бонус даёт магазин престижа.", x + 18, y + 218, w - 36, 10.5f, th.muted, 14, 3);
+        rr(x + 18, by + 8, (w - 36) * (float) (offSeconds / e.offlineMax()) * c, 8, 4, th.accent);
+        paragraph("Копится не дольше " + (e.offlineMax() / 3600) + " ч, за это время набегает половина обычного дохода. Бонус даёт магазин престижа.", x + 18, y + 218, w - 36, 10.5f, th.muted, 14, 3);
         button(x + 18, y + h - 66, w - 36, 48, "Забрать", 0, S_REWARD, this::claimOffline);
     }
 
@@ -1033,6 +1166,12 @@ final class GameView extends View {
         segmented(24, y + 36, 312, 36, new String[]{"Мелкий", "Обычный", "Крупный"}, sel, i -> act.setFontScale(i == 0 ? 0.9f : i == 2 ? 1.12f : 1f));
         text("Пример: 12 345 · +678 /с", 26, y + 96, 12, th.muted, false, Paint.Align.LEFT, 300);
         y += 118;
+
+        // туман неизвестности
+        section(y, 78, "Туман неизвестности");
+        text(e.fog() ? "Вкладки и способности открываются по мере игры" : "Всё открыто с самого начала", 26, y + 56, 10.5f, th.muted, false, Paint.Align.LEFT, 250);
+        toggle(336 - 44, y + 36, e.fog(), () -> { e.flags ^= Economy.FLAG_NOFOG; Store.save(prefs, e); });
+        y += 86;
 
         // звук
         section(y, hasVibration ? 148 : 108, "Звук");

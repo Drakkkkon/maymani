@@ -25,7 +25,13 @@ public final class Economy {
     public static final int DARK_OPEN_AT = 2;
     public static final double START_MONEY = 10;
     public static final int OFFLINE_MAX_SECONDS = 8 * 3600;
-    public static final int FLAG_NIGHT = 1, FLAG_CLOUD = 2, FLAG_WEEK = 4;
+    public static final int FLAG_NIGHT = 1, FLAG_CLOUD = 2, FLAG_WEEK = 4, FLAG_NOFOG = 8;
+    /** Школы забега: в каждой одна группа фигур ×3, другая ×0,5 (номера групп 0–4: точки, треугольники, квадраты, пятиугольники, шестиугольники). */
+    public static final int[] SCHOOL_UP = {0, 1, 3}, SCHOOL_DOWN = {2, 4, 0};
+    /** Самоцветы: время варки в секундах. */
+    public static final int[] GEM_SEC = {300, 600, 900, 1500};
+    /** Главы открываются по рекорду денег. */
+    public static final double[] CHAP_AT = {0, 1e3, 1e6, 1e10, 1e18, 1e30, 1e50, 1e80};
     private static final double MONEY_CAP = 1e300;
 
     private static final double[] RATE_BASE = new double[ALL];
@@ -54,6 +60,17 @@ public final class Economy {
     public int dayStreak = 0, buyCount = 0;
     public long lastDay = -1000;
     private double autoTimer = 0;
+    /** Школа текущего забега (−1 — без школы) и мир (0 Луг, 1 Лес, 2 Лава, 3 Лёд). Меняются, пока в забеге ничего не куплено. */
+    public int school = -1, world = 0;
+    public final int[] gems = new int[4];
+    public final int[] furType = {-1, -1, -1};
+    public final long[] furEnd = new long[3];
+    public final int[] petLvl = {1, 1, 1};
+    public final double[] petXp = new double[3];
+    /** Прочитанные главы (по битам), показанные способности (по битам) и надетый вид шара. */
+    public int chapRead = 0;
+    public long seen = 1L;
+    public int skin = 0;
     /** Новая собранная фигура (номер) — интерфейс заберёт и покажет сообщение. -1 если нет. */
     public int newFigure = -1;
 
@@ -68,7 +85,7 @@ public final class Economy {
     public double perkBonus() {
         double b = 1; int t = total();
         for (int i = 0; i < PERK_NEED.length; i++) if (t >= PERK_NEED[i]) b *= PERK_MULT[i];
-        return b;
+        return chapterOn(6) ? b * 1.1 : b;
     }
 
     public double prestigeMult() { return PRESTIGE_MULT[Math.max(0, Math.min(PRESTIGE_MAX, prestige))] + (has(3) ? 1 : 0); }
@@ -88,7 +105,7 @@ public final class Economy {
     public double relicMult() { double m = 1; if (has(0)) m *= 1.1; if (has(1)) m *= 1.4; if (has(5)) m *= 1.25; return m; }
 
     /** Общий множитель дохода (без перков он уже включён). */
-    public double bonus() { return perkBonus() * prestigeMult() * figMult() * (1 + achPercent() / 100.0) * relicMult(); }
+    public double bonus() { return perkBonus() * prestigeMult() * figMult() * (1 + achPercent() / 100.0) * relicMult() * extraMult(); }
 
     /** На сколько процентов тёмные способности замедляют обычные. */
     public int slowPercent() {
@@ -103,7 +120,103 @@ public final class Economy {
 
     private static int mil(int l) { int m = 1; for (int x : MILESTONES) if (l >= x) m *= 2; return m; }
 
-    private double rawRate(int i) { int l = levels[i]; return l == 0 ? 0 : l * RATE_BASE[i] * mil(l); }
+    private double rawRate(int i) { int l = levels[i]; return l == 0 ? 0 : l * RATE_BASE[i] * mil(l) * groupMult(i); }
+
+    // ---------------------------------------------------------------- 0.4.0: школы, миры, самоцветы, питомцы, главы
+    /** Школа забега и «дружба соседей» (глава 3) для одной способности. */
+    public double groupMult(int i) {
+        if (i >= COUNT) return 1;
+        double m = 1;
+        if (school >= 0) { int g = i / 10; if (g == SCHOOL_UP[school]) m *= 3; else if (g == SCHOOL_DOWN[school]) m *= 0.5; }
+        if (chapterOn(2)) {
+            int j = i % 10, n = 0;
+            if (j > 0 && levels[i - 1] >= 25) n++;
+            if (j < 9 && levels[i + 1] >= 25) n++;
+            m *= 1 + 0.06 * n;
+        }
+        return m;
+    }
+
+    public int chapCount() { int n = 0; for (double x : CHAP_AT) if (maxMoney >= x) n++; return n; }
+    public boolean chapterOn(int k) { return chapCount() > k; }
+    public boolean chapterRead(int k) { return (chapRead & (1 << k)) != 0; }
+    public int chapUnread() { int n = 0, c = chapCount(); for (int k = 0; k < c; k++) if (!chapterRead(k)) n++; return n; }
+
+    public boolean petOpen(int k) { return prestige >= k; }
+    public int petLevel(int k) { return petOpen(k) ? petLvl[k] : 0; }
+    public static double petNeed(int level) { return 600.0 * level; }
+
+    public boolean worldOpen(int w) { return prestige >= w; }
+    /** Выбор школы и мира возможен, пока в забеге ничего не куплено. */
+    public boolean canPickRun() { return total() == 0; }
+    public boolean setSchool(int s) { if (!canPickRun() || s < -1 || s > 2) return false; school = s; return true; }
+    public boolean setWorld(int w) { if (!canPickRun() || w < 0 || w > 3 || !worldOpen(w)) return false; world = w; return true; }
+
+    /** Общие бонусы 0.4.0 к доходу: главы, рубины, искра-питомец, мир. */
+    public double extraMult() {
+        double m = 1 + 0.02 * chapCount();
+        m *= 1 + 0.02 * Math.min(40, gems[0]);
+        m *= 1 + 0.03 * petLevel(0);
+        m *= world == 0 ? 1.05 : world == 1 ? 0.92 : world == 2 ? 1.4 : 0.9;
+        return m;
+    }
+
+    // самоцветы
+    public int furnaces() { return 1 + Math.min(2, prestige); }
+    public double gemCost(int t) { return Math.max(START_MONEY * 100, income() * 600 * (1 + 0.15 * gems[t])); }
+    public int freeFurnace() { for (int s = 0; s < furnaces(); s++) if (furType[s] < 0) return s; return -1; }
+    public boolean cook(int t, long nowMs) {
+        int s = freeFurnace(); double c = gemCost(t);
+        if (s < 0 || money < c || gems[t] >= 99) return false;
+        money -= c; furType[s] = t; furEnd[s] = nowMs + GEM_SEC[t] * 1000L;
+        return true;
+    }
+    public boolean furReady(int s, long nowMs) { return furType[s] >= 0 && nowMs >= furEnd[s]; }
+    public int furReadyCount(long nowMs) { int n = 0; for (int s = 0; s < furnaces(); s++) if (furReady(s, nowMs)) n++; return n; }
+    public boolean collect(int s, long nowMs) {
+        if (!furReady(s, nowMs)) return false;
+        gems[furType[s]] = Math.min(99, gems[furType[s]] + 1); furType[s] = -1;
+        return true;
+    }
+
+    // туман неизвестности
+    public boolean fog() { return (flags & FLAG_NOFOG) == 0; }
+    /** Открыта ли вкладка. Пока не было престижа, вкладки появляются по мере прогресса. */
+    public boolean pageOpen(int pg) {
+        if (!fog() || prestige > 0) return true;
+        switch (pg) {
+            case 1: return maxMoney >= 3e4;
+            case 2: return maxMoney >= 2e8;
+            case 3: return maxMoney >= 1e12;
+            case 4: return maxMoney >= 6e15;
+            case 6: return maxMoney >= 500;
+            case 7: return maxMoney >= 5000;
+            case 8: return bestLevel >= 50;
+            case 9: return bought >= 3;
+            case 10: return bestLevel >= 200;
+            case 11: return relicOwned != 0 || maxMoney >= 1e9;
+            case 12: return maxMoney >= 1e6;
+            default: return true;
+        }
+    }
+    public String pageHint(int pg) {
+        switch (pg) {
+            case 1: return "накопить 30 000"; case 2: return "накопить 200 млн"; case 3: return "накопить 1 трлн"; case 4: return "накопить 6 квадрлн";
+            case 6: return "накопить 500"; case 7: return "накопить 5 000"; case 8: return "довести способность до 50 ур."; case 9: return "купить 3 уровня";
+            case 10: return "довести способность до 200 ур."; case 11: return "накопить 1 млрд"; case 12: return "накопить 1 млн"; default: return "";
+        }
+    }
+    public boolean abilityShown(int i) { return !fog() || ((seen >> i) & 1L) != 0; }
+    private void updateSeen() {
+        for (int i = 0; i < ALL; i++) {
+            if (((seen >> i) & 1L) != 0) continue;
+            if (i % 10 == 0 || levels[i - 1] > 0 || levels[i] > 0) seen |= 1L << i;
+        }
+    }
+
+    // виды шара
+    public boolean skinOpen(int s) { return s == 0 || (s > 0 && s < Content.SKIN_ACH.length && achDone(Content.SKIN_ACH[s])); }
+    public boolean setSkin(int s) { if (!skinOpen(s)) return false; skin = s; return true; }
 
     public double rate(int i) {
         double b = bonus();
@@ -118,7 +231,7 @@ public final class Economy {
     }
 
     // ---------------------------------------------------------------- покупки
-    public double priceMult() { return (has(1) ? 1.05 : 1) * (1 - 0.02 * shop[1]); }
+    public double priceMult() { return (has(1) ? 1.05 : 1) * (1 - 0.02 * shop[1]) * (1 - 0.01 * Math.min(30, gems[1])) * (1 - 0.01 * petLevel(2)) * (world == 1 ? 0.88 : 1); }
 
     public double price(int i, int level) { return Math.ceil(PRICE_BASE[i] * PRICE_GROW[level] * priceMult()); }
 
@@ -155,7 +268,7 @@ public final class Economy {
     public int autoCount() { int n = 0; for (boolean b : autoOwned) if (b) n++; return n; }
 
     /** Как часто срабатывают автоулучшения, в секундах: магазин престижа ускоряет. */
-    public double autoInterval() { return Math.max(0.25, 1.0 - 0.15 * shop[0]); }
+    public double autoInterval() { return Math.max(0.25, 1.0 - 0.15 * shop[0]) * (world == 2 ? 2 : 1); }
 
     /** Автоулучшения тратят деньги на уровни: способности по порядку, каждая на всё, что может купить. */
     public void autoBuy() {
@@ -170,6 +283,12 @@ public final class Economy {
         if (autoTimer >= autoInterval()) { autoTimer = 0; autoBuy(); }
         if (money > maxMoney) maxMoney = money;
         updateFigures();
+        updateSeen();
+        for (int k = 0; k < 3; k++) {
+            if (!petOpen(k) || petLvl[k] >= 10) continue;
+            petXp[k] += seconds;
+            while (petLvl[k] < 10 && petXp[k] >= petNeed(petLvl[k])) { petXp[k] -= petNeed(petLvl[k]); petLvl[k]++; }
+        }
     }
 
     // ---------------------------------------------------------------- фигуры
@@ -244,12 +363,13 @@ public final class Economy {
     }
 
     // ---------------------------------------------------------------- отсутствие и подарок дня
-    public int offlineBonusPercent() { return shop[2] * 10 + (has(4) ? 20 : 0); }
+    public int offlineBonusPercent() { return shop[2] * 10 + (has(4) ? 20 : 0) + 4 * Math.min(25, gems[2]) + 5 * petLevel(1); }
+    public int offlineMax() { return chapterOn(4) ? 12 * 3600 : OFFLINE_MAX_SECONDS; }
 
     /** Сколько накопилось, пока игры не было: половина обычного дохода, не больше 8 часов. */
     public double offlineAmount(double seconds) {
-        double s = Math.min(Math.max(0, seconds), OFFLINE_MAX_SECONDS);
-        return income() * s * 0.5 * (1 + offlineBonusPercent() / 100.0);
+        double s = Math.min(Math.max(0, seconds), offlineMax());
+        return income() * s * 0.5 * (1 + offlineBonusPercent() / 100.0) * (world == 3 ? 2 : 1);
     }
 
     /** Номер сегодняшнего дня серии (1–7) или 0, если подарок сегодня уже забран. */
@@ -285,14 +405,15 @@ public final class Economy {
     public boolean canPrestige() { return prestige < PRESTIGE_MAX && maxedCount() >= PRESTIGE_NEED; }
 
     /** Очки престижа за ближайший престиж. */
-    public int nextPrestigePoints() { return 12 * (prestige + 1); }
+    public int nextPrestigePoints() { return (int) Math.round(12 * (prestige + 1) * (1 + 0.03 * Math.min(30, gems[3]))); }
 
     /** Сброс денег и уровней ради постоянного множителя и очков. Автоулучшения, фигуры, награды и реликвии остаются. */
     public boolean doPrestige() {
         if (!canPrestige()) return false;
         updateFigures();
+        pts += nextPrestigePoints();
         prestige++;
-        pts += 12 * prestige;
+        school = -1;
         for (int i = 0; i < ALL; i++) levels[i] = 0;
         money = START_MONEY; autoTimer = 0;
         return true;
