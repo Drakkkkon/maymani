@@ -20,7 +20,7 @@ ${GetParameters} $R0
 Exec '"$EXEDIR\runtime\pythonw.exe" "$EXEDIR\hub.py" $R0'
 SectionEnd
 ''')
-files=['hub.py','manager.py','catalog.py','assets.py','store.py','notifications.py','programs.json','README.md','requirements.txt','Hub.exe']
+files=['hub.py','manager.py','discovery.py','import_ui.py','catalog.py','assets.py','store.py','notifications.py','programs.json','README.md','requirements.txt','Hub.exe']
 text=r'''Unicode True
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
@@ -29,13 +29,13 @@ OutFile "delivery/Hub-Setup-__V__.exe"
 Icon "icons/Hub.ico"
 InstallDir "$LOCALAPPDATA\Programs\Hub"
 RequestExecutionLevel user
-SetCompressor /SOLID lzma
-SetCompressorDictSize 32
+SetCompressor /FINAL zlib
 BrandingText "Hub __V__"
 VIProductVersion "__V__.0"
 VIAddVersionKey /LANG=1049 "ProductName" "Hub"
 VIAddVersionKey /LANG=1049 "FileDescription" "Мастер установки Hub"
 VIAddVersionKey /LANG=1049 "FileVersion" "__V__"
+VIAddVersionKey /LANG=1049 "LegalCopyright" "Личный проект Drakkkkon"
 !define MUI_ICON "icons/Hub.ico"
 !define MUI_UNICON "icons/Hub.ico"
 !define MUI_WELCOMEPAGE_TEXT "Личный магазин программ и игр. Устанавливается для текущего пользователя Windows x64. Ваши программы и данные останутся нетронутыми."
@@ -92,6 +92,12 @@ Section /o "Запускать Hub вместе с Windows"
 WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "PersonalHub" '"$INSTDIR\Hub.exe" --background'
 SectionEnd
 Section "Uninstall"
+; Restore only the personal LNK files Hub backed up. Keep the persistent backup
+; and all app data even if a conflict or permission issue prevents restoration.
+ExecWait '"$INSTDIR\runtime\python.exe" "$INSTDIR\discovery.py" --restore-all' $0
+${If} $0 != 0
+ MessageBox MB_OK|MB_ICONEXCLAMATION "Некоторые ярлыки не восстановлены. Их копии сохранены в $LOCALAPPDATA\Hub\HiddenDesktop."
+${EndIf}
 Delete "$DESKTOP\Hub.lnk"
 Delete "$SMPROGRAMS\Hub\Hub.lnk"
 RMDir "$SMPROGRAMS\Hub"

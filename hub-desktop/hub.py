@@ -1,4 +1,4 @@
-"""Hub 0.4 — personal desktop store."""
+"""Hub 0.5 — personal desktop store."""
 import os,sys,time,json,re,subprocess,uuid,threading,shutil
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
@@ -11,12 +11,16 @@ from notifications import notify
 from store import Store,h,v,frame,button,label,Feature,icon
 from assets import fetch
 import manager
-HUB_VERSION="0.4.0"
+import discovery
+from import_ui import ImportDialog
+HUB_VERSION="0.5.0"
 ROOT=Path(__file__).resolve().parent
 SUITE=ROOT/'suite'
 BASE=Path(os.getenv('LOCALAPPDATA',str(Path.home()/'.local/share')))
 HOME=BASE/'Hub'
 def app_pix(a,size=48):
+ if a.get('local') and a.get('target') and Path(a['target']).is_file():
+  return QFileIconProvider().icon(QFileInfo(a['target'])).pixmap(size,size)
  path=ROOT/a.get('icon','')
  if path.is_file():
   pm=QIcon(str(path)).pixmap(size,size)
@@ -84,12 +88,12 @@ class InstallWizard(QWizard):
 class Hub(Store):
  def __init__(self):
   QMainWindow.__init__(self);self.resize(1440,940);self.setMinimumSize(1160,760);self.setWindowTitle('Hub '+HUB_VERSION+' — Мои приложения');self.setWindowIcon(QIcon(str(ROOT/'icons'/'Hub.ico')))
-  self.home=HOME;self.home.mkdir(parents=True,exist_ok=True);self.cfg=self.home/'hub.json';self.state={'dark':False,'installed':{},'read':[],'background':True,'sync_on_start':True}
+  self.home=HOME;self.home.mkdir(parents=True,exist_ok=True);self.cfg=self.home/'hub.json';self.state={'dark':False,'installed':{},'read':[],'background':True,'sync_on_start':True,'local_apps':{},'import_prompt_seen':False}
   try:self.state.update(json.loads(self.cfg.read_text('utf8')))
   except (OSError,ValueError):pass
   try:data=json.loads((self.home/'programs.json').read_text('utf8'))
   except (OSError,ValueError):data=None
-  self.apps=cat.load(data);self.page='Обзор';self.category='Все';self.icons_only=False;self.query='';self.selected='bookplus';self.release_idx=0;self.events=[];self.seen=set();self.pool=ThreadPoolExecutor(4);self.processes=[];self.external=[];self.syncing=False;self.exiting=False;self.installing=False
+  self.apps=cat.load(data)+list(self.state.get('local_apps',{}).values());self.page='Обзор';self.category='Все';self.icons_only=False;self.query='';self.selected='bookplus';self.release_idx=0;self.events=[];self.seen=set();self.pool=ThreadPoolExecutor(4);self.processes=[];self.external=[];self.syncing=False;self.exiting=False;self.installing=False;self.scanning=False
   self.timer=QTimer(self);self.timer.timeout.connect(self.poll);self.timer.start(800)
   self.tray=None
   if QSystemTrayIcon.isSystemTrayAvailable():
@@ -113,12 +117,12 @@ class Hub(Store):
   return p if os.name=='nt' and p.is_file() else None
  def installed(self,a):
   entry=self.state['installed'].get(a['id'])
-  if entry and (entry.get('mode')=='web' or Path(entry.get('path','')).is_file()):return True
+  if entry and (entry.get('mode')=='web' or (Path(entry.get('path','')).is_file() and (entry.get('mode')!='shortcut' or Path(entry.get('target','')).is_file()))):return True
   return self.production_exe(a) is not None
  def latest_win(self,a):
   return next((r for r in a['versions'] if r.get('kind')=='exe'),None)
  def has_update(self,a):
-  return a['id']!='ilife' and manager.available_update(self.state['installed'].get(a['id']),self.latest_win(a))
+  return a['id']!='ilife' and not a.get('local') and manager.available_update(self.state['installed'].get(a['id']),self.latest_win(a))
  def auto_sync(self):
   if self.state.get('sync_on_start') and not self.syncing and not self.installing:self.sync(quiet=True)
  def guarded_install(self,a,r):
@@ -253,6 +257,10 @@ class Hub(Store):
    if entry['mode']=='web':QDesktopServices.openUrl(QUrl(entry['url']));notify(self.home,a['id'],'Открыт веб-ярлык','Сайт открыт в браузере.');return
    p=Path(entry['path'])
    if not p.is_file():raise FileNotFoundError('Файл запуска отсутствует. Укажи актуальный путь в библиотеке.')
+   if entry['mode']=='shortcut':
+    if not Path(entry['target']).is_file():raise FileNotFoundError('Исходная программа не найдена.')
+    if os.name!='nt':raise OSError('Ярлыки Windows открываются только на Windows.')
+    os.startfile(str(p));notify(self.home,a['id'],'Программа запущена','Открыта через исходный ярлык Windows.');return
    if entry['mode']=='suite':
     exe=Path(sys.executable)
     if os.name=='nt' and (exe.parent/'pythonw.exe').exists():exe=exe.parent/'pythonw.exe'
@@ -264,10 +272,23 @@ class Hub(Store):
  def unlink(self,a):
   if a['id'] not in self.state['installed']:return
   if QMessageBox.question(self,'Удалить ярлык','Удалить запись из Hub? Приложение и его данные останутся.')!=QMessageBox.Yes:return
-  self.state['installed'].pop(a['id']);self.save();self.update_dock();self.render()
+  if discovery.saved_links(self.home,a['id']):
+   if QMessageBox.question(self,'Восстановление ярлыков','Вернуть личные ярлыки этой программы на рабочий стол перед удалением записи?')!=QMessageBox.Yes:return
+   try:
+    _,errors=discovery.restore_links(self.home,discovery.desktop_path(),a['id'])
+    if errors:raise OSError('\n'.join(errors))
+   except Exception as e:QMessageBox.warning(self,'Не удалось вернуть ярлык',str(e));return
+  self.state['installed'].pop(a['id'])
+  if a.get('local'):self.state['local_apps'].pop(a['id'],None);self.apps=[x for x in self.apps if x['id']!=a['id']]
+  self.save();self.update_dock();self.render()
  def theme(self):
   super().theme()
   p=self.colors();self.setStyleSheet(self.styleSheet()+f"""
+   QDialog {{background:{p['bg']};}}
+   QTreeWidget {{background:{p['card']};alternate-background-color:{p['soft']};border:1px solid {p['line']};border-radius:7px;outline:none;}}
+   QTreeWidget::item {{padding:4px 5px;color:{p['fg']};}}
+   QTreeWidget::item:selected {{background:{p['selection']};color:{p['fg']};}}
+   QHeaderView::section {{background:{p['soft']};color:{p['mute']};border:0;border-bottom:1px solid {p['line']};padding:7px;font-size:12px;}}
    QToolButton {{background:{p['card']};color:{p['fg']};border:1px solid {p['line']};border-radius:10px;padding:5px;}}
    QToolButton:hover {{background:{p['selection']};}}
    QFrame#dock {{background:{p['card']};border:1px solid {p['line']};border-radius:14px;}}
@@ -379,7 +400,7 @@ class Hub(Store):
   l.addWidget(frame(h(art(self.app('hub'),40),(v(label('Мои сайты','app'),label('Программы, игры, версии и журналы из GitHub','muted'),spacing=3),1),button('Каталог',lambda:self.go('Каталог'))),kind='subtle',pad=11));l.addStretch()
  def catalog_page(self,l):
   apps=[a for a in self.apps if (self.page!='Игры' or a['category']=='Игры')]
-  cats=['Все','Документы','Творчество','Утилиты','ИИ','Игры','Мобильные']
+  cats=['Все','Документы','Творчество','Утилиты','ИИ','Игры','Мобильные','Локальные']
   if self.page=='Каталог':
    apps=[a for a in apps if self.category=='Все' or a['category']==self.category]
   if self.query:apps=[a for a in apps if self.query.casefold() in (a['name']+' '+a['description']).casefold()]
@@ -392,7 +413,7 @@ class Hub(Store):
   cols=8 if self.icons_only else 4
   for i,a in enumerate(apps):
    if self.icons_only:
-    b=QToolButton();b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon);b.setIcon(QIcon(app_pix(a,96)));b.setIconSize(QSize(64,64));b.setText(a['name'] if len(a['name'])<=18 else a['name'][:16]+'…');b.setToolTip(a['name']);b.setCursor(Qt.PointingHandCursor);b.setMinimumHeight(108);b.setSizePolicy(QSizePolicy.Expanding,QSizePolicy.Fixed);b.clicked.connect(lambda _,a=a:self.go(a['id']))
+    b=QToolButton();b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon);b.setIcon(QIcon(app_pix(a,96)));b.setIconSize(QSize(76,76));b.setText(a['name'] if len(a['name'])<=18 else a['name'][:16]+'…');b.setToolTip(a['name']);b.setCursor(Qt.PointingHandCursor);b.setMinimumHeight(112);b.setSizePolicy(QSizePolicy.Expanding,QSizePolicy.Fixed);b.clicked.connect(lambda _,a=a:self.go(a['id']))
     grid.addWidget(b,i//cols,i%cols)
    else:grid.addWidget(self.tile(a),i//cols,i%cols)
   for i in range(cols):grid.setColumnStretch(i,1)
@@ -401,6 +422,9 @@ class Hub(Store):
  def toggle_icons(self):self.icons_only=not self.icons_only;self.render()
  def detail(self,l,a):
   if not a:return
+  if a.get('local'):
+   self.header(l,a['name'],'Локальная программа Windows')
+   l.addWidget(frame(h(art(a,100),(v(label(a['name'],'title'),label(a['target'],'muted',True),self.action(a),button('Удалить запись из Hub',lambda:self.unlink(a))),1)),pad=18));l.addStretch();return
   r=a['versions'][0] if a['versions'] else {}
   l.addLayout(h(button('‹  Каталог',lambda:self.go('Каталог'),'link'),None))
   left=frame(art(a,86),label(a['name'],'title',True),label(a['description'],'body',True),self.action(a),button('Скачать / страница',lambda:QDesktopServices.openUrl(QUrl(cat.release_url(a,r)))),button('История версий',lambda:self.open_updates(a['id'])),label(a['category']+' · '+r.get('v','—'),'muted'),None,pad=18);left.setFixedWidth(314)
@@ -410,13 +434,14 @@ class Hub(Store):
   l.addStretch()
  def library(self,l):
   apps=[a for a in self.apps if self.installed(a)]
-  self.header(l,'Библиотека',f'{len(apps)} установленных или зарегистрированных программ и игр')
+  self.header(l,'Библиотека',f'{len(apps)} установленных или зарегистрированных программ и игр',button('Найти на компьютере',self.scan_local,'primary','search','#fff'))
   for a in apps:
-   mode=self.state['installed'].get(a['id'],{}).get('mode','exe');kind='Веб-ярлык' if mode=='web' else 'Локальная сборка' if mode=='suite' else 'Windows'
+   mode=self.state['installed'].get(a['id'],{}).get('mode','exe');kind='Веб-ярлык' if mode=='web' else 'Локальная сборка' if mode=='suite' else 'Добавлено с ПК' if self.state['installed'].get(a['id'],{}).get('imported') else 'Windows'
    row=[art(a,52),(v(label(a['name'],'app'),label(a['category'],'muted'),spacing=3),1),label(kind+(' · '+self.state['installed'][a['id']].get('version','') if self.state['installed'].get(a['id'],{}).get('version') else ''),'muted'),self.action(a)]
    if a['id'] in self.state['installed']:row.append(button('Убрать',lambda _,a=a:self.unlink(a)))
    l.addWidget(frame(h(*row),pad=12))
-  if not apps:l.addWidget(label('Выбери приложение из каталога.','muted'))
+  if not apps:l.addWidget(label('Выбери приложение из каталога или найди уже установленные.','muted'))
+  l.addWidget(frame(h((v(label('Перенос ярлыков','app'),label('Добавь установленные приложения и освободи рабочий стол.','muted',True)),1),button('Импорт из папки',self.scan_folder),button('Вернуть ярлыки',self.restore_desktop))))
   l.addStretch()
  def view_shot(self,s):
   pm=pixshot(s)
@@ -432,6 +457,7 @@ class Hub(Store):
   outer=QWidget();ly=QHBoxLayout(outer);ly.setContentsMargins(0,0,0,0);ly.setSpacing(12)
   self.rl=QListWidget();self.rl.setObjectName('releaseList');self.rl.setIconSize(QSize(33,33));self.rl.setFixedWidth(270);self.rl.setMinimumHeight(600)
   for a in self.apps:
+   if a.get('local'):continue
    t=QListWidgetItem(QIcon(app_pix(a,48)),a['name']+'   ·   '+str(len(a['versions'])));t.setData(Qt.UserRole,a['id']);self.rl.addItem(t)
    if a['id']==self.selected:self.rl.setCurrentItem(t)
   ly.addWidget(self.rl)
@@ -493,7 +519,7 @@ class Hub(Store):
   f=self.pool.submit(cat.fresh)
   def done(data):
    self.syncing=False
-   self.apps=cat.load(data);tmp=self.home/'programs.tmp';tmp.write_text(json.dumps(data,ensure_ascii=False),'utf8');tmp.replace(self.home/'programs.json')
+   self.apps=cat.load(data)+list(self.state.get('local_apps',{}).values());tmp=self.home/'programs.tmp';tmp.write_text(json.dumps(data,ensure_ascii=False),'utf8');tmp.replace(self.home/'programs.json')
    if not quiet:notify(self.home,'hub','Каталог синхронизирован',f'{len(data)} проектов с «Моих сайтов»; история обновлена.')
    waiting=[a['name'] for a in self.apps if self.has_update(a)]
    if waiting and waiting!=self.state.get('last_update_notice'):
@@ -518,7 +544,69 @@ class Hub(Store):
   bg=QCheckBox('Сворачивать в трей при закрытии');bg.setChecked(self.state.get('background',True));bg.toggled.connect(lambda v:self.setting('background',v))
   syn=QCheckBox('Проверять каталог в фоне каждые 30 минут');syn.setChecked(self.state.get('sync_on_start',True));syn.toggled.connect(lambda v:self.setting('sync_on_start',v))
   l.addWidget(frame(label('Фоновая работа','app'),auto,bg,syn))
+  l.addWidget(frame(label('Рабочий стол','app'),label(f'Сохранено ярлыков для восстановления: {len(discovery.saved_links(self.home))}','muted'),h(button('Найти программы',self.scan_local),button('Вернуть ярлыки',self.restore_desktop),None)))
   l.addWidget(frame(label('Каталог и пользовательские данные','app'),label(str(self.home),'muted',True)));l.addStretch()
+
+ def first_run_import(self):
+  if os.name!='nt' or self.state.get('import_prompt_seen'):return
+  self.state['import_prompt_seen']=True;self.save()
+  if QMessageBox.question(self,'Настройка Hub','Найти уже установленные программы и предложить добавить их в библиотеку?\n\nHub не будет ничего удалять или перемещать без твоего согласия.')==QMessageBox.Yes:self.scan_local()
+ def scan_folder(self):
+  path=QFileDialog.getExistingDirectory(self,'Выбери папку с уже распакованными программами')
+  if path:self.scan_local(folder=path)
+ def scan_local(self,checked=False,folder=None):
+  if os.name!='nt':QMessageBox.information(self,'Windows','Обнаружение реальных установок доступно в Windows.');return
+  if self.scanning:return
+  self.scanning=True
+  snapshot=[a.copy() for a in self.apps]
+  d=QProgressDialog('Поиск установленных программ…','Отмена',0,0,self);d.setWindowModality(Qt.WindowModal);d.setMinimumDuration(0);d.setAutoClose(False);d.show()
+  future=self.pool.submit(discovery.scan,snapshot,folder);timer=QTimer(d)
+  def done():
+   if not future.done():return
+   timer.stop();self.scanning=False;cancelled=d.wasCanceled();d.close()
+   if cancelled:return
+   try:rows=future.result()
+   except Exception as e:QMessageBox.warning(self,'Поиск программ',str(e));return
+   if not rows:QMessageBox.information(self,'Поиск завершён','Подходящих EXE не найдено. Можно выбрать папку с распакованными программами.');return
+   dlg=ImportDialog(self,rows,app_pix)
+   if dlg.exec_()==QDialog.Accepted:
+    n,hidden,errors=self.import_candidates(dlg.selected,dlg.hide_selected,discovery.desktop_path())
+    msg=f'Добавлено или обновлено записей: {n}. Скрыто ярлыков: {hidden}.'
+    if errors:msg+='\n\nНекоторые действия не выполнены:\n'+'\n'.join(errors[:8])
+    QMessageBox.information(self,'Импорт завершён',msg)
+  timer.timeout.connect(done);timer.start(150)
+ def import_candidates(self,rows,hide=False,desktop=None):
+  n=0;hidden=0;errors=[]
+  for c in rows:
+   a=self.app(c['id'])
+   old=self.state['installed'].get(c['id'])
+   if old and discovery.file_key(old.get('target',old.get('path','')))!=discovery.file_key(c['target']):
+    errors.append(c['name']+': уже добавлена другая копия');continue
+   try:
+    entry=discovery.make_entry(self.home,c)
+    if not a:
+     a=dict(id=c['id'],name=c['name'],category='Локальные',description='Установлено на этом компьютере.',local=True,target=c['target'],icon='',site=None,page='',versions=[],suite=False,groups={})
+     self.state['local_apps'][a['id']]=a;self.apps.append(a)
+    # Save the launch registration before any selected desktop shortcut is hidden.
+    self.state['installed'][a['id']]=entry;self.save();n+=1
+    if hide and desktop:
+     for link in c['desktop_links']:
+      try:discovery.hide_link(self.home,link,a['id'],desktop);hidden+=1
+      except Exception as e:errors.append(Path(link['path']).name+': '+str(e))
+   except Exception as e:errors.append(c['name']+': '+str(e))
+  if n:notify(self.home,'hub','Импорт программ',f'Добавлено {n}, перемещено ярлыков {hidden}.')
+  self.update_dock();self.go('Библиотека')
+  return n,hidden,errors
+ def restore_desktop(self):
+  if not discovery.saved_links(self.home):QMessageBox.information(self,'Ярлыки','В резервной папке нет скрытых ярлыков.');return
+  if os.name!='nt':return
+  if QMessageBox.question(self,'Возврат ярлыков','Вернуть все сохранённые ярлыки на рабочий стол? Существующие файлы не будут перезаписаны.')!=QMessageBox.Yes:return
+  try:
+   n,errors=discovery.restore_links(self.home,discovery.desktop_path())
+   QMessageBox.information(self,'Возврат ярлыков',f'Возвращено: {n}.'+ ('\nОшибки:\n'+'\n'.join(errors) if errors else ''))
+   self.render()
+  except Exception as e:QMessageBox.warning(self,'Возврат ярлыков',str(e))
+
  def closeEvent(self,e):
   if self.installing:e.ignore();return
   if self.tray and self.state.get('background') and not self.exiting:self.hide();e.ignore();return
@@ -538,5 +626,6 @@ if __name__=='__main__':
   if '--background' not in sys.argv:QMessageBox.information(None,'Hub','Hub уже запущен. Открой его в системном трее.')
   sys.exit(0)
  w=Hub()
- if '--background' not in sys.argv or not w.tray:w.show()
+ if '--background' not in sys.argv or not w.tray:
+  w.show();QTimer.singleShot(700,w.first_run_import)
  sys.exit(app.exec())

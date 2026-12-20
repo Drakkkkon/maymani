@@ -22,5 +22,19 @@ with tempfile.TemporaryDirectory() as temp:
  p=w.processes[-1];p.terminate();p.wait(timeout=10)
  w.poll(False)
  assert any(x['source']=='iArchive' and 'запущено' in x['title'] for x in w.events)
+ # Windows integration: exercise actual WScript-created test shortcut and restore it.
+ import shutil,uuid,discovery
+ desk=discovery.desktop_path();target=Path(temp)/'Klik.exe';shutil.copy2(sys.executable,target)
+ lnk=desk/('Hub-QA-'+uuid.uuid4().hex+'.lnk')
+ def quote(x):return "'"+str(x).replace("'","''")+"'"
+ try:
+  discovery.ps_json('$w=New-Object -ComObject WScript.Shell; $s=$w.CreateShortcut('+quote(lnk)+'); $s.TargetPath='+quote(target)+'; $s.Arguments="--fixture"; $s.Save(); [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); ConvertTo-Json -InputObject @($true) -Compress')
+  rows=discovery.assemble(w.apps,discovery.read_links(),desktop=desk)
+  row=next(r for r in rows if discovery.file_key(r['target'])==discovery.file_key(target))
+  assert row['id']=='klik' and row['desktop_links']
+  n,hidden,errors=w.import_candidates([row],True,desk)
+  assert (n,hidden,errors)==(1,1,[]) and target.exists() and not lnk.exists()
+  assert discovery.restore_links(w.home,desk)==(1,[]) and lnk.exists()
+ finally:lnk.unlink(missing_ok=True)
  w.exiting=True;w.close();app.processEvents()
 print('Installed Windows runtime and suite launch OK')
