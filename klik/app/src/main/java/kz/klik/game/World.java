@@ -12,7 +12,7 @@ final class World {
     interface Act { String run(); }
 
     static final int K_HEAD = 0, K_TEXT = 1, K_ITEM = 2, K_BIG = 3;
-    static final int I_NONE = 0, I_WORLD = 1, I_GEM = 2, I_PET = 3, I_BOOK = 4, I_SKIN = 5, I_SCHOOL = 6, I_MARK = 7;
+    static final int I_NONE = 0, I_WORLD = 1, I_GEM = 2, I_PET = 3, I_BOOK = 4, I_SKIN = 5, I_SCHOOL = 6, I_MARK = 7, I_TRIAL = 8, I_BREAK = 9;
 
     static final class Row {
         int kind, icon, color, idx;
@@ -37,7 +37,7 @@ final class World {
     }
 
     /** Есть ли на странице «Мир» что-то, что стоит заметить: готовая печь или непрочитанная глава. */
-    static int attention(Economy e, long nowMs) { return e.furReadyCount(nowMs) + e.chapUnread(); }
+    static int attention(Economy e, long nowMs) { return e.furReadyCount(nowMs) + e.chapUnread() + (e.breakOpen() ? Math.min(1, e.readyToBreakCount()) : 0); }
 
     static ArrayList<Row> rows(final Economy e, int sub, long nowMs) {
         ArrayList<Row> out = new ArrayList<>();
@@ -47,7 +47,8 @@ final class World {
             case 2: pets(e, out); break;
             case 3: chapters(e, out); break;
             case 4: numbers(e, out); break;
-            default: skins(e, out); break;
+            case 5: skins(e, out); break;
+            default: challenge(e, out); break;
         }
         return out;
     }
@@ -84,6 +85,58 @@ final class World {
             r.act = () -> e.setWorld(wd) ? "Мир: " + Content.WORLD_NAMES[wd] : null;
             out.add(r);
         }
+    }
+
+    // ---------------------------------------------------------------- испытания и слом предела
+    private static int armed = -1;
+
+    private static void challenge(final Economy e, ArrayList<Row> out) {
+        boolean open = e.trialOpen();
+        out.add(head("Испытания", e.trialsDoneCount() + " из " + Economy.TRIALS));
+        out.add(text(open
+                ? "Испытание сбрасывает забег и добавляет правило. Доведите все 10 способностей нужной группы до 100 уровня — и её автоулучшения станут вашими навсегда. Перед сбросом нажмите кнопку два раза."
+                : "Испытания откроются после первого престижа."));
+        for (int t = 0; t < Economy.TRIALS; t++) {
+            final int tr = t;
+            Row r = new Row(); r.kind = K_ITEM; r.icon = I_TRIAL; r.idx = t; r.color = 0xffE0A21B;
+            boolean done = e.trialIsDone(t), active = e.trial == t;
+            r.title = Content.TRIAL_NAMES[t];
+            r.sub = Content.TRIAL_RULE[t] + " · цель: 100 ур. у всех " + Content.TRIAL_GROUP[t];
+            r.dim = !open || done;
+            if (done) { r.btn = "Пройдено"; r.right = "автоулучшения ваши"; r.sel = true; }
+            else if (active) {
+                r.frac = e.figCount(t) / 10.0;
+                r.sel = true; r.on = true; r.btn = "Сдаться"; r.right = e.figCount(t) + " из 10";
+                r.act = () -> { armed = -1; return e.quitTrial() ? "Испытание прервано, прогресс забега остался" : null; };
+            } else {
+                r.btn = !open ? "Закрыто" : e.trial >= 0 ? "Занято" : armed == t ? "Точно?" : "Начать";
+                r.on = open && e.trial < 0;
+                r.act = () -> {
+                    if (armed != tr) { armed = tr; return "Нажмите ещё раз: текущий забег будет сброшен"; }
+                    armed = -1;
+                    return e.startTrial(tr) ? "Испытание «" + Content.TRIAL_NAMES[tr] + "» началось" : null;
+                };
+            }
+            out.add(r);
+        }
+        out.add(head("Сломать предел", "сломано: " + e.brokenCount() + " из " + (Economy.COUNT * Economy.BRK_MAX)));
+        if (!e.breakOpen()) { out.add(text("После первого престижа способность на пределе можно «сломать»: предел растёт на 100 уровней (до 800), а на каждой новой сотне доход способности удваивается. Слом остаётся навсегда.")); return; }
+        out.add(text("Способность на пределе можно «сломать»: предел растёт на 100 уровней (до 800), а на каждой новой сотне доход способности удваивается. Слом остаётся навсегда, даже после престижа."));
+        int shown = 0, ready = e.readyToBreakCount();
+        for (int i = 0; i < Economy.COUNT && shown < 10; i++) {
+            if (!e.breakReady(i)) continue;
+            shown++;
+            final int ab = i;
+            Row r = new Row(); r.kind = K_ITEM; r.icon = I_BREAK; r.idx = i / 10; r.color = 0xff2F5BEA;
+            r.title = GameView.abilityName(i / 10, i % 10 + 1) + " · " + Content.TRIAL_GROUP[i / 10];
+            r.sub = "Предел " + e.cap(i) + " уровней, станет " + (e.cap(i) + Economy.BRK_STEP);
+            r.btn = "Сломать"; r.right = GameView.fmt(e.breakCost(i));
+            r.on = e.money >= e.breakCost(i);
+            r.act = () -> e.breakLimit(ab) ? "Предел сломан: теперь " + e.cap(ab) + " уровней" : null;
+            out.add(r);
+        }
+        if (ready == 0) out.add(text("Пока нет способностей на пределе. Доведите любую до 500 уровня (или до нового предела) — здесь появится кнопка."));
+        else if (ready > shown) out.add(text("Ещё готовых к слому: " + (ready - shown) + ". Они появятся, когда вы сломаете эти."));
     }
 
     // ---------------------------------------------------------------- мастерская самоцветов

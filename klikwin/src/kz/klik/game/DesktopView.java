@@ -213,6 +213,7 @@ final class DesktopView extends JPanel {
             int cc = e.chapCount();
             if (knownChap < 0) knownChap = cc;
             else if (cc > knownChap) { knownChap = cc; toast("Новая глава: «" + Content.CHAP_NAMES[cc - 1] + "»"); act.sfx(GameView.S_REWARD); }
+            if (e.newTrial >= 0) { toast("Испытание «" + Content.TRIAL_NAMES[e.newTrial] + "» пройдено: автоулучшения ваши!"); act.sfx(GameView.S_REWARD); e.newTrial = -1; Store.save(prefs, e); }
             int fr = e.furReadyCount(System.currentTimeMillis());
             if (fr > knownFur) { toast("Самоцвет готов: загляните в «Мир»"); act.sfx(GameView.S_REWARD); }
             knownFur = fr;
@@ -783,7 +784,7 @@ final class DesktopView extends JPanel {
     private boolean canBuyIn(int group) {
         for (int j = 0; j < 10; j++) {
             int i = group * 10 + j;
-            if (e.levels[i] >= Economy.MAX_LEVEL || (e.autoOwned[i] && e.autoOn[i])) continue;
+            if (e.levels[i] >= e.cap(i) || (e.autoOwned[i] && e.autoOn[i])) continue;
             double[] q = e.quote(i, 1);
             if (q[1] > 0 && q[0] <= e.money) return true;
         }
@@ -1394,7 +1395,7 @@ final class DesktopView extends JPanel {
         sunken(x, y, w, bottom - y, 0xffFFFFFF);
         double hh = 26, c1 = w * 0.22, c2 = w * 0.54, c3 = w * 0.70;
         double[] ex = {0, c1, c2, c3, w - 4};
-        String[] hd = {"Способность", "Прогресс до 500 уровня", "Доход", auto ? "Автоулучшение" : "Покупка"};
+        String[] hd = {"Способность", "Прогресс до предела", "Доход", auto ? "Автоулучшение" : "Покупка"};
         for (int k = 0; k < 4; k++) {
             double hx = x + 2 + ex[k], hw = ex[k + 1] - ex[k];
             raised(hx, y + 2, hw, hh);
@@ -1424,16 +1425,17 @@ final class DesktopView extends JPanel {
         int l = e.levels[i];
         double nx = tx + ts + 10;
         text(name, nx, y + h * 0.42, 13.5, 0xff000000, true, 0, c1 - ts - 24);
-        String sub = ROMAN[j] + " · ур. " + l + " / 500";
+        int cp = e.cap(i);
+        String sub = ROMAN[j] + " · ур. " + l + " / " + cp;
         if (dark && e.darkPenalty(j) > 0) sub += " · −" + e.darkPenalty(j) + "%";
         text(sub, nx, y + h * 0.72, 11.5, 0xff404040, false, 0, c1 - ts - 24);
         double bx = x + 2 + c1 + 12, bw = c2 - c1 - 24, barH = 20;
-        segBar(bx, y + (h - barH) / 2, bw, barH, l / 500.0, th.bar);
+        segBar(bx, y + (h - barH) / 2, bw, barH, l / (double) cp, th.bar);
         mono = true; text("+" + GameView.fmt(e.rate(i)) + " /с", x + 2 + c3 - 12, y + h / 2 + 4.5, 12, 0xff000000, false, 2, c3 - c2 - 16); mono = false;
         double byx = x + 2 + c3 + 10, bwid = Math.min(170, w - c3 - 28), bhh = Math.min(40, h - 10), byy = y + (h - bhh) / 2;
         if (!auto) {
             final double[] q = e.quote(i, mode);
-            boolean maxed = l >= Economy.MAX_LEVEL, ok = !maxed && q[1] > 0 && q[0] <= e.money;
+            boolean maxed = l >= cp, ok = !maxed && q[1] > 0 && q[0] <= e.money;
             if (!maxed && e.autoOwned[i] && e.autoOn[i]) {
                 raised(byx, byy, bwid, bhh); ring(byx - 1, byy - 1, bwid + 2, bhh + 2, 0, 1, 0xff0A0A0A);
                 sunken(byx + 10, byy + bhh / 2 - 7, 14, 14, 0xffFFFFFF); check(byx + 17, byy + bhh / 2, 0xff000000);
@@ -1895,20 +1897,23 @@ final class DesktopView extends JPanel {
         text(name, textX, y + h * 0.33, 15.5, th.ink, true, 0, barW);
         int l = e.levels[i];
         if (!auto) {
-            String subT = l + " / 500 · +" + GameView.fmt(e.rate(i)) + " /с";
+            int cp = e.cap(i);
+            String subT = l + " / " + cp + " · +" + GameView.fmt(e.rate(i)) + " /с";
             if (darkBranch && e.darkPenalty(j) > 0) subT += " · −" + e.darkPenalty(j) + "%";
             text(subT, textX, y + h * 0.54, 12, th.muted, false, 0, barW);
             double by = y + h * 0.72;
             if (R()) {
-                segBar(textX, by - 4, barW, 14, l / 500.0, th.bar);
-                for (int m : Economy.MILESTONES) snap(textX + barW * m / 500.0 - 0.5, by + 11, 1.2, 4, l >= m ? th.bar : 0xff808080);
+                segBar(textX, by - 4, barW, 14, l / (double) cp, th.bar);
+                for (int m : Economy.MILESTONES) snap(textX + barW * m / cp - 0.5, by + 11, 1.2, 4, l >= m ? th.bar : 0xff808080);
+                for (int m : Economy.MIL_EXTRA) if (m <= cp) snap(textX + barW * m / cp - 0.5, by + 11, 1.2, 4, l >= m ? th.bar : 0xff808080);
             } else {
             rr(textX, by, barW, 6, 3, th.track);
-            rr(textX, by, Math.max(6, barW * l / 500.0), 6, 3, th.accent);
-            for (int m : Economy.MILESTONES) rr(textX + barW * m / 500.0 - 1, by - 2, 2, 10, 1, l >= m ? th.accent : th.muted);
+            rr(textX, by, Math.max(6, barW * l / (double) cp), 6, 3, th.accent);
+            for (int m : Economy.MILESTONES) rr(textX + barW * m / cp - 1, by - 2, 2, 10, 1, l >= m ? th.accent : th.muted);
+            for (int m : Economy.MIL_EXTRA) if (m <= cp) rr(textX + barW * m / cp - 1, by - 2, 2, 10, 1, l >= m ? th.accent : th.muted);
             }
             final double[] q = e.quote(i, mode);
-            boolean maxed = l >= Economy.MAX_LEVEL, ok = !maxed && q[1] > 0 && q[0] <= e.money;
+            boolean maxed = l >= cp, ok = !maxed && q[1] > 0 && q[0] <= e.money;
             if (!maxed && e.autoOwned[i] && e.autoOn[i]) {
                 // автоулучшение включено: кнопки покупки нет, вместо неё спокойная плашка; уровни растут сами
                 if (R()) sunken(btnX, btnY, btnW, btnH, 0xffFFFFFF);
@@ -1930,7 +1935,7 @@ final class DesktopView extends JPanel {
             if (ok) hit(btnX, btnY, btnW, btnH, GameView.S_BUY, true, () -> { if (e.buy(i, mode)) { flash[i] = now; Store.save(prefs, e); } });
         } else {
             boolean owned = e.autoOwned[i];
-            text(owned ? "Куплено · уровень " + l + " / 500" : "Сама докупает уровни", textX, y + h * 0.56, 12, th.muted, false, 0, barW);
+            text(owned ? "Куплено · уровень " + l + " / " + e.cap(i) : "Сама докупает уровни", textX, y + h * 0.56, 12, th.muted, false, 0, barW);
             if (!owned) {
                 double price = e.autoPrice(i);
                 boolean ok = e.money >= price, hv = ok && hover(btnX, btnY, btnW, btnH);
@@ -2366,19 +2371,21 @@ final class DesktopView extends JPanel {
                 else if (r.idx == 0) { g.setColor(c(col)); g.setStroke(new BasicStroke(2.4f)); g.draw(new Ellipse2D.Double(cx - 10, cy - 10, 20, 20)); }
                 else regPoly(cx, cy + 1, 12, r.idx == 1 ? 3 : 5, col);
                 break;
+            case World.I_TRIAL: for (float[] poly : World.glyph(5)) fillPoly(poly, cx, cy, 15, col); break;
+            case World.I_BREAK: fillPoly(new float[]{0, -1f, 0.8f, -0.05f, 0.3f, -0.05f, 0.3f, 0.9f, -0.3f, 0.9f, -0.3f, -0.05f, -0.8f, -0.05f}, cx, cy, 14, col); break;
             default: disc(cx, cy, 6, col);
         }
     }
 
     private void drawWorldTabs(double x, double top, double w) {
-        double iw = Math.min(100, (w - 12) / 6.0);
+        double iw = Math.min(100, (w - 12) / 7.0);
         seg(x, top, Content.WORLD_TABS, iw, worldSub, i -> { worldSub = i; scroll[Content.P_WORLD] = 0; });
         long nowMs = System.currentTimeMillis();
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 7; i++) {
             boolean dot = (i == 1 && e.furReadyCount(nowMs) > 0) || (i == 3 && e.chapUnread() > 0);
             if (dot) drawDot((R() ? x + i * (iw + 2) : x + 3 + i * iw) + iw - 10, top + 9, 2);
         }
-        text("Мир: " + Content.WORLD_NAMES[e.world] + " · школа: " + (e.school < 0 ? "нет" : Content.SCHOOL_NAMES[e.school]), x + w, top + 22, 12.5, R() ? 0xff000000 : th.muted, true, 2, Math.max(0, w - iw * 6 - 24));
+        text("Мир: " + Content.WORLD_NAMES[e.world] + " · школа: " + (e.school < 0 ? "нет" : Content.SCHOOL_NAMES[e.school]), x + w, top + 22, 12.5, R() ? 0xff000000 : th.muted, true, 2, Math.max(0, w - iw * 7 - 24));
     }
 
     private double drawWorld(double x, double y, double w, double bottom) {

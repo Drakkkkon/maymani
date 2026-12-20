@@ -370,6 +370,7 @@ final class GameView extends View {
             }
             knownReady = rd;
             int cc = e.chapCount();
+            if (e.newTrial >= 0) { toast("Испытание «" + Content.TRIAL_NAMES[e.newTrial] + "» пройдено: автоулучшения ваши!"); act.sfx(S_REWARD); e.newTrial = -1; Store.save(prefs, e); }
             if (knownChap < 0) knownChap = cc;
             else if (cc > knownChap) { knownChap = cc; toast("Новая глава: «" + Content.CHAP_NAMES[cc - 1] + "»"); act.sfx(S_REWARD); }
             int fr = e.furReadyCount(System.currentTimeMillis());
@@ -585,15 +586,17 @@ final class GameView extends View {
             text(darkBranch ? Content.DARK_NAMES[j] : abilityName(group, j + 1), textX, y + ch * 0.38f, 12.5f * k, th.ink, true, Paint.Align.LEFT, barW);
             int l = e.levels[i];
             if (!auto) {
-                String sub = l + "/500 · +" + fmt(e.rate(i)) + "/с";
+                int cp = e.cap(i);
+                String sub = l + "/" + cp + " · +" + fmt(e.rate(i)) + "/с";
                 if (darkBranch && e.darkPenalty(j) > 0) sub += " · −" + e.darkPenalty(j) + "%";
                 text(sub, textX, y + ch * 0.62f, 9.5f * k, th.muted, false, Paint.Align.LEFT, barW);
                 float by = y + ch * 0.8f;
                 rr(textX, by, barW, 3.5f, 2, th.track);
-                rr(textX, by, barW * l / 500f, 3.5f, 2, th.accent);
-                for (int m : Economy.MILESTONES) rr(textX + barW * m / 500f - 0.75f, by - 1.5f, 1.5f, 6.5f, 1, l >= m ? th.accent : th.muted);
+                rr(textX, by, barW * l / cp, 3.5f, 2, th.accent);
+                for (int m : Economy.MILESTONES) rr(textX + barW * m / cp - 0.75f, by - 1.5f, 1.5f, 6.5f, 1, l >= m ? th.accent : th.muted);
+                for (int m : Economy.MIL_EXTRA) if (m <= cp) rr(textX + barW * m / cp - 0.75f, by - 1.5f, 1.5f, 6.5f, 1, l >= m ? th.accent : th.muted);
                 double[] q = e.quote(i, mode);
-                boolean maxed = l >= Economy.MAX_LEVEL, ok = !maxed && q[1] > 0 && q[0] <= e.money;
+                boolean maxed = l >= cp, ok = !maxed && q[1] > 0 && q[0] <= e.money;
                 rr(btnX, btnY, btnW, btnH, 10, ok ? th.accent : th.offBg);
                 int fg = ok ? th.onAccent : th.offText;
                 if (maxed) text("MAX", btnX + btnW / 2, btnY + btnH / 2 + 4 * fs, 11.5f * k, fg, true, Paint.Align.CENTER, btnW - 6);
@@ -603,7 +606,7 @@ final class GameView extends View {
                 }
                 if (ok) hit(btnX, y, 8 + 344 - btnX, ch, S_BUY, () -> { if (e.buy(i, mode)) { bumpT = now; Store.save(prefs, e); } });
             } else {
-                String sub = e.autoOwned[i] ? "Куплено · ур. " + l + "/500" : "Сама покупает уровни";
+                String sub = e.autoOwned[i] ? "Куплено · ур. " + l + "/" + e.cap(i) : "Сама покупает уровни";
                 text(sub, textX, y + ch * 0.64f, 10f * k, th.muted, false, Paint.Align.LEFT, barW);
                 if (!e.autoOwned[i]) {
                     boolean ok = e.money >= e.autoPrice(i);
@@ -924,6 +927,8 @@ final class GameView extends View {
             case World.I_BOOK: fillPoly(new float[]{-1f, -0.7f, 0f, -0.45f, 0f, 0.8f, -1f, 0.55f}, cx, cy, 11, col); fillPoly(new float[]{1f, -0.7f, 0f, -0.45f, 0f, 0.8f, 1f, 0.55f}, cx, cy, 11, Theme.alpha(col, 0.7f)); break;
             case World.I_SKIN: drawBall(cx, cy, 12, r.idx); if (r.dim) { p.setColor(Theme.alpha(th.card, 0.55f)); cv.drawCircle(cx, cy, 12.5f, p); } break;
             case World.I_SCHOOL: shape(r.idx < 0 ? 6 : r.idx == 0 ? 0 : r.idx == 1 ? 1 : 3, cx, cy, 11, col, 2f); break;
+            case World.I_TRIAL: for (float[] poly : World.glyph(5)) fillPoly(poly, cx, cy, 12, col); break;
+            case World.I_BREAK: fillPoly(new float[]{0, -1f, 0.8f, -0.05f, 0.3f, -0.05f, 0.3f, 0.9f, -0.3f, 0.9f, -0.3f, -0.05f, -0.8f, -0.05f}, cx, cy, 11, col); break;
             default: p.setColor(col); cv.drawCircle(cx, cy, 5, p);
         }
     }

@@ -11,6 +11,12 @@ import java.util.Random;
 public final class Economy {
     public static final int COUNT = 50, DARK = 10, ALL = COUNT + DARK;
     public static final int MAX_LEVEL = 500;
+    /** «Сломать предел»: каждый слом поднимает предел способности на 100 уровней, не больше трёх раз (до 800). */
+    public static final int BRK_STEP = 100, BRK_MAX = 3, ABS_MAX = MAX_LEVEL + BRK_STEP * BRK_MAX;
+    /** Дополнительные отметки после слома предела: на каждой доход способности тоже удваивается. */
+    public static final int[] MIL_EXTRA = {600, 700, 800};
+    /** Испытания: по одному на группу фигур; награда — бесплатные автоулучшения всей группы. */
+    public static final int TRIALS = 5;
     /** Отметки уровней: на каждой доход способности удваивается. */
     public static final int[] MILESTONES = {10, 25, 50, 100, 250, 500};
     /** «Перки»: при таком общем уровне всех способностей включается бонус ко всему доходу. */
@@ -36,12 +42,12 @@ public final class Economy {
 
     private static final double[] RATE_BASE = new double[ALL];
     private static final double[] PRICE_BASE = new double[ALL];
-    private static final double[] PRICE_GROW = new double[MAX_LEVEL + 1];
+    private static final double[] PRICE_GROW = new double[ABS_MAX + 1];
     static {
         for (int i = 0; i < COUNT; i++) { RATE_BASE[i] = Math.pow(2.1, i); PRICE_BASE[i] = 10 * Math.pow(2.4, i); }
         // тёмные способности дороже, но каждая сильнее самой сильной обычной
         for (int j = 0; j < DARK; j++) { RATE_BASE[COUNT + j] = 1e12 * Math.pow(3, j); PRICE_BASE[COUNT + j] = 1e17 * Math.pow(3.3, j); }
-        for (int l = 0; l <= MAX_LEVEL; l++) PRICE_GROW[l] = Math.pow(1.075, l);
+        for (int l = 0; l <= ABS_MAX; l++) PRICE_GROW[l] = Math.pow(1.075, l);
     }
 
     public final int[] levels = new int[ALL];
@@ -71,8 +77,15 @@ public final class Economy {
     public int chapRead = 0;
     public long seen = 1L;
     public int skin = 0;
+    /** Сколько раз сломан предел у каждой способности; идущее испытание (−1 нет) и пройденные (по битам). */
+    public final int[] brk = new int[COUNT];
+    public int trial = -1, trialDone = 0;
+    /** Только что пройденное испытание — интерфейс заберёт и покажет сообщение. −1 если нет. */
+    public int newTrial = -1;
     /** Новая собранная фигура (номер) — интерфейс заберёт и покажет сообщение. -1 если нет. */
     public int newFigure = -1;
+
+    public int cap(int i) { return i < COUNT ? MAX_LEVEL + BRK_STEP * brk[i] : MAX_LEVEL; }
 
     public int total() { int t = 0; for (int i = 0; i < COUNT; i++) t += levels[i]; return t; }
 
@@ -105,7 +118,12 @@ public final class Economy {
     public double relicMult() { double m = 1; if (has(0)) m *= 1.1; if (has(1)) m *= 1.4; if (has(5)) m *= 1.25; return m; }
 
     /** Общий множитель дохода (без перков он уже включён). */
-    public double bonus() { return perkBonus() * prestigeMult() * figMult() * (1 + achPercent() / 100.0) * relicMult() * extraMult(); }
+    public double bonus() {
+        double b = trial == 3 ? perkBonus() * extraMult() : perkBonus() * prestigeMult() * figMult() * (1 + achPercent() / 100.0) * relicMult() * extraMult();
+        if (trial == 1) b *= 0.5;
+        if (trial == 4) b *= 0.6;
+        return b;
+    }
 
     /** На сколько процентов тёмные способности замедляют обычные. */
     public int slowPercent() {
@@ -118,7 +136,7 @@ public final class Economy {
     /** Штраф одной тёмной способности, в процентах. */
     public int darkPenalty(int j) { return has(6) ? 0 : Math.min(8, Math.round(levels[COUNT + j] / 12f)); }
 
-    private static int mil(int l) { int m = 1; for (int x : MILESTONES) if (l >= x) m *= 2; return m; }
+    private static int mil(int l) { int m = 1; for (int x : MILESTONES) if (l >= x) m *= 2; for (int x : MIL_EXTRA) if (l >= x) m *= 2; return m; }
 
     private double rawRate(int i) { int l = levels[i]; return l == 0 ? 0 : l * RATE_BASE[i] * mil(l) * groupMult(i); }
 
@@ -231,14 +249,14 @@ public final class Economy {
     }
 
     // ---------------------------------------------------------------- покупки
-    public double priceMult() { return (has(1) ? 1.05 : 1) * (1 - 0.02 * shop[1]) * (1 - 0.01 * Math.min(30, gems[1])) * (1 - 0.01 * petLevel(2)) * (world == 1 ? 0.88 : 1); }
+    public double priceMult() { return (has(1) ? 1.05 : 1) * (1 - 0.02 * shop[1]) * (1 - 0.01 * Math.min(30, gems[1])) * (1 - 0.01 * petLevel(2)) * (world == 1 ? 0.88 : 1) * (trial == 2 ? 2 : trial == 4 ? 1.5 : 1); }
 
     public double price(int i, int level) { return Math.ceil(PRICE_BASE[i] * PRICE_GROW[level] * priceMult()); }
 
     /** Сколько стоит и сколько уровней даст покупка: mode = 1, 10, 25 или 0 (MAX — на все деньги). Возвращает {цена, уровни}. */
     public double[] quote(int i, int mode) {
         double c = 0; int n = 0;
-        while (levels[i] + n < MAX_LEVEL && (mode == 0 || n < mode)) {
+        while (levels[i] + n < cap(i) && (mode == 0 || n < mode)) {
             double p = price(i, levels[i] + n);
             if (mode == 0 && c + p > money) break;
             c += p; n++;
@@ -272,7 +290,8 @@ public final class Economy {
 
     /** Автоулучшения тратят деньги на уровни: способности по порядку, каждая на всё, что может купить. */
     public void autoBuy() {
-        for (int i = 0; i < COUNT; i++) if (autoOwned[i] && autoOn[i] && levels[i] < MAX_LEVEL) buy(i, 0);
+        if (trial == 0) return;   // испытание «Тишина»
+        for (int i = 0; i < COUNT; i++) if (autoOwned[i] && autoOn[i] && levels[i] < cap(i)) buy(i, 0);
     }
 
     public void tick(double seconds) {
@@ -283,12 +302,44 @@ public final class Economy {
         if (autoTimer >= autoInterval()) { autoTimer = 0; autoBuy(); }
         if (money > maxMoney) maxMoney = money;
         updateFigures();
+        checkTrial();
         updateSeen();
         for (int k = 0; k < 3; k++) {
             if (!petOpen(k) || petLvl[k] >= 10) continue;
             petXp[k] += seconds;
             while (petLvl[k] < 10 && petXp[k] >= petNeed(petLvl[k])) { petXp[k] -= petNeed(petLvl[k]); petLvl[k]++; }
         }
+    }
+
+    // ---------------------------------------------------------------- 0.5.0: сломать предел и испытания
+    public boolean breakOpen() { return prestige >= 1; }
+    /** Цена слома: примерно как десять уровней сверху, и дороже с каждым сломом. */
+    public double breakCost(int i) { return Math.ceil(price(i, Math.min(ABS_MAX, cap(i))) * 10 * (brk[i] + 1)); }
+    public boolean breakReady(int i) { return breakOpen() && i < COUNT && brk[i] < BRK_MAX && levels[i] >= cap(i); }
+    public boolean breakLimit(int i) {
+        if (!breakReady(i) || money < breakCost(i)) return false;
+        money -= breakCost(i); brk[i]++;
+        return true;
+    }
+    public int brokenCount() { int n = 0; for (int i = 0; i < COUNT; i++) n += brk[i]; return n; }
+    public int readyToBreakCount() { int n = 0; for (int i = 0; i < COUNT; i++) if (breakReady(i)) n++; return n; }
+
+    public boolean trialOpen() { return prestige >= 1; }
+    public boolean trialIsDone(int t) { return (trialDone & (1 << t)) != 0; }
+    public int trialsDoneCount() { return Integer.bitCount(trialDone & ((1 << TRIALS) - 1)); }
+    /** Начало испытания сбрасывает забег, как престиж, но без наград. Реликвии, самоцветы и всё остальное остаются. */
+    public boolean startTrial(int t) {
+        if (!trialOpen() || trial >= 0 || t < 0 || t >= TRIALS || trialIsDone(t)) return false;
+        for (int i = 0; i < ALL; i++) levels[i] = 0;
+        money = START_MONEY; autoTimer = 0; school = -1; trial = t;
+        return true;
+    }
+    public boolean quitTrial() { if (trial < 0) return false; trial = -1; return true; }
+    private void checkTrial() {
+        if (trial < 0 || figCount(trial) < 10) return;
+        trialDone |= 1 << trial;
+        for (int j = 0; j < 10; j++) { autoOwned[trial * 10 + j] = true; autoOn[trial * 10 + j] = true; }
+        newTrial = trial; trial = -1;
     }
 
     // ---------------------------------------------------------------- фигуры
@@ -413,7 +464,7 @@ public final class Economy {
         updateFigures();
         pts += nextPrestigePoints();
         prestige++;
-        school = -1;
+        school = -1; trial = -1;
         for (int i = 0; i < ALL; i++) levels[i] = 0;
         money = START_MONEY; autoTimer = 0;
         return true;

@@ -40,6 +40,10 @@ final class Store {
             e.petLvl[s] = Math.max(1, Math.min(10, pr.getInt("pl" + s, 1)));
             e.petXp[s] = Math.max(0, Double.longBitsToDouble(pr.getLong("px" + s, 0)));
         }
+        for (int i = 0; i < Economy.COUNT; i++) e.brk[i] = Math.max(0, Math.min(Economy.BRK_MAX, pr.getInt("bk" + i, 0)));
+        e.trial = Math.max(-1, Math.min(Economy.TRIALS - 1, pr.getInt("trial", -1)));
+        e.trialDone = pr.getInt("td", 0) & ((1 << Economy.TRIALS) - 1);
+        for (int i = 0; i < Economy.ALL; i++) e.levels[i] = Math.min(e.levels[i], e.cap(i));
         e.chapRead = pr.getInt("chap", 0);
         e.seen = pr.getLong("seen", 1L) | 1L;
         e.skin = pr.getInt("skin", 0);
@@ -59,6 +63,8 @@ final class Store {
                 .putLong("maxm", Double.doubleToLongBits(e.maxMoney))
                 .putInt("best", e.bestLevel).putInt("streak", e.dayStreak).putLong("lastday", e.lastDay).putInt("bc", e.buyCount);
         ed.putInt("school", e.school).putInt("world", e.world).putInt("chap", e.chapRead).putLong("seen", e.seen).putInt("skin", e.skin);
+        ed.putInt("trial", e.trial).putInt("td", e.trialDone);
+        for (int i = 0; i < Economy.COUNT; i++) ed.putInt("bk" + i, e.brk[i]);
         for (int k = 0; k < 4; k++) ed.putInt("gem" + k, e.gems[k]);
         for (int s = 0; s < 3; s++) {
             ed.putInt("ft" + s, e.furType[s]).putLong("fe" + s, e.furEnd[s]).putInt("pl" + s, e.petLvl[s]).putLong("px" + s, Double.doubleToLongBits(e.petXp[s]));
@@ -89,6 +95,9 @@ final class Store {
             JSONArray gm = new JSONArray(), ft = new JSONArray(), fe = new JSONArray(), pl = new JSONArray(), px = new JSONArray();
             for (int k = 0; k < 4; k++) gm.put(e.gems[k]);
             for (int s = 0; s < 3; s++) { ft.put(e.furType[s]); fe.put(e.furEnd[s]); pl.put(e.petLvl[s]); px.put(e.petXp[s]); }
+            JSONArray bk = new JSONArray();
+            for (int i = 0; i < Economy.COUNT; i++) bk.put(e.brk[i]);
+            o.put("brk", bk); o.put("trial", e.trial); o.put("trialDone", e.trialDone);
             o.put("gems", gm); o.put("furType", ft); o.put("furEnd", fe); o.put("petLvl", pl); o.put("petXp", px);
             return o.toString();
         } catch (Exception ex) { return "{}"; }
@@ -139,6 +148,11 @@ final class Store {
                 e.petLvl[s] = pl == null ? 1 : Math.max(1, Math.min(10, pl.optInt(s, 1)));
                 e.petXp[s] = px == null ? 0 : Math.max(0, px.optDouble(s, 0));
             }
+            JSONArray bk = o.optJSONArray("brk");
+            for (int i = 0; i < Economy.COUNT; i++) e.brk[i] = bk == null ? 0 : Math.max(0, Math.min(Economy.BRK_MAX, bk.optInt(i, 0)));
+            e.trial = Math.max(-1, Math.min(Economy.TRIALS - 1, o.optInt("trial", -1)));
+            e.trialDone = o.optInt("trialDone", 0) & ((1 << Economy.TRIALS) - 1);
+            for (int i = 0; i < Economy.ALL; i++) e.levels[i] = Math.min(e.levels[i], e.cap(i));
             if (!e.skinOpen(e.skin)) e.skin = 0;
             if (!e.worldOpen(e.world)) e.world = 0;
             return true;
@@ -166,7 +180,7 @@ final class Store {
         } catch (Exception ex) { return "нет данных"; }
     }
 
-    private static int clamp(int l) { return Math.max(0, Math.min(Economy.MAX_LEVEL, l)); }
+    private static int clamp(int l) { return Math.max(0, Math.min(Economy.ABS_MAX, l)); }
 
     private static double sane(double d) {
         if (Double.isNaN(d) || d < 0) return Economy.START_MONEY;
