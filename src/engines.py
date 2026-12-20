@@ -1,4 +1,5 @@
 from pathlib import Path
+from contextlib import closing
 import os,sqlite3,hashlib,shutil,json,urllib.request,tempfile
 def digest(p):
  with open(p,'rb') as f:
@@ -6,7 +7,7 @@ def digest(p):
   while b:=f.read(1048576):h.update(b)
   return h.hexdigest()
 def index(db,folder):
- with sqlite3.connect(db) as con:
+ with closing(sqlite3.connect(db)) as con, con:
   con.execute('create table if not exists files(path text primary key,size integer,hash text,body text,root text)')
   if 'mtime' not in [r[1] for r in con.execute('pragma table_info(files)')]:con.execute('alter table files add column mtime integer')
   if 'index_rev' not in [r[1] for r in con.execute('pragma table_info(files)')]:con.execute('alter table files add column index_rev integer default 0')

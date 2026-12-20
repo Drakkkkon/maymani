@@ -69,7 +69,7 @@ class Window(QWidget):
    page=max(0,offset)
    files.clear();info.clear()
    if not db.exists():return
-   with sqlite3.connect(db) as c:
+   with closing(sqlite3.connect(db)) as c, c:
     c.create_function('fold',1,str.casefold)
     q='select path,size from files where (instr(fold(path),?) or instr(body,?))'
     if dups.isChecked():q+=' and hash in (select hash from files group by hash having count(*)>1)'
@@ -88,13 +88,13 @@ class Window(QWidget):
   self.btn('Индексировать папку',scan,main=True);search.returnPressed.connect(show);dups.toggled.connect(show);self.btn('Найти',show);show()
   def refresh():
    if not db.exists():return scan()
-   with sqlite3.connect(db) as c:folders=[r[0] for r in c.execute('select distinct root from files')]
+   with closing(sqlite3.connect(db)) as c, c:folders=[r[0] for r in c.execute('select distinct root from files')]
    def run():
     return sum(index(db,f) for f in folders if Path(f).is_dir())
    self.job(run,lambda n:(show(),self.status.setText(f'Пропущено файлов: {n}')))
   def clear():
    if db.exists() and not getattr(self,'busy',False) and QMessageBox.question(self,'Очистить индекс','Удалить только индекс? Файлы останутся на месте.')==QMessageBox.Yes:
-    with sqlite3.connect(db) as c:c.execute('delete from files')
+    with closing(sqlite3.connect(db)) as c, c:c.execute('delete from files')
     show()
   self.btn('Обновить индекс',refresh);self.btn('Очистить индекс',clear)
   nav=self.row();self.btn('Предыдущие 1000',lambda:show(offset=page-1000),nav);self.btn('Следующие 1000',lambda:show(offset=page+1000) if files.count()==1000 else None,nav)

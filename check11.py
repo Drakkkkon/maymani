@@ -10,11 +10,11 @@ with tempfile.TemporaryDirectory() as d:
  # Archive's database migration keeps old rows, then reindexes formerly truncated content.
  src=p/'docs';src.mkdir();f=src/'hello.txt';f.write_text('x'*40000+'NEEDLE',encoding='utf8')
  db=p/'old.sqlite';st=f.stat()
- with sqlite3.connect(db) as con:
+ with closing(sqlite3.connect(db)) as con, con:
   con.execute('create table files(path text primary key,size integer,hash text,body text,root text,mtime integer)')
   con.execute('insert into files values(?,?,?,?,?,?)',(str(f),st.st_size,digest(f),'x'*32768,str(src),st.st_mtime_ns))
  index(db,str(src))
- with sqlite3.connect(db) as con:assert 'needle' in con.execute('select body from files').fetchone()[0]
+ with closing(sqlite3.connect(db)) as con, con:assert 'needle' in con.execute('select body from files').fetchone()[0]
  # Normal maps are approximately unit-length even at high strength.
  h=Image.fromarray(np.tile(np.arange(256,dtype=np.uint8),(64,1)))
  n=np.asarray(normal_map(h,100)).astype(float)/127.5-1
