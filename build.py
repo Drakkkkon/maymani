@@ -16,13 +16,13 @@ Exec '"$OUTDIR\runtime\pythonw.exe" "$OUTDIR\start.py" {n}'
 SectionEnd''')
 s=r'''Unicode True
 !include "MUI2.nsh"
-Name "Fluent Desktop 0.1.0 — Master Installer"
-OutFile "MasterInstaller.exe"
+Name "Fluent Desktop 0.5.0 — Master Installer"
+OutFile "FluentDesktop-0.5.0.exe"
 Icon "src/iMaterial.ico"
 RequestExecutionLevel user
 InstallDir "$LOCALAPPDATA\Programs\FluentDesktop"
 SetCompressor /FINAL zlib
-!define MUI_WELCOMEPAGE_TEXT "Семь графических прототипов для Windows 11 x64. Выберите программы на следующем шаге. Перед обновлением закройте все окна пакета."
+!define MUI_WELCOMEPAGE_TEXT "Семь приложений (альфа) для Windows 11 x64. Выберите программы на следующем шаге. Перед обновлением закройте все окна пакета."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
@@ -44,7 +44,7 @@ File "src/*LICENSE"
 CreateDirectory "$SMPROGRAMS\Fluent Desktop"
 WriteUninstaller "$INSTDIR\Uninstall.exe"
 WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\FluentDesktop" "DisplayName" "Fluent Desktop (Preview)"
-WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\FluentDesktop" "DisplayVersion" "0.1.0"
+WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\FluentDesktop" "DisplayVersion" "0.5.0"
 WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\FluentDesktop" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
 '''

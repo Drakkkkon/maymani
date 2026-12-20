@@ -1,0 +1,42 @@
+import tempfile,sys,os,threading,http.server
+sys.path.insert(0,'src')
+from work import *
+from PIL import Image
+app=QApplication([])
+with tempfile.TemporaryDirectory() as d:
+ os.environ['LOCALAPPDATA']=d
+ for f in P.glob('*.ico'):
+  w=Window(f.stem);w.show();app.processEvents();assert w.grab().width()>500;print(f.stem,w.width());w.close()
+ a=Path(d)/'a';a.mkdir();b=a.parent/'b';b.mkdir()
+ for n,c in enumerate(['blue','red']):Image.new('RGB',(32,32),c).save(a/f'{n}.png')
+ transfer(a/'0.png',b);assert 'Совпадает' in folder_report(a,b,True)
+ assert 'Только слева' in folder_report(a,b)
+ index(a.parent/'db',str(a));assert sqlite3.connect(a.parent/'db').execute('select count(*) from files').fetchone()[0]==2
+ m=maps(a/'0.png',512,20);assert sphere(m,45).size==(320,320)
+ animatic([[str(a/f'{n}.png'),'',n+1] for n in range(2)],b/'out.gif')
+ with Image.open(b/'out.gif') as im:assert im.n_frames==2;im.seek(1);assert im.info['duration']==2000
+ class Handler(http.server.BaseHTTPRequestHandler):
+  def do_GET(self):
+   self.send_response(200);self.end_headers();self.wfile.write(b'{"models":[{"name":"test"}],"message":{"content":"ok"}}')
+  do_POST=do_GET
+ with http.server.HTTPServer(('127.0.0.1',0),Handler) as server:
+  threading.Thread(target=server.serve_forever,daemon=True).start()
+  assert available(server.server_port)==['test'];assert council('q',['test'],server.server_port).count('ok')==2;server.shutdown()
+ print('PASS')
+from unittest.mock import patch
+with tempfile.TemporaryDirectory() as d:
+ root=Path(d);src=root/'src';src.mkdir();dst=root/'dst';dst.mkdir()
+ f=src/'sample.png';Image.new('RGB',(10,10),'green').save(f)
+ db=root/'cache';index(db,str(src))
+ with patch('engines.digest',side_effect=AssertionError):index(db,str(src))
+ pack=Path(portable([[str(f),'note',2]],dst));pack=pack.rename(root/'moved')
+ rel=json.loads((pack/'story.json').read_text())[0][0]
+ assert digest(pack/rel)==digest(f)
+ (src/'sub').mkdir();(src/'sub'/'a.txt').write_text('new')
+ copy_tree(src,dst);assert next(dst.rglob('a.txt')).read_text()=='new'
+ Image.new('RGB',(10,10),'red').save(f)
+ assert [r['status'] for r in batch([(f,f,0),(str(f),str(pack/rel),0),(str(f),'missing',0)])]==['PASS','FAIL','ERROR']
+ csvfile=root/'data.csv';csvfile.write_text('year,longitude,latitude,title\n1900,2,48,Paris\n')
+ assert import_events(csvfile)==[[1900,2,48,'Paris']]
+ f.unlink();index(db,str(src));assert sqlite3.connect(db).execute('select count(*) from files').fetchone()[0]==1
+ print('0.4 tests passed')
