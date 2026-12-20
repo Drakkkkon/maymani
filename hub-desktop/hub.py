@@ -15,7 +15,8 @@ import manager
 import discovery
 from import_ui import ImportDialog
 from phone import Phone
-HUB_VERSION="0.6.4"
+from apk_panel import open_apk
+HUB_VERSION="0.6.5"
 ROOT=Path(__file__).resolve().parent
 SUITE=ROOT/'suite'
 BASE=Path(os.getenv('LOCALAPPDATA',str(Path.home()/'.local/share')))
@@ -501,15 +502,17 @@ class Hub(Store):
   filename=label('','muted',True);filename.setTextInteractionFlags(Qt.TextSelectableByMouse)
   selected={}
   download=button('Скачать',lambda:QDesktopServices.openUrl(QUrl(selected['url'])),'primary')
+  apk_button=button('APK по Wi-Fi',lambda:open_apk(self),'primary')
   site=button('Моё_Сайты',lambda:QDesktopServices.openUrl(QUrl(selected['page'])))
   gallery=QWidget();strip=h();strip.setContentsMargins(0,0,0,0);gallery.setLayout(strip)
   self.platform_gallery=gallery
-  panel=frame(title,subtitle,name,label('Что изменилось','section'),(notes,1),gallery,filename,h(download,site,None),pad=19)
+  panel=frame(title,subtitle,name,label('Что изменилось','section'),(notes,1),gallery,filename,h(apk_button,download,site,None),pad=19)
   l.addLayout(h((listing,4),(panel,6)),1)
   def select(idx):
    if idx<0:return
    r=listing.item(idx).data(Qt.UserRole);selected.clear();selected.update(r)
    self.mobile_key=(r['pid'],r['version'],r['file'])
+   apk_button.setVisible(r['pid']=='allegro' and r['file']=='Allegro_Personal_v24.1_WiFi.apk')
    title.setText(r['app']+'  ·  '+r['version']);subtitle.setText(r['platform']+'   /   '+(r['date'] or 'Дата не указана'))
    name.setText(r['title']);notes.setPlainText('\n\n'.join('•  '+str(s) for s in r['changes']) or 'Для этой версии журнал не опубликован.')
    while strip.count():

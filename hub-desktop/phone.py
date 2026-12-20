@@ -115,7 +115,8 @@ class Phone(QWidget):
  def __init__(self):
   super().__init__();self.setAcceptDrops(True);self.link=None;self.mode='';self.paths=[];self.busy=False
   l=QVBoxLayout(self);l.setContentsMargins(0,0,0,0);l.setSpacing(14)
-  l.addWidget(label('Синхронизация телефона','title'))
+  from apk_panel import open_apk
+  l.addLayout(h(label('Синхронизация телефона','title'),None,button('Allegro 24.1  ·  APK по Wi-Fi',lambda:open_apk(self),'primary')))
   l.setAlignment(Qt.AlignTop)
   self.rows=[];self.jobs=[]
   self.ip=QLineEdit();self.ip.setPlaceholderText('IPv4 телефона для ручного подключения')

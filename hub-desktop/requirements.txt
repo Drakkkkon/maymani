@@ -5,3 +5,5 @@ Pillow>=10
 numpy>=2,<3
 trimesh>=4,<6
 cryptography>=45,<49
+
+segno==1.6.6
