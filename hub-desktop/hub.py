@@ -14,7 +14,7 @@ from assets import fetch
 import manager
 import discovery
 from import_ui import ImportDialog
-HUB_VERSION="0.6.1"
+HUB_VERSION="0.6.2"
 ROOT=Path(__file__).resolve().parent
 SUITE=ROOT/'suite'
 BASE=Path(os.getenv('LOCALAPPDATA',str(Path.home()/'.local/share')))
@@ -495,7 +495,9 @@ class Hub(Store):
   selected={}
   download=button('Скачать',lambda:QDesktopServices.openUrl(QUrl(selected['url'])),'primary')
   site=button('Моё_Сайты',lambda:QDesktopServices.openUrl(QUrl(selected['page'])))
-  panel=frame(title,subtitle,name,label('Что изменилось','section'),(notes,1),filename,h(download,site,None),pad=19)
+  gallery=QWidget();strip=h();strip.setContentsMargins(0,0,0,0);gallery.setLayout(strip)
+  self.platform_gallery=gallery
+  panel=frame(title,subtitle,name,label('Что изменилось','section'),(notes,1),gallery,filename,h(download,site,None),pad=19)
   l.addLayout(h((listing,4),(panel,6)),1)
   def select(idx):
    if idx<0:return
@@ -503,6 +505,16 @@ class Hub(Store):
    self.mobile_key=(r['pid'],r['version'],r['file'])
    title.setText(r['app']+'  ·  '+r['version']);subtitle.setText(r['platform']+'   /   '+(r['date'] or 'Дата не указана'))
    name.setText(r['title']);notes.setPlainText('\n\n'.join('•  '+str(s) for s in r['changes']) or 'Для этой версии журнал не опубликован.')
+   while strip.count():
+    old=strip.takeAt(0).widget();old.hide();old.deleteLater()
+   shots=r.get('shots') or []
+   gallery.setVisible(bool(shots))
+   for s in shots:
+    if pixshot(s).isNull():
+     card=button('Открыть снимок',lambda _,s=s:QDesktopServices.openUrl(QUrl(cat.SITE+s['src'])),'link')
+    else:
+     card=Shot(s,104,'#2a394d',self.view_shot)
+    card.setToolTip(s.get('cap','Снимок'));strip.addWidget(card,1)
    filename.setText(r['file'] or '');download.setEnabled(bool(r['url']))
    download.setText(('Скачать по частям' if r['parts'] else 'Скачать') if r['url'] else ('Закрытый архив' if r['private'] else 'Нет файла'))
   def refresh(*_):

@@ -26,6 +26,11 @@ with tempfile.TemporaryDirectory() as temp:
  assert w.platform_list.count()==1 and w.platform_list.item(0).data(Qt.UserRole)['parts']
  w.search.clear();QTest.qWait(100)
  assert w.grab().save(str(Path.cwd()/'Hub-Windows-Platforms.png'))
+ w.platform_types.setCurrentText('Android');w.search.setText('Keys15');QTest.qWait(140)
+ assert w.platform_list.count()==1 and w.platform_gallery.layout().count()==3
+ assert all(not w.platform_gallery.layout().itemAt(i).widget().pm.isNull() for i in range(3))
+ assert w.grab().save(str(Path.cwd()/'Hub-Windows-Allegro.png'))
+ w.search.clear()
  # Diagnostics page of installed build: synthetic records, never actual user data.
  import hub_sdk as sdk
  record=sdk.report_error('iArchive','0.11.0','update_check',ValueError('QA PRIVATE PATH'),root=w.home)

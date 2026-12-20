@@ -59,7 +59,7 @@ def image_path(s):
  return ROOT/src if s.get('local') else ROOT/'site-assets'/src
 def display_shots(r):
  # Historical captures remain labelled as published by the owner; illustrations are not called real screenshots.
- return (r.get('shots') or [])[:2]
+ return (r.get('shots') or [])[:3 if r.get('apkParts') else 2]
 
 def portable_releases(apps):
  from urllib.parse import urlsplit
@@ -79,5 +79,5 @@ def portable_releases(apps):
     if not (r.get('missing') or r.get('private') or original.get('private')) and (r.get('path') or r.get('url')):
      candidate=release_url(a,r)
      if urlsplit(candidate).scheme=='https':url=candidate
-    rows.append(dict(app=a['name'],pid=a['id'],page=a['page'],platform=platform,date=original.get('date',''),version=original.get('v',''),title=original.get('name',''),changes=original.get('items') or [],file=file,url=url,parts=bool(r.get('ipaParts')),private=bool(r.get('private') or original.get('private'))))
+    rows.append(dict(app=a['name'],pid=a['id'],page=a['page'],platform=platform,date=original.get('date',''),version=original.get('v',''),title=original.get('name',''),changes=original.get('items') or [],file=file,url=url,shots=display_shots(original),parts=bool(r.get('ipaParts') or r.get('apkParts')),private=bool(r.get('private') or original.get('private'))))
  return sorted(rows,key=lambda x:x['date'] or '',reverse=True)

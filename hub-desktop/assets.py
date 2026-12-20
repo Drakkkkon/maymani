@@ -33,7 +33,7 @@ if __name__=='__main__':
   for vs in [p['versions'],[x for x in p['versions'] if x.get('kind')=='exe'],[x for x in p['versions'] if x.get('kind')=='web']]:
    r=next((r for r in vs if r.get('shots')),None)
    if r:
-    for s in r['shots'][:2]:paths.add(s['src'])
+    for s in r['shots'][:3 if r.get('apkParts') else 2]:paths.add(s['src'])
  with concurrent.futures.ThreadPoolExecutor(max_workers=12) as ex:
   res=list(ex.map(fetch,sorted(paths)))
  print('Assets',sum(res),'of',len(res))
