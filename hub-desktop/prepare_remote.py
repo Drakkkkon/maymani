@@ -16,10 +16,10 @@ with zipfile.ZipFile(io.BytesIO(b)) as z:
 import catalog
 (P/'programs.json').write_text(json.dumps(catalog.fresh(),ensure_ascii=False,indent=2),encoding='utf8')
 (P/'icons').mkdir(exist_ok=True);(P/'previews').mkdir(exist_ok=True)
-subprocess.run([sys.executable,'make_icons.py'],check=True)
+assert (P/'icons/Hub.png').is_file(), 'Missing committed 3D icons'
 from PIL import Image
 for f in (P/'icons').glob('*.png'):
  Image.open(f).save(f.with_suffix('.ico'),sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])
- if f.name.startswith('i'):Image.open(f).save(P/'suite'/(f.stem+'.ico'),sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])
+ if f.stem in {'iArchive','iDevices','iMaterial','iDirector','iCouncil','iTester','iEpoch'}:Image.open(f).save(P/'suite'/(f.stem+'.ico'),sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])
 subprocess.run([sys.executable,'assets.py'],check=True)
 assert (P/'site-assets/icons/ilife.png').is_file()

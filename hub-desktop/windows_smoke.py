@@ -13,7 +13,7 @@ with tempfile.TemporaryDirectory() as temp:
  from PyQt5.QtTest import QTest
  app=QApplication([]);app.setStyle('Fusion')
  w=Hub();w.state['sync_on_start']=False;w.resize(1440,940);w.show();QTest.qWait(180)
- assert w.app('ilife')['icon']=='site-assets/icons/ilife.png'
+ assert w.app('ilife')['icon']=='icons/ilife.png'
  assert len(w.apps)>=38
  w.go('Каталог');w.toggle_icons();QTest.qWait(100)
  assert w.grab().save(str(Path.cwd()/'Hub-Windows.png'))

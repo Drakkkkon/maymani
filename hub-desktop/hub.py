@@ -13,7 +13,7 @@ from assets import fetch
 import manager
 import discovery
 from import_ui import ImportDialog
-HUB_VERSION="0.5.0"
+HUB_VERSION="0.5.2"
 ROOT=Path(__file__).resolve().parent
 SUITE=ROOT/'suite'
 BASE=Path(os.getenv('LOCALAPPDATA',str(Path.home()/'.local/share')))
@@ -413,7 +413,7 @@ class Hub(Store):
   cols=8 if self.icons_only else 4
   for i,a in enumerate(apps):
    if self.icons_only:
-    b=QToolButton();b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon);b.setIcon(QIcon(app_pix(a,96)));b.setIconSize(QSize(76,76));b.setText(a['name'] if len(a['name'])<=18 else a['name'][:16]+'…');b.setToolTip(a['name']);b.setCursor(Qt.PointingHandCursor);b.setMinimumHeight(112);b.setSizePolicy(QSizePolicy.Expanding,QSizePolicy.Fixed);b.clicked.connect(lambda _,a=a:self.go(a['id']))
+    b=QToolButton();b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon);b.setIcon(QIcon(app_pix(a,112)));b.setIconSize(QSize(94,94));b.setText(a['name'] if len(a['name'])<=18 else a['name'][:16]+'…');b.setToolTip(a['name']);b.setCursor(Qt.PointingHandCursor);b.setMinimumHeight(132);b.setSizePolicy(QSizePolicy.Expanding,QSizePolicy.Fixed);b.clicked.connect(lambda _,a=a:self.go(a['id']))
     grid.addWidget(b,i//cols,i%cols)
    else:grid.addWidget(self.tile(a),i//cols,i%cols)
   for i in range(cols):grid.setColumnStretch(i,1)

@@ -24,7 +24,7 @@ def from_site(data):
  for p in data:
   pid=p['id'];versions=p.get('versions',[]);latest=versions[0] if versions else {}
   category='Игры' if pid in GAMES else 'Мобильные' if pid in MOBILE else 'Документы' if pid in ('money','ilife','bookplus','polka','oldbook') else 'Утилиты'
-  result.append(dict(id=pid,name=NAMES.get(pid,p['name']),category=category,description=p.get('blurb',''),icon=('site-assets/'+p.get('icon','') if pid=='ilife' else 'icons/'+pid+'.png'),site=p.get('site'),page=SITE+p.get('page','index.html'),versions=versions,groups=p.get('groups',{}),suite=False))
+  result.append(dict(id=pid,name=NAMES.get(pid,p['name']),category=category,description=p.get('blurb',''),icon=('icons/'+('MySites' if pid=='hub' else pid)+'.png'),site=p.get('site'),page=SITE+p.get('page','index.html'),versions=versions,groups=p.get('groups',{}),suite=False))
  return result
 def extra(id,name,category,description,versions,page='index.html'):
  return dict(id=id,name=name,category=category,description=description,icon='icons/'+id+'.png',site=None,page=SITE+page,versions=versions,suite=False,groups={})

@@ -85,7 +85,7 @@ jobs:
           name=$(basename "$file")
           version=${name#Hub-Setup-}
           version=${version%.exe}
-          gh release create "hub-v$version" "$file" --target "$GITHUB_SHA" --title "Hub $version" --notes "Windows x64 · Skeuomorphic icons, existing-app discovery, reversible desktop shortcut import." --prerelease
+          gh release create "hub-v$version" "$file" --target "$GITHUB_SHA" --title "Hub $version" --notes "Windows x64 · Original 3D icons including iLife, existing-app discovery, reversible desktop shortcut import." --prerelease
           python - "$file" "$version" <<'PY'
           import hashlib,json,sys,pathlib
           f=pathlib.Path(sys.argv[1])
