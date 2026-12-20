@@ -1,1 +1,6 @@
-{"version": "0.12.0", "sha256": "7677aecc3e33d19361f5c2fc64fb9c90e7e6f9eaf50b3bd3f59ff54ac3947417"}
+{
+  "version": "0.13.0",
+  "file": "MasterInstaller.exe",
+  "size": 72592722,
+  "sha256": "01a3e004b324f403c86cc1410f598276f383ed0f8f194d409e2199a78c614768"
+}
