@@ -14,7 +14,8 @@ from assets import fetch
 import manager
 import discovery
 from import_ui import ImportDialog
-HUB_VERSION="0.6.2"
+from phone import Phone
+HUB_VERSION="0.6.4"
 ROOT=Path(__file__).resolve().parent
 SUITE=ROOT/'suite'
 BASE=Path(os.getenv('LOCALAPPDATA',str(Path.home()/'.local/share')))
@@ -317,7 +318,7 @@ class Hub(Store):
   rail=QFrame();rail.setObjectName('rail');rail.setFixedWidth(190);r=QVBoxLayout(rail);r.setContentsMargins(13,22,13,14);r.setSpacing(7)
   logo=QLabel();logo.setPixmap(QIcon(str(ROOT/'icons'/'Hub.ico')).pixmap(38,38));r.addLayout(h(logo,v(label('Hub','brand'),label('Мои приложения','muted'),spacing=0)));r.addSpacing(23)
   self.nav={}
-  for n,k in [('Обзор','layout-dashboard'),('Каталог','grid-2x2'),('Игры','play-circle'),('Библиотека','layers'),('Платформы','layers'),('Обновления','refresh-cw'),('Уведомления','messages-square'),('Диагностика','list-checks'),('Настройки','settings')]:
+  for n,k in [('Обзор','layout-dashboard'),('Каталог','grid-2x2'),('Игры','play-circle'),('Библиотека','layers'),('Платформы','layers'),('Телефон','smartphone'),('Обновления','refresh-cw'),('Уведомления','messages-square'),('Диагностика','list-checks'),('Настройки','settings')]:
    b=button(n,lambda _,n=n:self.go(n),'nav',k,self.colors()['mute']);b.setMinimumHeight(42);r.addWidget(b);self.nav[n]=b
   r.addStretch();r.addWidget(label('Мои сайты  •  GitHub','muted'));r.addWidget(button('Открыть сайт',lambda:QDesktopServices.openUrl(QUrl(cat.SITE+'index.html')),'link'))
   rr.addWidget(rail)
@@ -385,6 +386,8 @@ class Hub(Store):
  def header(self,l,t,desc='',action=None):
   l.addLayout(h(v(label(t,'title'),label(desc,'muted'),spacing=3),None,*([action] if action else [])))
  def render(self):
+  if not hasattr(self,'phone_panel'): self.phone_panel=Phone()
+  self.phone_panel.setParent(None)
   self.search.setPlaceholderText('Проект, версия или изменение' if self.page=='Платформы' else 'Поиск приложений и игр')
   for n,b in self.nav.items():
    b.setObjectName('selected' if n==self.page else 'nav');b.style().unpolish(b);b.style().polish(b)
@@ -393,6 +396,10 @@ class Hub(Store):
   elif self.page in ('Каталог','Игры'):self.catalog_page(l)
   elif self.page=='Библиотека':self.library(l)
   elif self.page=='Платформы':self.platforms_page(l)
+  elif self.page=='Телефон':
+   l.addWidget(self.phone_panel);self.phone_panel.show()
+   self.phone_panel.colors(self.colors(),self.state['dark'],self.styleSheet())
+   for child in self.phone_panel.findChildren(QWidget):child.style().unpolish(child);child.style().polish(child);child.update()
   elif self.page=='Обновления':self.updates(l)
   elif self.page=='Уведомления':self.inbox(l)
   elif self.page=='Диагностика':self.diagnostics_page(l)
