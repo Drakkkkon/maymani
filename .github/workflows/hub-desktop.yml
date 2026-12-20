@@ -27,7 +27,8 @@ jobs:
           sudo apt-get install -y nsis libgl1 libegl1 libxkbcommon-x11-0
           pip install -r requirements.txt
           python prepare_remote.py
-          python -m unittest -v test_manager test_discovery
+          python -m unittest -v test_manager test_discovery test_sdk test_quality_gate
+          python -m py_compile hub.py hub_sdk.py manager.py suite/start.py
           python capture_suite.py
           python demo.py
           python demo_import.py
@@ -35,6 +36,8 @@ jobs:
           unzip -q runtime.zip -d runtime
           python -m pip install --platform win_amd64 --python-version 312 --only-binary=:all: --target runtime -r requirements.txt
           python build.py
+          version=$(python -c 'import re,pathlib;print(re.search(r"Hub ([0-9.]+)",pathlib.Path("CHANGELOG.md").read_text()).group(1))')
+          python quality_gate.py --artifact "delivery/Hub-Setup-$version.exe" --version "$version" --changelog CHANGELOG.md --screenshots screenshots/*.png
       - uses: actions/upload-artifact@v4
         with:
           name: Hub-Setup
@@ -64,7 +67,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Hub-Windows-Screenshot
-          path: Hub-Windows.png
+          path: Hub-Windows*.png
+          if-no-files-found: error
   publish:
     needs: windows
     runs-on: ubuntu-latest
@@ -76,6 +80,10 @@ jobs:
         with:
           name: Hub-Setup
           path: package
+      - uses: actions/download-artifact@v4
+        with:
+          name: Hub-Windows-Screenshot
+          path: evidence
       - name: Publish release and checksum
         env:
           GH_TOKEN: ${{ github.token }}
@@ -85,12 +93,9 @@ jobs:
           name=$(basename "$file")
           version=${name#Hub-Setup-}
           version=${version%.exe}
-          gh release create "hub-v$version" "$file" --target "$GITHUB_SHA" --title "Hub $version" --notes "Windows x64 · Original 3D icons including iLife, existing-app discovery, reversible desktop shortcut import." --prerelease
-          python - "$file" "$version" <<'PY'
-          import hashlib,json,sys,pathlib
-          f=pathlib.Path(sys.argv[1])
-          pathlib.Path('hub-desktop/manifest.json').write_text(json.dumps(dict(version=sys.argv[2],size=f.stat().st_size,sha256=hashlib.sha256(f.read_bytes()).hexdigest()),indent=2))
-          PY
+          python hub-desktop/quality_gate.py --artifact "$file" --version "$version" --changelog hub-desktop/CHANGELOG.md --screenshots evidence/*.png --output /tmp/hub-manifest.json
+          gh release create "hub-v$version" "$file" evidence/*.png hub-desktop/hub_sdk.py hub-desktop/SDK.md hub-desktop/quality_gate.py --target "$GITHUB_SHA" --title "Hub $version" --notes-file hub-desktop/CHANGELOG.md --prerelease
+          cp /tmp/hub-manifest.json hub-desktop/manifest.json
           git config user.name github-actions
           git config user.email github-actions[bot]@users.noreply.github.com
           git add hub-desktop/manifest.json

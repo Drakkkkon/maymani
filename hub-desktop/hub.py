@@ -8,12 +8,13 @@ from PyQt5.QtGui import *
 from PyQt5.QtWidgets import *
 import catalog as cat
 from notifications import notify
+import hub_sdk as sdk
 from store import Store,h,v,frame,button,label,Feature,icon
 from assets import fetch
 import manager
 import discovery
 from import_ui import ImportDialog
-HUB_VERSION="0.5.2"
+HUB_VERSION="0.6.0"
 ROOT=Path(__file__).resolve().parent
 SUITE=ROOT/'suite'
 BASE=Path(os.getenv('LOCALAPPDATA',str(Path.home()/'.local/share')))
@@ -94,6 +95,7 @@ class Hub(Store):
   try:data=json.loads((self.home/'programs.json').read_text('utf8'))
   except (OSError,ValueError):data=None
   self.apps=cat.load(data)+list(self.state.get('local_apps',{}).values());self.page='Обзор';self.category='Все';self.icons_only=False;self.query='';self.selected='bookplus';self.release_idx=0;self.events=[];self.seen=set();self.pool=ThreadPoolExecutor(4);self.processes=[];self.external=[];self.syncing=False;self.exiting=False;self.installing=False;self.scanning=False
+  self.diagnostics=[];self.seen_diagnostics=set();self.diag_filter='all'
   self.timer=QTimer(self);self.timer.timeout.connect(self.poll);self.timer.start(800)
   self.tray=None
   if QSystemTrayIcon.isSystemTrayAvailable():
@@ -158,6 +160,7 @@ class Hub(Store):
     proc=subprocess.Popen([str(target)],cwd=str(target.parent))
     result=self.progress_task('Ожидание завершения мастера',lambda progress,cancel:self.await_installer(proc,cancel))
     if result!=0:
+     if result is not None:sdk.report_error(a['id'],r['v'],'installer',exit_code=result,root=self.home)
      if result is not None:QMessageBox.warning(self,'Установка',f'Мастер завершился с кодом {result}.')
      return
     detected=self.production_exe(a)
@@ -166,7 +169,9 @@ class Hub(Store):
     target=Path(selected)
    self.register(a,{'mode':'exe','path':str(target.resolve()),'version':r['v'],'managed':True})
    notify(self.home,a['id'],'Установка завершена',f'Версия {r["v"]} добавлена в библиотеку.')
-  except Exception as e:QMessageBox.warning(self,'Не удалось установить',str(e))
+  except Exception as e:
+   sdk.report_error(a['id'],r.get('v',''),'installer',e,root=self.home)
+   QMessageBox.warning(self,'Не удалось установить',str(e))
   finally:self.installing=False
  def await_installer(self,proc,cancel):
   while proc.poll() is None:
@@ -190,14 +195,11 @@ class Hub(Store):
   except InterruptedError:return None
  def check_hub_update(self):
   def fetch_manifest():
-   import urllib.request
    url='https://raw.githubusercontent.com/Drakkkkon/maymani/hub-desktop/hub-desktop/manifest.json'
-   with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'Hub/0.4'}),timeout=15) as response:data=json.loads(response.read(65536))
+   data=sdk.read_manifest(url)
    v=data.get('version','')
    if not re.fullmatch(r'\d+\.\d+\.\d+',v):raise ValueError('Некорректный номер версии')
-   r=dict(v=v,file='Hub-Setup-'+v+'.exe',sha256=data.get('sha256'),size=data.get('size'))
-   if not manager.release_supported(r):raise ValueError('Нет проверяемого файла в манифесте')
-   return r
+   return sdk.manifest_release(data,'Hub-Setup-'+v+'.exe')
   def done(r):
    if not manager.available_update({'version':HUB_VERSION},r):
     QMessageBox.information(self,'Обновления','Установлена актуальная версия Hub.');return
@@ -208,8 +210,10 @@ class Hub(Store):
     path=self.progress_task('Загрузка Hub',lambda progress,cancel:manager.download(self.home,url,r,progress,cancel))
     if path:
      subprocess.Popen([str(path)],cwd=str(path.parent));self.exit_app()
-   except Exception as e:QMessageBox.warning(self,'Обновления',str(e))
-  self.wait_job(self.pool.submit(fetch_manifest),done)
+   except Exception as e:
+    sdk.report_error('hub',HUB_VERSION,'update_install',e,root=self.home)
+    QMessageBox.warning(self,'Обновления',str(e))
+  self.wait_job(self.pool.submit(fetch_manifest),done,operation='update_check')
  def start_with_windows(self,enabled):
   if os.name!='nt':return
   import winreg
@@ -264,11 +268,13 @@ class Hub(Store):
    if entry['mode']=='suite':
     exe=Path(sys.executable)
     if os.name=='nt' and (exe.parent/'pythonw.exe').exists():exe=exe.parent/'pythonw.exe'
-    self.processes.append(subprocess.Popen([str(exe),str(p)],cwd=str(SUITE)))
+    proc=subprocess.Popen([str(exe),str(p)],cwd=str(SUITE));self.processes.append(proc);self.external.append((a['id'],proc))
    else:
     env=os.environ.copy();env['HUB_NOTIFY_ROOT']=str(self.home);env['HUB_APP_ID']=a['id']
     proc=subprocess.Popen([str(p)],cwd=str(p.parent),env=env);self.processes.append(proc);self.external.append((a['id'],proc));notify(self.home,a['id'],'Программа запущена','Запуск отдельного процесса.')
-  except OSError as e:QMessageBox.warning(self,'Не удалось открыть',str(e))
+  except OSError as e:
+   sdk.report_error(a['id'],entry.get('version',''),'launch',e,root=self.home)
+   QMessageBox.warning(self,'Не удалось открыть',str(e))
  def unlink(self,a):
   if a['id'] not in self.state['installed']:return
   if QMessageBox.question(self,'Удалить ярлык','Удалить запись из Hub? Приложение и его данные останутся.')!=QMessageBox.Yes:return
@@ -311,7 +317,7 @@ class Hub(Store):
   rail=QFrame();rail.setObjectName('rail');rail.setFixedWidth(190);r=QVBoxLayout(rail);r.setContentsMargins(13,22,13,14);r.setSpacing(7)
   logo=QLabel();logo.setPixmap(QIcon(str(ROOT/'icons'/'Hub.ico')).pixmap(38,38));r.addLayout(h(logo,v(label('Hub','brand'),label('Мои приложения','muted'),spacing=0)));r.addSpacing(23)
   self.nav={}
-  for n,k in [('Обзор','layout-dashboard'),('Каталог','grid-2x2'),('Игры','play-circle'),('Библиотека','layers'),('Обновления','refresh-cw'),('Уведомления','messages-square'),('Настройки','settings')]:
+  for n,k in [('Обзор','layout-dashboard'),('Каталог','grid-2x2'),('Игры','play-circle'),('Библиотека','layers'),('Обновления','refresh-cw'),('Уведомления','messages-square'),('Диагностика','list-checks'),('Настройки','settings')]:
    b=button(n,lambda _,n=n:self.go(n),'nav',k,self.colors()['mute']);b.setMinimumHeight(42);r.addWidget(b);self.nav[n]=b
   r.addStretch();r.addWidget(label('Мои сайты  •  GitHub','muted'));r.addWidget(button('Открыть сайт',lambda:QDesktopServices.openUrl(QUrl(cat.SITE+'index.html')),'link'))
   rr.addWidget(rail)
@@ -338,7 +344,11 @@ class Hub(Store):
   for aid,proc in self.external:
    rc=proc.poll()
    if rc is None:remaining.append((aid,proc))
-   else:notify(self.home,aid,'Приложение закрыто',f'Процесс завершился (код {rc}).')
+   else:
+    notify(self.home,aid,'Приложение закрыто',f'Процесс завершился (код {rc}).')
+    if rc!=0:
+     entry=self.state.get('installed',{}).get(aid,{})
+     sdk.report_error(aid,entry.get('version',''),'process_exit',exit_code=rc,root=self.home)
   self.external=remaining
   self.processes=[p for p in self.processes if p.poll() is None]
   queue=self.home/'notifications';queue.mkdir(exist_ok=True);events=[]
@@ -356,6 +366,16 @@ class Hub(Store):
    except (ValueError,OSError,KeyError,TypeError):continue
   events.sort(key=lambda x:x['timestamp'],reverse=True);changed=events!=self.events;self.events=events;self.update_badge()
   if changed and self.page=='Уведомления':self.render()
+  records=[d for d in sdk.read_diagnostics(self.home) if d['app_id']=='hub' or self.app(d['app_id'])]
+  diag_changed=records!=self.diagnostics;self.diagnostics=records
+  for d in records:
+   if d['id'] in self.seen_diagnostics:continue
+   self.seen_diagnostics.add(d['id'])
+   if show and self.tray:
+    name=(self.app(d['app_id']) or {'name':'Hub'})['name']
+    self.tray.showMessage('Диагностика · '+name,'Зафиксировано событие. Подробности в Hub → Диагностика.',QSystemTrayIcon.Warning,5000)
+  self.seen_diagnostics.intersection_update(d['id'] for d in records)
+  if diag_changed and self.page=='Диагностика':self.render()
  def toggle(self):self.state['dark']=not self.state['dark'];self.save();self.shell()
  def go(self,p):self.page=p;self.query='';self.search.blockSignals(True);self.search.clear();self.search.blockSignals(False);self.render()
  def search_changed(self,t):self.query=t;self.category='Все';self.page='Каталог';self.render()
@@ -370,6 +390,7 @@ class Hub(Store):
   elif self.page=='Библиотека':self.library(l)
   elif self.page=='Обновления':self.updates(l)
   elif self.page=='Уведомления':self.inbox(l)
+  elif self.page=='Диагностика':self.diagnostics_page(l)
   elif self.page=='Настройки':self.settings(l)
   else:self.detail(l,self.app(self.page))
  def action(self,a,kind='primary'):
@@ -503,7 +524,7 @@ class Hub(Store):
   paths=[s['src'] for s in shots if not s.get('local') and pixshot(s).isNull()]
   if not paths:return
   f=self.pool.submit(lambda:[fetch(p) for p in paths]);self.wait_job(f,lambda _:self.release_detail() if self.page=='Обновления' else None)
- def wait_job(self,f,done,quiet=False):
+ def wait_job(self,f,done,quiet=False,operation='background_task'):
   timer=QTimer(self)
   def poll():
    if not f.done():return
@@ -511,6 +532,7 @@ class Hub(Store):
    try:done(f.result())
    except Exception as e:
     self.syncing=False
+    sdk.report_error('hub',HUB_VERSION,operation,e,root=self.home)
     if not quiet:QMessageBox.warning(self,'Ошибка',str(e))
   timer.timeout.connect(poll);timer.start(150)
  def sync(self,quiet=False):
@@ -525,7 +547,7 @@ class Hub(Store):
    if waiting and waiting!=self.state.get('last_update_notice'):
     notify(self.home,'hub','Доступны обновления',', '.join(waiting));self.state['last_update_notice']=waiting;self.save()
    self.update_dock();self.render()
-  self.wait_job(f,done,quiet)
+  self.wait_job(f,done,quiet,operation='catalog_sync')
  def inbox(self,l):
   self.header(l,'Уведомления',f'{sum(e["id"] not in self.state["read"] for e in self.events)} непрочитанных',button('Прочитать все',self.read_all))
   for e in self.events[:100]:
@@ -535,11 +557,51 @@ class Hub(Store):
   if not self.events:l.addWidget(label('Пока уведомлений нет.','muted'))
   l.addStretch()
  def read_all(self):self.state['read']=[e['id'] for e in self.events];self.save();self.update_badge();self.render()
+ def diagnostics_toggle(self,enabled):
+  try:sdk.set_diagnostics_enabled(self.home,enabled)
+  except OSError as e:QMessageBox.warning(self,'Диагностика','Не удалось сохранить настройку.');return
+  self.render()
+ def filtered_diagnostics(self):
+  return [d for d in self.diagnostics if self.diag_filter=='all' or d['app_id']==self.diag_filter]
+ def change_diagnostics_filter(self,value):
+  self.diag_filter=value;self.render()
+ def preview_report(self,records):
+  if not records:QMessageBox.information(self,'Диагностика','Нет событий для отчёта.');return
+  report=sdk.export_report(records)
+  dlg=QDialog(self);dlg.setWindowTitle('Предпросмотр отчёта для ChatGPT');dlg.resize(680,480);layout=QVBoxLayout(dlg)
+  layout.addWidget(label('Проверь содержимое. Отчёт не отправляется автоматически: нажми «Скопировать», затем вставь его в чат.','body',True))
+  editor=QPlainTextEdit();editor.setReadOnly(True);editor.setPlainText(report);layout.addWidget(editor,1)
+  def copy_report():
+   QApplication.clipboard().setText(report);dlg.accept()
+  layout.addLayout(h(None,button('Отмена',dlg.reject),button('Скопировать',copy_report,'primary')))
+  dlg.exec_()
+ def diagnostics_page(self,l):
+  self.header(l,'Диагностика',f'Hub SDK {sdk.SDK_VERSION} · локальные события',button('Подготовить отчёт',lambda:self.preview_report(self.filtered_diagnostics()),'primary'))
+  enabled=sdk.diagnostics_enabled(self.home)
+  toggle=QCheckBox('Собирать новые диагностические события на этом компьютере');toggle.setChecked(enabled);toggle.toggled.connect(self.diagnostics_toggle)
+  l.addWidget(frame(label('Конфиденциальность','app'),toggle,label('Только ID приложения, версия, операция, тип ошибки, код завершения и время. Без документов, токенов, содержимого ошибок, путей и автоматической отправки. Хранятся последние 200 событий.','muted',True)))
+  combo=QComboBox();combo.addItem('Все программы','all')
+  for aid in sorted({d['app_id'] for d in self.diagnostics}):
+   combo.addItem((self.app(aid) or {'name':'Hub'})['name'],aid)
+  index=combo.findData(self.diag_filter)
+  if index<0:self.diag_filter='all';index=0
+  combo.setCurrentIndex(index);combo.currentIndexChanged.connect(lambda _ : self.change_diagnostics_filter(combo.currentData()))
+  records=self.filtered_diagnostics();l.addWidget(frame(h(label(f'Событий: {len(records)}','app'),None,combo)))
+  names={'launch':'Запуск','process_exit':'Ненулевой код завершения','installer':'Установка','update_check':'Проверка обновления','update_install':'Установка обновления','catalog_sync':'Синхронизация каталога','uncaught':'Необработанное исключение','background_task':'Фоновая задача','startup':'Запуск SDK-клиента','shutdown':'Завершение'}
+  for d in records:
+   a=self.app(d['app_id']) or {'name':'Hub','icon':'icons/Hub.png','category':'Утилиты'}
+   detail=names.get(d['operation'],d['operation'])+' · '+d['error_type']
+   if d['exit_code'] is not None:detail+=' · код '+str(d['exit_code'])
+   version=d['app_version'] or 'версия неизвестна'
+   l.addWidget(frame(h(art(a,42),(v(label(a['name']+' · '+version,'app',True),label(detail,'body',True),label(time.strftime('%d.%m.%Y  %H:%M',time.localtime(d['timestamp'])),'muted')),1),button('Отчёт',lambda _,d=d:self.preview_report([d])))))
+  if not records:l.addWidget(label('Нет диагностических событий для выбранных программ.','muted',True))
+  l.addStretch()
  def settings(self,l):
   self.header(l,'Настройки','Hub '+HUB_VERSION+' · личный магазин')
   l.addWidget(frame(h(v(label('Обновление самого Hub','app'),label('Текущая версия '+HUB_VERSION,'muted')),None,button('Проверить',self.check_hub_update))))
   l.addWidget(frame(h(v(label('Оформление','app'),label('Светлая или тёмная тема','muted')),None,button('Светлая' if self.state['dark'] else 'Тёмная',self.toggle))))
   l.addWidget(frame(h(v(label('Уведомления','app'),label('Локальная очередь от программ; Windows — системный трей при доступности','muted',True)),None,button('Открыть',lambda:self.go('Уведомления')))))
+  l.addWidget(frame(h(v(label('Диагностика','app'),label('Локальные отчёты Hub SDK, передача только по твоему действию','muted',True)),None,button('Открыть',lambda:self.go('Диагностика')))))
   auto=QCheckBox('Запускать Hub вместе с Windows');auto.setChecked(self.auto_enabled());auto.setEnabled(os.name=='nt');auto.toggled.connect(self.start_with_windows)
   bg=QCheckBox('Сворачивать в трей при закрытии');bg.setChecked(self.state.get('background',True));bg.toggled.connect(lambda v:self.setting('background',v))
   syn=QCheckBox('Проверять каталог в фоне каждые 30 минут');syn.setChecked(self.state.get('sync_on_start',True));syn.toggled.connect(lambda v:self.setting('sync_on_start',v))
@@ -625,6 +687,7 @@ if __name__=='__main__':
  if not lock.tryLock(100):
   if '--background' not in sys.argv:QMessageBox.information(None,'Hub','Hub уже запущен. Открой его в системном трее.')
   sys.exit(0)
+ sdk.install_error_hook('hub',HUB_VERSION,HOME)
  w=Hub()
  if '--background' not in sys.argv or not w.tray:
   w.show();QTimer.singleShot(700,w.first_run_import)

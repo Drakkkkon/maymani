@@ -20,7 +20,7 @@ ${GetParameters} $R0
 Exec '"$EXEDIR\runtime\pythonw.exe" "$EXEDIR\hub.py" $R0'
 SectionEnd
 ''')
-files=['hub.py','manager.py','discovery.py','import_ui.py','catalog.py','assets.py','store.py','notifications.py','programs.json','README.md','requirements.txt','Hub.exe']
+files=['hub.py','manager.py','hub_sdk.py','discovery.py','import_ui.py','catalog.py','assets.py','store.py','notifications.py','programs.json','README.md','SDK.md','CHANGELOG.md','quality_gate.py','requirements.txt','Hub.exe']
 text=r'''Unicode True
 !include "MUI2.nsh"
 !include "LogicLib.nsh"

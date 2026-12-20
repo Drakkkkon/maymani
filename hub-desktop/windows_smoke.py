@@ -17,11 +17,24 @@ with tempfile.TemporaryDirectory() as temp:
  assert len(w.apps)>=38
  w.go('Каталог');w.toggle_icons();QTest.qWait(100)
  assert w.grab().save(str(Path.cwd()/'Hub-Windows.png'))
+ # Diagnostics page of installed build: synthetic records, never actual user data.
+ import hub_sdk as sdk
+ record=sdk.report_error('iArchive','0.11.0','update_check',ValueError('QA PRIVATE PATH'),root=w.home)
+ assert record and 'QA PRIVATE PATH' not in sdk.export_report([record])
+ w.poll(False);w.go('Диагностика');QTest.qWait(100)
+ assert record in w.diagnostics and w.page=='Диагностика'
+ assert w.grab().save(str(Path.cwd()/'Hub-Windows-Diagnostics.png'))
+ # Confirm the opt-out is shared by all applications and does not erase history.
+ w.diagnostics_toggle(False)
+ assert sdk.report_error('ilife','2.23.2','startup',RuntimeError(),root=w.home) is None
+ assert record in sdk.read_diagnostics(w.home)
+ w.diagnostics_toggle(True)
  w.register(w.app('iArchive'),{'mode':'suite'},notice=False);w.launch(w.app('iArchive'));QTest.qWait(1200)
  assert w.processes and w.processes[-1].poll() is None
  p=w.processes[-1];p.terminate();p.wait(timeout=10)
  w.poll(False)
  assert any(x['source']=='iArchive' and 'запущено' in x['title'] for x in w.events)
+ assert any(x['app_id']=='iArchive' and x['operation']=='process_exit' for x in w.diagnostics)
  # Windows integration: exercise actual WScript-created test shortcut and restore it.
  import shutil,uuid,discovery
  desk=discovery.desktop_path();desk.mkdir(parents=True,exist_ok=True);target=(Path(temp)/'Klik.exe').resolve();shutil.copy2(sys.executable,target)

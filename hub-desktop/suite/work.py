@@ -1,5 +1,6 @@
 import extra
 import features
+import hub_sdk as sdk
 from engines import *
 from PyQt5.QtWidgets import *
 from PyQt5.QtCore import *
@@ -33,7 +34,9 @@ class Window(QWidget):
   return b
  def safe(self,f):
   try:f()
-  except Exception as e:QMessageBox.warning(self,'Не удалось выполнить',str(e))
+  except Exception as e:
+   sdk.report_error(self.hub_name,'0.11.0','background_task',e)
+   QMessageBox.warning(self,'Не удалось выполнить',str(e))
  def job(self,f,done):
   if getattr(self,'busy',False):return
   self.busy=True;self.status.setText('Обработка…');future=self.pool.submit(f);timer=QTimer(self)
@@ -42,12 +45,7 @@ class Window(QWidget):
     timer.stop();self.busy=False;self.status.setText('Готово')
     def finish():
      result=future.result()
-     try:
-      root=os.getenv('HUB_NOTIFY_ROOT')
-      if root:
-       from notifications import notify
-       notify(Path(root),self.hub_name,'Обработка завершена','Фоновая задача завершилась. Результат доступен в приложении.')
-     except (ImportError,OSError):pass
+     sdk.notify(sdk.home_path(),self.hub_name,'Обработка завершена','Фоновая задача завершилась. Результат доступен в приложении.')
      done(result)
     self.safe(finish)
   timer.timeout.connect(poll);timer.start(150)
