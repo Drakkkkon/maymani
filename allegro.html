@@ -29,5 +29,34 @@ fetch('updates/allegro_personal.json?t=' + Date.now()).then(function (r) { retur
   app.insertBefore(s, app.firstChild ? app.firstChild.nextSibling : null);
 }).catch(function () {});
 </script>
+<section class="card" id="ipad" style="margin:16px 0">
+<h2>Аллегро 0.3.1 · iPad 1</h2>
+<p>iOS 5.0 и выше · 219,4 МиБ. Скачайте все три части на компьютер, затем выберите их вместе. Браузер соберёт IPA на вашем устройстве и проверит целостность. На iPad с iOS 5.1.1 запуск не проверен.</p>
+<p><a href="https://drive.google.com/file/d/1Bb4G8A6IMi839V1Y0TK0RmfZoivW4Bs8/view?usp=drivesdk" target="_blank" rel="noopener">Часть 1 · 80 МиБ</a> &nbsp; <a href="https://drive.google.com/file/d/1fFTsJnOq-rAsk9QG69mzWkggF55YG2Od/view?usp=drivesdk" target="_blank" rel="noopener">Часть 2 · 80 МиБ</a> &nbsp; <a href="https://drive.google.com/file/d/1BrNJcieR38hOqf0SjQ5aUy4yRbBSxGfQ/view?usp=drivesdk" target="_blank" rel="noopener">Часть 3 · 59,4 МиБ</a></p>
+<label>Выберите три файла <input type="file" multiple id="ipa-parts" style="max-width:100%"></label>
+<p role="status" id="ipa-result"></p>
+<a hidden id="ipa-save" download="Allegro_ipad1_v0.3.1.ipa">Скачать проверенный IPA</a>
+</section>
+<script>
+(function(){
+var app=document.getElementById('app'),card=document.getElementById('ipad');
+app.insertBefore(card,app.children[1]||null);
+var input=document.getElementById('ipa-parts'),status=document.getElementById('ipa-result'),save=document.getElementById('ipa-save');
+input.onchange=async function(){
+ input.disabled=true;save.hidden=true;
+ if(save.href)URL.revokeObjectURL(save.href);
+ try{
+ var files=Array.from(input.files).sort(function(a,b){return a.name.localeCompare(b.name)});
+ if(files.length!==3||files.some(function(f,i){return !f.name.endsWith('.part'+(i+1))}))throw Error('Выберите файлы .part1, .part2 и .part3.');
+ status.textContent='Проверяем файл…';
+ var blob=new Blob(files,{type:'application/octet-stream'});
+ if(blob.size!==230009958)throw Error('Размер не совпадает. Проверьте загрузку всех частей.');
+ var hash=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
+ if(Array.from(new Uint8Array(hash),function(b){return b.toString(16).padStart(2,'0')}).join('')!=='87baecaae933f423a492f9b807f0a68a708f8f097f3a75ae79a2910eeeed0241')throw Error('Файл повреждён. Скачайте части заново.');
+ save.href=URL.createObjectURL(blob);save.hidden=false;status.textContent='Готово. Контрольная сумма совпала.';
+ }catch(e){status.textContent=e.message}finally{input.disabled=false}
+};
+})();
+</script>
 </body>
 </html>
