@@ -61,8 +61,8 @@ def automation(title,name,invoke):
  if($wins.Count -ne 1){throw 'Expected exactly one matching window'}
  $c=[System.Windows.Automation.PropertyCondition]::new($u::NameProperty,$env:FD_BUTTON)
  $all=$wins[0].FindAll($scope::Descendants,$c)
- $buttons=@($all | Where-Object {$_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and $_.Current.IsEnabled -and !$_.Current.IsOffscreen})
- if($buttons.Count -ne 1){throw 'Expected one visible enabled button'}
+ $buttons=@($all | Where-Object {$_.Current.ControlType.Id -eq 50000 -and $_.Current.IsEnabled -and !$_.Current.IsOffscreen})
+ if($buttons.Count -ne 1){throw ("Expected one visible enabled button: "+$all.Count+" matches "+($all | ForEach-Object { $_.Current.ControlType.Id, $_.Current.IsEnabled, $_.Current.IsOffscreen }))}
  if($env:FD_RUN -eq '1'){$buttons[0].GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()}
  'OK'
  """
