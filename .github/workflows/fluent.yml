@@ -27,7 +27,14 @@ jobs:
           python trim.py
           .\runtime\python.exe -X utf8 check8.py
           if ($LASTEXITCODE) {exit 1}
+          $env:QT_PLUGIN_PATH = "$PWD\runtime\PyQt5\Qt5\plugins"
+          .\runtime\python.exe -X utf8 snap.py
+          if ($LASTEXITCODE) {exit 1}
           .\runtime\python.exe -X utf8 win_test.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fluent-Desktop-Windows-Screenshots
+          path: package/i*.png
   package:
     needs: windows
     runs-on: ubuntu-latest

@@ -12,20 +12,17 @@ def pix(im):
  buf=io.BytesIO();im.save(buf,'PNG');p=QPixmap();p.loadFromData(buf.getvalue());return p
 class Window(QWidget):
  def __init__(self,name):
-  super().__init__();self.resize(1130,740);self.setWindowTitle(name+'   •   0.8.0 α')
+  super().__init__();self.resize(1130,740);self.setWindowTitle(name+'   •   0.9.0 α')
   self.home=Path(os.getenv('LOCALAPPDATA',str(Path.home())))/'FluentData'/name;self.home.mkdir(parents=True,exist_ok=True)
   self.pool=ThreadPoolExecutor(1);self.settings=QSettings('FluentDesktop',name)
-  light=name in ['iDevices','iTester','iArchive']
-  bg,fg,surf,line=('#edf2f6','#213443','#ffffff','#ced9df') if light else ('#171d28','#e3eaf5','#242f40','#42536a')
-  if name=='iArchive':bg,surf,line='#eee6d6','#fffaf0','#d6c8ac'
-  ac=dict(iArchive='#916336',iDevices='#237788',iMaterial='#a65e28',iDirector='#ac5543',iEpoch='#386779',iCouncil='#345db1',iTester='#207955')[name]
-  self.setStyleSheet(f'QWidget{{font:14px "Segoe UI";background:{bg};color:{fg}}} QListWidget,QPlainTextEdit,QLineEdit,QComboBox,QSpinBox,QGraphicsView{{background:{surf};border:1px solid {line};border-radius:7px;padding:7px}} QListWidget::item{{padding:10px}} QListWidget::item:selected,QPushButton#go,QPushButton:hover{{background:{ac};color:white}} QPushButton{{background:{surf};border:1px solid {line};border-radius:6px;padding:8px 13px}} QPushButton:disabled{{color:gray}}')
   self.v=QVBoxLayout(self);self.v.setContentsMargins(20,16,20,16);self.v.setSpacing(12);self.head=self.row();self.title=QLabel(name);self.title.setStyleSheet('font-size:25px;font-weight:bold');self.head.addWidget(self.title);self.head.addStretch();self.up=QPushButton('Обновления');self.head.addWidget(self.up)
   self.status=QLabel('Готово');self.bar=self.row();getattr(self,name)();self.v.addWidget(self.status)
+  import design
+  design.apply(self,name)
  def row(self):
   l=QHBoxLayout();self.v.addLayout(l);return l
  def btn(self,t,fn,l=None,main=False):
-  b=QPushButton(t);(l or self.bar).addWidget(b);b.clicked.connect(lambda:self.safe(fn))
+  b=QPushButton(t);(l if l is not None else self.bar).addWidget(b);b.clicked.connect(lambda:self.safe(fn))
   if main:b.setObjectName('go')
   return b
  def safe(self,f):
@@ -201,7 +198,7 @@ class Window(QWidget):
    board.setCurrentRow(board.count()-1);save()
   def select(it):
    if not it:view.clear();return
-   p,n,d=it.data(256);view.setPixmap(QPixmap(p).scaled(490,310,Qt.KeepAspectRatio,Qt.SmoothTransformation));note.blockSignals(True);note.setPlainText(n);note.blockSignals(False);duration.blockSignals(True);duration.setValue(d);duration.blockSignals(False)
+   p,n,d=it.data(256);view.setPixmap(QPixmap(p).scaled(650,390,Qt.KeepAspectRatio,Qt.SmoothTransformation));note.blockSignals(True);note.setPlainText(n);note.blockSignals(False);duration.blockSignals(True);duration.setValue(d);duration.blockSignals(False)
   def edit():
    it=board.currentItem()
    if it:it.setData(256,[it.data(256)[0],note.toPlainText(),duration.value()]);save()
@@ -284,7 +281,7 @@ class Window(QWidget):
   def run():
    args=a.text(),b.text(),t.value()
    def done(r):
-    count,mask=r;self.mask=mask;view.setPixmap(pix(mask).scaled(800,460,Qt.KeepAspectRatio));self.status.setText(f'{count} изменённых пикселей • {100*count/mask.width/mask.height:.4f}% • допуск {args[2]}')
+    count,mask=r;self.mask=mask;view.setPixmap(pix(mask).scaled(640,270,Qt.KeepAspectRatio));self.status.setText(f'{count} изменённых пикселей • {100*count/mask.width/mask.height:.4f}% • допуск {args[2]}')
    self.job(lambda:compare(*args),done)
   def export():
    if hasattr(self,'mask'):
@@ -307,6 +304,7 @@ class Window(QWidget):
    if not cases:return
    snapshot=cases.copy()
    def done(results):
+    self.resultsTable(results)
     path=self.home/('report-'+str(time.time_ns())+'.json');atomic_json(path,results)
     self.status.setText(str(path));dlg=QDialog(self);dlg.resize(780,430);box=QVBoxLayout(dlg);txt=QPlainTextEdit(json.dumps(results,indent=2,ensure_ascii=False));txt.setReadOnly(True);box.addWidget(txt);dlg.exec()
    self.job(lambda:batch(snapshot),done)
@@ -344,7 +342,7 @@ class Window(QWidget):
    i=events.currentData()
    if i is not None and QMessageBox.question(self,'Удалить событие',events.currentText()+'?')==QMessageBox.Yes:
     rows.pop(i);atomic_json(data,rows);refill();draw()
-  refill();self.btn('На карте',focus,tools);self.btn('Удалить событие',remove,tools)
+  refill();events.setCurrentIndex(next((i for i in range(events.count()) if rows[events.itemData(i)][0]==year.value()),-1));self.btn('На карте',focus,tools);self.btn('Удалить событие',remove,tools)
 
   def csv_io(save):
    import csv
