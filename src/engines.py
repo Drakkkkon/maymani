@@ -40,20 +40,25 @@ def transfer(src,folder):
   else:os.link(tmp,dest)
   return str(dest)
  finally:tmp.unlink(missing_ok=True)
-def council(question,models,port):
+def council(question,models,port,roles=None):
  url='http://127.0.0.1:'+str(int(port))+'/api/chat'
  def chat(model,prompt):
   body=json.dumps(dict(model=model,stream=False,keep_alive=0,messages=[dict(role='user',content=prompt)],options={'num_ctx':4096,'num_predict':700})).encode()
   with urllib.request.urlopen(urllib.request.Request(url,body,{'Content-Type':'application/json'}),timeout=600) as r:return json.load(r)['message']['content']
  result=[]
  for i,m in enumerate(models):
-  role=['Архитектор','Критик','Практик','Редактор'][i%4]
+  pool=roles or ['Архитектор','Критик','Практик','Редактор'];role=pool[i%len(pool)]
   result.append(role+' · '+m+'\n'+chat(m,role+'. Ответь кратко по-русски. '+question+'\n'+('\n'.join(result)[-3200:])))
  return '\n\n'.join(result+['Итог\n'+chat(models[0],'Составь общий ответ по-русски, отрази разногласия. '+question+'\n'+'\n'.join(result)[-6500:])])
-def maps(path,size,strength):
+def maps(path,size,strength,tile=False):
  from PIL import Image,ImageOps,ImageChops,ImageFilter
  with Image.open(path) as im:
   c=ImageOps.fit(ImageOps.exif_transpose(im).convert('RGB'),(size,size))
+ if tile:
+  half=size//2
+  part=c.resize((half,half))
+  c.paste(part,(0,0));c.paste(ImageOps.mirror(part),(half,0))
+  c.paste(ImageOps.flip(c.crop((0,0,size,half))),(0,half))
  h=ImageOps.grayscale(c).filter(ImageFilter.GaussianBlur(1))
  def slope(x,y):return ImageChops.subtract(ImageChops.offset(h,x,y),ImageChops.offset(h,-x,-y),scale=10/max(1,strength),offset=128)
  n=Image.merge('RGB',(slope(1,0),slope(0,1),Image.new('L',h.size,255)))

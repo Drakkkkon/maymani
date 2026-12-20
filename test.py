@@ -40,3 +40,13 @@ with tempfile.TemporaryDirectory() as d:
  assert import_events(csvfile)==[[1900,2,48,'Paris']]
  f.unlink();index(db,str(src));assert sqlite3.connect(db).execute('select count(*) from files').fetchone()[0]==1
  print('0.4 tests passed')
+import extra
+with tempfile.TemporaryDirectory() as d:
+ p=Path(d);f=p/'test.png';im=Image.new('RGB',(60,60),'red');im.putpixel((0,0),(0,255,0));im.save(f)
+ m=maps(f,512,40,True)['BaseColor'];assert m.getpixel((0,0))==m.getpixel((511,511))
+ extra.storyboard([[str(f),'Тест & <план>',3],[str(f),'Конец',7]],p/'out.pdf');assert (p/'out.pdf').read_bytes().startswith(b'%PDF')
+ def fake(a,b,c):
+  if b=='stop':raise ValueError('stop')
+  return 'ok'
+ assert len(extra.run_steps([['w',x,False] for x in ['first','stop','skip']],fake))==2
+ print('0.6 PASS')

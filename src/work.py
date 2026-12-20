@@ -1,3 +1,4 @@
+import extra
 import features
 from engines import *
 from PyQt5.QtWidgets import *
@@ -11,7 +12,7 @@ def pix(im):
  buf=io.BytesIO();im.save(buf,'PNG');p=QPixmap();p.loadFromData(buf.getvalue());return p
 class Window(QWidget):
  def __init__(self,name):
-  super().__init__();self.resize(1130,740);self.setWindowTitle(name+'   •   0.5.0 α')
+  super().__init__();self.resize(1130,740);self.setWindowTitle(name+'   •   0.6.0 α')
   self.home=Path(os.getenv('LOCALAPPDATA',str(Path.home())))/'FluentData'/name;self.home.mkdir(parents=True,exist_ok=True)
   self.pool=ThreadPoolExecutor(1);self.settings=QSettings('FluentDesktop',name)
   light=name in ['iDevices','iTester','iArchive']
@@ -95,6 +96,14 @@ class Window(QWidget):
     show()
   self.btn('Обновить индекс',refresh);self.btn('Очистить индекс',clear)
   nav=self.row();self.btn('Предыдущие 1000',lambda:show(offset=page-1000),nav);self.btn('Следующие 1000',lambda:show(offset=page+1000) if files.count()==1000 else None,nav)
+  def imageview():
+   if not files.currentItem():return
+   f=files.currentItem().data(256);reader=QImageReader(f);reader.setAutoTransform(True)
+   if not reader.canRead():raise ValueError('Выбери изображение')
+   reader.setScaledSize(reader.size().scaled(930,610,Qt.KeepAspectRatio))
+   dlg=QDialog(self);dlg.setWindowTitle(Path(f).name);box=QVBoxLayout(dlg);im=QLabel();im.setPixmap(QPixmap.fromImage(reader.read()));box.addWidget(im);dlg.exec()
+  self.btn('Просмотр фото',imageview,nav)
+  self.btn('Копировать путь',lambda:QApplication.clipboard().setText(files.currentItem().data(256)) if files.currentItem() else None,nav)
  def iDevices(self):
   self.bar.addWidget(QLabel(platform.node()+'   •   '+platform.system()+' '+platform.release()))
   target=QLineEdit(self.settings.value('folder',''));target.setPlaceholderText('Папка устройства или сетевой ресурс Windows');self.v.addWidget(target)
@@ -124,13 +133,24 @@ class Window(QWidget):
    if src and QMessageBox.question(self,'Копировать с подпапками?',src+' → '+dest)==QMessageBox.Yes:self.job(lambda:copy_tree(src,dest),log.appendPlainText)
   self.btn('Передать папку',tree,self.row())
   self.btn("Обнаружение в LAN",lambda:features.PeerDialog(self).exec(),self.row())
+  fav=self.home/'destinations.json';places=json.loads(fav.read_text('utf8')) if fav.exists() else []
+  tools=self.row();combo=QComboBox();tools.addWidget(combo,1);combo.addItems(places);combo.activated[str].connect(target.setText)
+  def pin(add):
+   if add:
+    p=target.text().strip()
+    if not p or not Path(p).is_dir():raise ValueError('Сначала выбери доступную папку')
+    if p not in places:places.append(p)
+   elif combo.currentIndex()>=0:places.pop(combo.currentIndex())
+   atomic_json(fav,places);combo.clear();combo.addItems(places)
+  self.btn('Запомнить папку',lambda:pin(True),tools);self.btn('Убрать из избранного',lambda:pin(False),tools)
  def iMaterial(self):
   size=QComboBox();size.addItems(['512','1024','2048','4096']);size.setCurrentIndex(1);power=QSpinBox();power.setRange(1,100);power.setValue(30)
   for w in [QLabel('Размер'),size,QLabel('Рельеф'),power]:self.bar.addWidget(w)
   names=QListWidget();view=QLabel();view.setAlignment(Qt.AlignCenter);self.split(names,view);self.maps={}
+  tile=QCheckBox("Зеркальная плитка");self.bar.addWidget(tile)
   def render():
    if not hasattr(self,'src'):return load()
-   args=self.src,int(size.currentText()),power.value()
+   args=self.src,int(size.currentText()),power.value(),tile.isChecked()
    def ready(m):
     self.maps=m;names.clear();names.addItems(m.keys());names.setCurrentRow(0);self.status.setText(args[0])
    self.job(lambda:maps(*args),ready)
@@ -154,11 +174,11 @@ class Window(QWidget):
   def preset(save):
    if save:
     f=QFileDialog.getSaveFileName(self,'Настройки','material.json','JSON (*.json)')[0]
-    if f:atomic_json(Path(f),[size.currentText(),power.value(),turn.value()])
+    if f:atomic_json(Path(f),[size.currentText(),power.value(),turn.value(),tile.isChecked()])
    else:
     f=QFileDialog.getOpenFileName(self,'Настройки','','JSON (*.json)')[0]
     if f:
-     a,b,c=json.loads(Path(f).read_text('utf8'))
+     a,b,c,*flags=json.loads(Path(f).read_text('utf8'));tile.setChecked(bool(flags and flags[0]))
      if size.findText(a)<0 or not 1<=b<=100 or not -180<=c<=180:raise ValueError('Неверные параметры')
      size.setCurrentText(a);power.setValue(b);turn.setValue(c)
      if hasattr(self,'src'):render()
@@ -217,17 +237,22 @@ class Window(QWidget):
    rows=[board.item(i).data(256) for i in range(board.count())]
    if dest:self.job(lambda:portable(rows,dest),self.status.setText)
   self.btn('Проект вместе с изображениями',pack,self.row())
+  def pdf():
+   f=QFileDialog.getSaveFileName(self,'Раскадровка','story.pdf','PDF (*.pdf)')[0]
+   if f:extra.storyboard([board.item(i).data(256) for i in range(board.count())],f);self.status.setText(f)
+  self.btn('Раскадровка PDF',pdf,self.row())
  def iCouncil(self):
   models=QLineEdit(self.settings.value('models',''));models.setPlaceholderText('Названия моделей Ollama через запятую');self.bar.addWidget(models,1);port=QSpinBox();port.setRange(1,65535);port.setValue(11434);self.bar.addWidget(port)
   hist=QListWidget();out=QPlainTextEdit();out.setReadOnly(True);self.split(hist,out);q=QPlainTextEdit();q.setMaximumHeight(115);q.setPlaceholderText('Вопрос совету • отправляется только локальному Ollama');self.v.addWidget(q)
   hist.currentTextChanged.connect(lambda t:out.setPlainText((self.home/t).read_text('utf8')) if t else None);hist.addItems(sorted([p.name for p in self.home.glob('*.txt')],reverse=True))
+  roles=QLineEdit(self.settings.value('roles','Архитектор, Критик, Практик, Редактор'));roles.setPlaceholderText('Роли по порядку моделей');row=self.row();row.addWidget(QLabel('Роли через запятую'));row.addWidget(roles)
   def run():
    m=[s.strip() for s in models.text().split(',') if s.strip()];prompt=q.toPlainText().strip();p=port.value()
    if not m or not prompt:raise ValueError('Укажи модели и вопрос')
    self.settings.setValue('models',models.text())
    def done(answer):
     path=self.home/(time.strftime('%Y-%m-%d %H-%M-%S')+'.txt');path.write_text(prompt+'\n\n'+answer,'utf8');hist.insertItem(0,path.name);hist.setCurrentRow(0)
-   self.job(lambda:council(prompt,m,p),done)
+   pool=[r.strip() for r in roles.text().split(',') if r.strip()];self.settings.setValue('roles',roles.text());self.job(lambda:council(prompt,m,p,pool),done)
   self.btn('Обсудить',run,main=True)
   def choose():
    def done(names):
@@ -283,6 +308,7 @@ class Window(QWidget):
    self.job(lambda:batch(snapshot),done)
   fill();self.btn('Запомнить пару',add,tools);self.btn('Убрать пару',remove,tools);self.btn('Прогнать набор',suite,tools,True)
   self.btn("Проверить окно Windows",lambda:features.test_window(self),self.row())
+  self.btn('Сценарий Windows',lambda:extra.sequence(self),tools)
  def iEpoch(self):
   scene=QGraphicsScene(self);view=QGraphicsView(scene);view.setDragMode(QGraphicsView.ScrollHandDrag);self.v.addWidget(view,1)
   year=QSlider(Qt.Horizontal);year.setRange(1800,2026);year.setValue(1900);self.v.addWidget(year);label=QLabel();self.bar.addWidget(label)
@@ -331,3 +357,20 @@ class Window(QWidget):
       if r not in combined:combined.append(r)
      atomic_json(data,combined);rows[:]=combined;refill();draw()
   self.btn('Импорт CSV',lambda:csv_io(False),tools);self.btn('Экспорт CSV',lambda:csv_io(True),tools)
+
+  editbar=self.row();search=QLineEdit();search.setPlaceholderText('Поиск события или года');editbar.addWidget(search,1)
+  def filter_events(txt):
+   events.clear()
+   for i,r in sorted(enumerate(rows),key=lambda x:x[1][0]):
+    title=str(r[0])+' • '+r[3]
+    if txt.casefold() in title.casefold():events.addItem(title,i)
+  search.textChanged.connect(filter_events)
+  def edit():
+   i=events.currentData()
+   if i is None:return
+   y,x,z,t=rows[i];v,ok=QInputDialog.getText(self,'Изменить событие','Год, долгота, широта, название',text=f'{y},{x},{z},{t}')
+   if not ok:return
+   a,b,c,d=v.split(',',3);a,b,c=int(a),float(b),float(c)
+   if not (1800<=a<=2026 and -85<=b<=105 and -37<=c<=77 and d.strip()):raise ValueError('Проверь год, координаты и название')
+   updated=rows.copy();updated[i]=[a,b,c,d.strip()];atomic_json(data,updated);rows[:]=updated;search.clear();refill();events.setCurrentIndex(events.findData(i));year.setValue(a);draw();focus()
+  self.btn('Изменить событие',edit,editbar)
