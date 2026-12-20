@@ -71,11 +71,16 @@ def desktop_path():
   ctypes.windll.ole32.CoTaskMemFree.argtypes=[ctypes.c_void_p];ctypes.windll.ole32.CoTaskMemFree(ctypes.cast(p,ctypes.c_void_p))
 def read_links():
  # WScript only reads existing LNK properties; no shortcut or app is executed.
- script=r"""
+ # The COM known-folder path is also the path used by the reversible importer.
+ # .NET's DesktopDirectory can differ on redirected or freshly initialised profiles.
+ try:personal=desktop_path()
+ except OSError:personal=None
+ resolved="'" + str(personal).replace("'", "''") + "'" if personal else "[Environment]::GetFolderPath('DesktopDirectory')"
+ script="$personalDesktop="+resolved+"\n"+r"""
 $ErrorActionPreference='SilentlyContinue'
 [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
 $roots=@(
- @{path=[Environment]::GetFolderPath('DesktopDirectory');kind='desktop';deep=$false},
+ @{path=$personalDesktop;kind='desktop';deep=$false},
  @{path=[Environment]::GetFolderPath('CommonDesktopDirectory');kind='public';deep=$false},
  @{path=[Environment]::GetFolderPath('Programs');kind='start';deep=$true},
  @{path=[Environment]::GetFolderPath('CommonPrograms');kind='start';deep=$true})
@@ -83,7 +88,7 @@ $w=New-Object -ComObject WScript.Shell
 $out=@()
 foreach($r in $roots) {
  if(-not $r.path){continue}
- $fs=if($r.deep){Get-ChildItem -LiteralPath $r.path -Filter '*.lnk' -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1500}else{Get-ChildItem -LiteralPath $r.path -Filter '*.lnk' -File -ErrorAction SilentlyContinue | Select-Object -First 500}
+ $fs=if($r.deep){Get-ChildItem -LiteralPath $r.path -Filter '*.lnk' -File -Force -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1500}else{Get-ChildItem -LiteralPath $r.path -Filter '*.lnk' -File -Force -ErrorAction SilentlyContinue | Select-Object -First 500}
  foreach($f in $fs){
   try{$s=$w.CreateShortcut($f.FullName);if($s.TargetPath){$out+=@{name=$f.BaseName;target=$s.TargetPath;shortcut=$f.FullName;source=$r.kind;working=$s.WorkingDirectory;args=$s.Arguments}}}catch{}
  }

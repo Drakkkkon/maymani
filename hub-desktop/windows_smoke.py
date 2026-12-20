@@ -24,11 +24,12 @@ with tempfile.TemporaryDirectory() as temp:
  assert any(x['source']=='iArchive' and 'запущено' in x['title'] for x in w.events)
  # Windows integration: exercise actual WScript-created test shortcut and restore it.
  import shutil,uuid,discovery
- desk=discovery.desktop_path();target=Path(temp)/'Klik.exe';shutil.copy2(sys.executable,target)
+ desk=discovery.desktop_path();desk.mkdir(parents=True,exist_ok=True);target=Path(temp)/'Klik.exe';shutil.copy2(sys.executable,target)
  lnk=desk/('Hub-QA-'+uuid.uuid4().hex+'.lnk')
  def quote(x):return "'"+str(x).replace("'","''")+"'"
  try:
-  discovery.ps_json('$w=New-Object -ComObject WScript.Shell; $s=$w.CreateShortcut('+quote(lnk)+'); $s.TargetPath='+quote(target)+'; $s.Arguments="--fixture"; $s.Save(); [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); ConvertTo-Json -InputObject @($true) -Compress')
+  discovery.ps_json("$ErrorActionPreference='Stop'; "+'$w=New-Object -ComObject WScript.Shell; $s=$w.CreateShortcut('+quote(lnk)+'); $s.TargetPath='+quote(target)+'; $s.Arguments="--fixture"; $s.Save(); [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); ConvertTo-Json -InputObject @($true) -Compress')
+  assert lnk.is_file(), 'Windows failed to create test shortcut'
   rows=discovery.assemble(w.apps,discovery.read_links(),desktop=desk)
   row=next(r for r in rows if discovery.file_key(r['target'])==discovery.file_key(target))
   assert row['id']=='klik' and row['desktop_links']
