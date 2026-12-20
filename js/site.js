@@ -18,6 +18,7 @@
 
   /* ======================= Карточка версии ======================= */
   function dlHtml(v) {
+    if (v.ipaParts) return '<div class="dl"><div class="f"><b>'+esc(v.file)+'</b><span>'+esc(fmtSize(v.size))+' · частей: '+v.ipaParts.length+'</span></div><a class="btn" href="'+esc(v.url)+'">'+DL+'Скачать по частям</a></div>';
     var name = fileOf(v);
     if (!v.file) return '<div class="dl"><div class="f"><b>Архива нет</b><span>Эта версия описана в журнале, но файла у меня нет</span></div><span class="btn is-line" aria-disabled="true">Нет файла</span></div>';
     if (v.private) {
