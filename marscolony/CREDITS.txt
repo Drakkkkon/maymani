@@ -1,8 +1,0 @@
-Модели и картинки (список по названиям файлов; перед публикацией сверить с источниками)
-- basemodule_*, cargodepot_A, drill_structure, rover, spacetruck, road_straight, watertower, crate_*, rock(s)_*, tree_single_*:
-  KayKit Space Base Bits, автор Kay Lousberg, лицензия CC0 (kaylousberg.itch.io).
-- boulder_03, boulders_01, cliff_02, mountainside, food_ingredient_tomato (если из Poly Haven): Poly Haven, CC0 (polyhaven.com).
-- tex/t1–t4.jpg, n1–n4.jpg (поверхность планеты): источник и лицензию нужно уточнить у владельца проекта.
-- Шрифт Roboto (fonts/): Apache License 2.0.
-- Иконки (icons/*.svg): нарисованы для игры.
-- Движок: Godot 4.7.2, лицензия MIT.

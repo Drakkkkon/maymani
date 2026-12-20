@@ -1,3 +1,0 @@
-#!/bin/sh
-command -v uicache >/dev/null 2>&1 && su mobile -c uicache >/dev/null 2>&1
-exit 0

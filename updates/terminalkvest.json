@@ -1,7 +1,0 @@
-{
- "version": "1.4.4",
- "versionCode": 9,
- "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/terminalkvest/Terminal_Kvest_v1.4.4.apk",
- "sha256": "12f3832ff40f7fd536080f08eafcd929a170d75f0ec72b0e64caac0229452e2c",
- "notes": "Защита при импорте больших и повреждённых архивов."
-}
