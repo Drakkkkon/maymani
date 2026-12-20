@@ -10,8 +10,8 @@
 </head>
 <body>
 <div class="wrap" id="app"><noscript>Для страницы нужен JavaScript.</noscript></div>
-<script src="js/data.js?v=keys15"></script>
-<script src="js/site.js?v=keys15"></script>
+<script src="js/data.js?v=allegro241"></script>
+<script src="js/site.js?v=allegro241"></script>
 <script>Hub.renderProgram('allegro');</script>
 <script>
 // Личные сборки Аллегро с Google Диска (список обновляется сам раз в полчаса)
@@ -20,9 +20,9 @@ fetch('updates/allegro_personal.json?t=' + Date.now()).then(function (r) { retur
   var s = document.createElement('section');
   s.className = 'card';
   s.style.margin = '16px 0';
-  var h = '<h2>Личные сборки (Google Диск)</h2><p>Приложение само предлагает новую сборку. Папка: <a href="' + j.folder + '">Аллегро APK</a>.</p><ul>';
+  var h = '<h2>Другие личные сборки (Google Диск)</h2><p>Папка: <a href="' + j.folder + '">Аллегро APK</a>.</p><ul>';
   j.builds.forEach(function (b, i) {
-    h += '<li><a href="' + b.url + '">' + b.file + '</a> · сборка ' + b.build + (i === 0 ? ' · последняя' : '') + '</li>';
+    h += '<li><a href="' + b.url + '">' + b.file + '</a> · сборка ' + b.build + (i === 0 ? ' · последняя в этом списке' : '') + '</li>';
   });
   s.innerHTML = h + '</ul>';
   var app = document.getElementById('app');
@@ -77,19 +77,19 @@ input.onchange=async function(){
 })();
 </script>
 <section class="card" id="android-main" style="margin:16px 0">
-<h2>Основная сборка Android · v23 Keys15</h2>
-<p>ARM64 · 329 МиБ · Устанавливается отдельно от прежней v23. Прогресс автоматически не переносится.</p>
+<h2>Основная сборка Android · Allegro Personal 24.1 · Wi-Fi</h2>
+<p>ARM64 · 329 МиБ · Для передачи музыки откройте Grand Piano → Wi-Fi · Hub на телефоне и «Телефон» в Hub 0.6.4 на ПК. Оба устройства должны быть в одной сети Wi-Fi.</p>
 <p>Скачайте четыре части с Google Диска, затем выберите их вместе. Проверка и сборка APK проходят в этом браузере. Сохраните файл и откройте его на Android.</p>
 <p id="apk-links" style="display:flex;flex-wrap:wrap;gap:16px"></p>
 <label>Выбрать части APK <input id="apk-files" type="file" multiple style="max-width:100%"></label>
 <p id="apk-status" role="status"></p>
-<a id="apk-download" hidden>Сохранить Allegro_v23_Keys15.apk</a>
+<a id="apk-download" hidden>Сохранить Allegro_Personal_v24.1_WiFi.apk</a>
 </section>
 <script>
 (function(){
  const el=id=>document.getElementById(id), app=el('app'),card=el('android-main');
  app.insertBefore(card,el('ipad'));
- const b=window.HUB.programs.find(p=>p.id==='allegro').versions.find(r=>r.apkParts);
+ const b=window.HUB.programs.find(p=>p.id==='allegro').versions.find(r=>r.v==='24.1');
  if(!b){card.hidden=true;return}
  b.apkParts.forEach((id,i)=>{const a=document.createElement('a');a.href='https://drive.google.com/file/d/'+id+'/view';a.target='_blank';a.rel='noopener';a.textContent='Часть '+(i+1);el('apk-links').append(a)});
  const input=el('apk-files'),status=el('apk-status'),save=el('apk-download');
@@ -109,6 +109,41 @@ input.onchange=async function(){
  }catch(e){status.textContent=e.message}finally{input.disabled=false}
  };
  if(location.hash==='#android-main')card.scrollIntoView();
+})();
+</script>
+<section class="card" id="android-keys15" style="margin:16px 0">
+<h2>Архив Android · v23 Keys15</h2>
+<p>ARM64 · 329 МиБ · Устанавливается отдельно от прежней v23. Прогресс автоматически не переносится.</p>
+<p>Скачайте четыре части с Google Диска, затем выберите их вместе. Проверка и сборка APK проходят в этом браузере. Сохраните файл и откройте его на Android.</p>
+<p id="keys15-links" style="display:flex;flex-wrap:wrap;gap:16px"></p>
+<label>Выбрать части APK <input id="keys15-files" type="file" multiple style="max-width:100%"></label>
+<p id="keys15-status" role="status"></p>
+<a id="keys15-download" hidden>Сохранить Allegro_v23_Keys15.apk</a>
+</section>
+<script>
+(function(){
+ const el=id=>document.getElementById(id), app=el('app'),card=el('android-keys15');
+ app.insertBefore(card,el('ipad'));
+ const b=window.HUB.programs.find(p=>p.id==='allegro').versions.find(r=>r.v==='v23 Keys15');
+ if(!b){card.hidden=true;return}
+ b.apkParts.forEach((id,i)=>{const a=document.createElement('a');a.href='https://drive.google.com/file/d/'+id+'/view';a.target='_blank';a.rel='noopener';a.textContent='Часть '+(i+1);el('keys15-links').append(a)});
+ const input=el('keys15-files'),status=el('keys15-status'),save=el('keys15-download');
+ input.onchange=async function(){
+ input.disabled=true;save.hidden=true;
+ if(save.href)URL.revokeObjectURL(save.href);
+ save.removeAttribute('href');
+ try{
+ const files=Array.from(input.files).sort((a,b)=>a.name.localeCompare(b.name));
+ if(files.length!==4||files.some((f,i)=>f.name!==b.file+'.part'+(i+1)))throw Error('Выберите части .part1–.part4 с исходными именами.');
+ status.textContent='Проверяем APK…';
+ const blob=new Blob(files,{type:'application/vnd.android.package-archive'});
+ if(blob.size!==b.size)throw Error('Размер не совпадает. Проверьте загрузку файлов.');
+ const hash=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
+ if(Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('')!==b.sha256)throw Error('Контрольная сумма не совпала. Скачайте части заново.');
+ save.download=b.file;save.href=URL.createObjectURL(blob);save.hidden=false;status.textContent='Готово. Контрольная сумма APK совпала.';
+ }catch(e){status.textContent=e.message}finally{input.disabled=false}
+ };
+ if(location.hash==='#android-keys15')card.scrollIntoView();
 })();
 </script>
 </body>

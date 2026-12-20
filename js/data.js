@@ -12330,7 +12330,7 @@ window.HUB ={
    "page": "allegro.html",
    "icon": "icons/allegro.png",
    "site": "https://drakkkkon.github.io/Allegro/",
-   "blurb": "Музыкальная ритм-игра по классике для Android, iPad и Windows: более 600 произведений, сложность как в Pianista, ноты на сетке с нотами между клавишами, 4/6/11 клавиш и геймпад, портреты композиторов, звёзды, импорт своих MIDI и нот, звук концертного рояля. Обновляется из облака.",
+   "blurb": "Музыкальная ритм-игра по классике. В Allegro Personal 24.1 для Android доступны три сложности, три скорости, удержание длинных нот и передача музыкальных архивов из Hub по Wi-Fi.",
    "siteBlurb": "Ритм-игра по классике прямо в браузере.",
    "groups": {
     "android": "Приложение Android",
@@ -12340,8 +12340,52 @@ window.HUB ={
    },
    "versions": [
     {
+     "v": "24.1",
+     "name": "Allegro Personal · Музыка по Wi-Fi",
+     "date": "2026-12-21",
+     "group": "android",
+     "kind": "apk",
+     "file": "Allegro_Personal_v24.1_WiFi.apk",
+     "size": 344741486,
+     "sha256": "91701dcb21219cb63e4ee76e6db7e42f53ae49dd4b229a59534ad309aa0fdbd1",
+     "url": "https://drakkkkon.github.io/maymani/allegro.html?v=allegro241#android-main",
+     "flag": "Основная · ARM64",
+     "warn": "Кадры сняты в Godot на ПК. Передача проверена между Hub и игрой на одном компьютере. На телефоне по Wi-Fi ещё не проверяли.",
+     "items": [
+      "В Grand Piano появился раздел «Wi-Fi · Hub». В Hub 0.6.4 откройте «Телефон», сверьте отпечаток и введите код в Allegro.",
+      "Отправляйте ZIP с MP3 и OGG с компьютера. Можно приостановить передачу и продолжить её после обрыва.",
+      "Allegro проверяет SHA-256, распаковывает записи и пропускает дубликаты. Удаление из Hub нужно подтвердить на телефоне.",
+      "В музыкальной гостиной доступны поиск, повтор и воспроизведение импортированных записей.",
+      "С версии 24 доступны пять вариантов оформления поля, лёгкий режим графики, три сложности и три скорости. Длинные клавиши остаются на линии попадания при удержании."
+     ],
+     "shots": [
+      {
+       "src": "shots/allegro/24.1/Hold.jpg",
+       "cap": "Удержание длинной ноты · Godot на ПК"
+      },
+      {
+       "src": "shots/allegro/24.1/Music.jpg",
+       "cap": "Музыкальная гостиная и выбор оформления · Godot на ПК"
+      },
+      {
+       "src": "shots/allegro/24.1/Sync.jpg",
+       "cap": "Подключение к Hub по Wi-Fi · Godot на ПК"
+      },
+      {
+       "src": "shots/allegro/24.1/Library.jpg",
+       "cap": "Выбор сложности и скорости · Godot на ПК"
+      }
+     ],
+     "apkParts": [
+      "1VgksqnlEMU7JW1T8xrHHzUdP9VOluE4G",
+      "12VaiFWvw99AOiXQXugy8NhMJeD1_xCMd",
+      "1tnLMT8UhMzfKAAaI3ZOcXOFXE911HW8v",
+      "12FqDEIQtI_BjZgdgGAn-SdkIm7WXp3j2"
+     ]
+    },
+    {
      "v": "v23 Keys15",
-     "name": "Аллегро · основная сборка Android",
+     "name": "Аллегро · архивная сборка Android",
      "date": "2026-12-21",
      "group": "android",
      "kind": "apk",
@@ -12354,8 +12398,8 @@ window.HUB ={
      ],
      "size": 344674865,
      "sha256": "ece467c1494384d955516d02b18969656a20c988aa22710d5b6b9c50b718c8d1",
-     "url": "https://drakkkkon.github.io/maymani/allegro.html?v=keys15#android-main",
-     "flag": "Основная · ARM64",
+     "url": "https://drakkkkon.github.io/maymani/allegro.html?v=allegro241#android-keys15",
+     "flag": "Архив · ARM64",
      "warn": "Устанавливается отдельно от старой v23. Кадры сняты в Godot на компьютере с тестовой картой. Запуск на Android не проверен.",
      "items": [
       "Игровое поле из v15 перенесено в v23. На деревянной дорожке с перспективой появились белые и оранжевые клавиши.",
