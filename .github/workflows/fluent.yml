@@ -20,6 +20,9 @@ jobs:
         run: |
           Expand-Archive FluentSource.zip package
           cd package
+          $env:PYTHONPATH="$PWD\src"
+          python -m unittest -v test_sdk test_quality_gate
+          if ($LASTEXITCODE) {exit 1}
           Invoke-WebRequest https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip -OutFile runtime.zip
           Expand-Archive runtime.zip runtime
           python -m pip install --only-binary=:all: --target runtime PyQt5==5.15.11 PyQt5-Qt5==5.15.2 PyQt5-sip==12.20.2 Pillow==12.1.1 numpy==2.5.5 trimesh==5.2.5 cryptography==48.0.1 cffi==2.1.1 pycparser==3.12
@@ -46,6 +49,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: Fluent-Desktop-Windows-Screenshots
+          path: evidence
       - name: Build and publish installer
         env:
           GH_TOKEN: ${{ github.token }}
@@ -63,10 +70,9 @@ jobs:
           python build.py
           version=$(python -c 'import json;print(json.load(open("src/updates.json"))["version"])')
           mv "FluentDesktop-$version.exe" MasterInstaller.exe
-          gh release create "fluent-v$version" MasterInstaller.exe --target "$GITHUB_SHA" --title "Fluent Desktop $version" --notes "Windows x64 · Alpha" --prerelease
-          cp MasterInstaller.exe ../
+          python quality_gate.py --artifact MasterInstaller.exe --version "$version" --changelog CHANGELOG.md --screenshots ../evidence/*.png --output ../updates.json
+          gh release create "fluent-v$version" MasterInstaller.exe ../evidence/*.png --target "$GITHUB_SHA" --title "Fluent Desktop $version" --notes-file CHANGELOG.md --prerelease
           cd ..
-          python -c 'import hashlib,json,sys;json.dump(dict(version=sys.argv[1],sha256=hashlib.sha256(open("MasterInstaller.exe","rb").read()).hexdigest()),open("updates.json","w"))' "$version"
           git config user.name github-actions
           git config user.email github-actions[bot]@users.noreply.github.com
           git add updates.json
