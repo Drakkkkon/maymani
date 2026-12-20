@@ -1,7 +1,7 @@
 {
- "version": "0.3.0-alpha",
- "versionCode": 3,
- "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/klik/Klik_v0.3.0-alpha.apk",
- "sha256": "f226f3506318e95471ff9fe0ecf756fb5057fa6654f6ab8887c9a0d122bd060b",
- "notes": "Фигуры, Тьма, награды, реликвии, подарок дня, магазин престижа, темы и звуки."
+ "version": "0.4.0-alpha",
+ "versionCode": 4,
+ "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/klik/Klik_v0.4.0-alpha.apk",
+ "sha256": "cd1fd87822f22bb939367c803b23d90627bbbb06a5a5d034983cdf1e9fbbbd14",
+ "notes": "Страница «Мир»: школа забега, миры, самоцветы, питомцы, главы, гардероб шара; туман неизвестности."
 }
