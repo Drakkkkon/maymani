@@ -15,6 +15,39 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Apply 0.10.0 compatibility and data safety patch
+        shell: python
+        run: |
+          import zipfile, pathlib, json, ast
+          p=pathlib.Path('FluentSource.zip')
+          tmp=p.with_suffix('.tmp')
+          def replace(s,a,b):
+              assert s.count(a)==1, a
+              return s.replace(a,b)
+          with zipfile.ZipFile(p) as src, zipfile.ZipFile(tmp,'w',zipfile.ZIP_DEFLATED) as dst:
+              for entry in src.infolist():
+                  data=src.read(entry)
+                  if entry.filename in ('src/work.py','src/start.py','build.py','src/updates.json','src/engines.py'):
+                      s=data.decode('utf-8')
+                      if entry.filename=='src/engines.py':
+                          s=replace(s,"if p.suffix.lower() in ('.txt','.md','.csv','.json','.py'):","if p.suffix.lower() in ('.txt','.md','.csv','.json','.py','.log','.ini','.xml','.html','.yaml','.yml'):")
+                          s=replace(s,"f.read(32768).decode('utf8','replace').casefold()","f.read(262144).decode('utf8','replace').casefold()")
+                          s=replace(s,"dirs[:]=[d for d in dirs if not getattr(Path(root,d),'is_junction',lambda:False)()]","dirs[:]=[d for d in dirs if not Path(root,d).is_symlink() and not getattr(Path(root,d),'is_junction',lambda:False)()]")
+                          s=replace(s,"con.execute('delete from files where root=? and path not in (select path from seen)',(folder,))","if not skip:con.execute('delete from files where root=? and path not in (select path from seen)',(folder,))")
+                          s=replace(s,"def council(question,models,port,roles=None):","def council(question,models,port,roles=None):\n if not models or not question.strip():raise ValueError('Укажи модели и вопрос')")
+                      if entry.filename=='src/work.py':
+                          s=replace(s,"['.txt','.md','.csv','.json','.py']","['.txt','.md','.csv','.json','.py','.log','.ini','.xml','.html','.yaml','.yml']")
+                          s=replace(s,"f.read(32768).decode('utf8','replace')","f.read(262144).decode('utf8','replace')")
+                          s=replace(s,"time.strftime('%Y-%m-%d %H-%M-%S')+'.txt'","time.strftime('%Y-%m-%d %H-%M-%S')+'-'+str(time.time_ns())+'.txt'")
+                          s=replace(s,"if not (-85<=x<=105 and -37<=y<=77):","if not (-85<=x<=105 and -37<=y<=77 and n.strip()):")
+                          s=replace(s,"if not it:view.clear();return","if not it:view.clear();return\n   if not Path(it.data(256)[0]).is_file():\n    view.setText('Исходный кадр недоступен');return")
+                      s=s.replace('0.9.0','0.10.0').replace('(0,9,0)','(0,10,0)')
+                      if entry.filename.endswith('.py'):ast.parse(s)
+                      data=s.encode('utf-8')
+                  dst.writestr(entry,data)
+          tmp.replace(p)
+          with zipfile.ZipFile(p) as z:
+              assert json.loads(z.read('src/updates.json'))['version']=='0.10.0'
       - name: Check Windows runtime, mesh formats and TLS
         shell: pwsh
         run: |
@@ -43,6 +76,39 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Apply 0.10.0 compatibility and data safety patch
+        shell: python
+        run: |
+          import zipfile, pathlib, json, ast
+          p=pathlib.Path('FluentSource.zip')
+          tmp=p.with_suffix('.tmp')
+          def replace(s,a,b):
+              assert s.count(a)==1, a
+              return s.replace(a,b)
+          with zipfile.ZipFile(p) as src, zipfile.ZipFile(tmp,'w',zipfile.ZIP_DEFLATED) as dst:
+              for entry in src.infolist():
+                  data=src.read(entry)
+                  if entry.filename in ('src/work.py','src/start.py','build.py','src/updates.json','src/engines.py'):
+                      s=data.decode('utf-8')
+                      if entry.filename=='src/engines.py':
+                          s=replace(s,"if p.suffix.lower() in ('.txt','.md','.csv','.json','.py'):","if p.suffix.lower() in ('.txt','.md','.csv','.json','.py','.log','.ini','.xml','.html','.yaml','.yml'):")
+                          s=replace(s,"f.read(32768).decode('utf8','replace').casefold()","f.read(262144).decode('utf8','replace').casefold()")
+                          s=replace(s,"dirs[:]=[d for d in dirs if not getattr(Path(root,d),'is_junction',lambda:False)()]","dirs[:]=[d for d in dirs if not Path(root,d).is_symlink() and not getattr(Path(root,d),'is_junction',lambda:False)()]")
+                          s=replace(s,"con.execute('delete from files where root=? and path not in (select path from seen)',(folder,))","if not skip:con.execute('delete from files where root=? and path not in (select path from seen)',(folder,))")
+                          s=replace(s,"def council(question,models,port,roles=None):","def council(question,models,port,roles=None):\n if not models or not question.strip():raise ValueError('Укажи модели и вопрос')")
+                      if entry.filename=='src/work.py':
+                          s=replace(s,"['.txt','.md','.csv','.json','.py']","['.txt','.md','.csv','.json','.py','.log','.ini','.xml','.html','.yaml','.yml']")
+                          s=replace(s,"f.read(32768).decode('utf8','replace')","f.read(262144).decode('utf8','replace')")
+                          s=replace(s,"time.strftime('%Y-%m-%d %H-%M-%S')+'.txt'","time.strftime('%Y-%m-%d %H-%M-%S')+'-'+str(time.time_ns())+'.txt'")
+                          s=replace(s,"if not (-85<=x<=105 and -37<=y<=77):","if not (-85<=x<=105 and -37<=y<=77 and n.strip()):")
+                          s=replace(s,"if not it:view.clear();return","if not it:view.clear();return\n   if not Path(it.data(256)[0]).is_file():\n    view.setText('Исходный кадр недоступен');return")
+                      s=s.replace('0.9.0','0.10.0').replace('(0,9,0)','(0,10,0)')
+                      if entry.filename.endswith('.py'):ast.parse(s)
+                      data=s.encode('utf-8')
+                  dst.writestr(entry,data)
+          tmp.replace(p)
+          with zipfile.ZipFile(p) as z:
+              assert json.loads(z.read('src/updates.json'))['version']=='0.10.0'
       - name: Build and publish installer
         env:
           GH_TOKEN: ${{ github.token }}
