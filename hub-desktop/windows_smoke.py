@@ -17,6 +17,15 @@ with tempfile.TemporaryDirectory() as temp:
  assert len(w.apps)>=38
  w.go('Каталог');w.toggle_icons();QTest.qWait(100)
  assert w.grab().save(str(Path.cwd()/'Hub-Windows.png'))
+ w.go('Платформы');QTest.qWait(100)
+ assert w.platform_list.count()>0
+ w.platform_types.setCurrentText('iPad')
+ w.platform_projects.setCurrentIndex(w.platform_projects.findData('allegro'))
+ assert w.platform_list.count()>=9
+ w.search.setText('0.2.6')
+ assert w.platform_list.count()==1 and w.platform_list.item(0).data(Qt.UserRole)['parts']
+ w.search.clear();QTest.qWait(100)
+ assert w.grab().save(str(Path.cwd()/'Hub-Windows-Platforms.png'))
  # Diagnostics page of installed build: synthetic records, never actual user data.
  import hub_sdk as sdk
  record=sdk.report_error('iArchive','0.11.0','update_check',ValueError('QA PRIVATE PATH'),root=w.home)

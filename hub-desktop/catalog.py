@@ -60,3 +60,24 @@ def image_path(s):
 def display_shots(r):
  # Historical captures remain labelled as published by the owner; illustrations are not called real screenshots.
  return (r.get('shots') or [])[:2]
+
+def portable_releases(apps):
+ from urllib.parse import urlsplit
+ rows=[]
+ for a in apps:
+  if a.get('suite') or not a.get('page','').startswith(SITE):continue
+  for original in a.get('versions',[]):
+   variants=[original]
+   if isinstance(original.get('apk'),dict):
+    variants.append(dict(original['apk'],kind='apk'))
+   for r in variants:
+    file=r.get('file') or ''
+    k=r.get('kind')
+    if k=='exe' or r.get('group') in ('win','windows') or re.search(r'(?i)(?:^|[_. -])win(?:dows|32|64)?(?:[_. -]|$)|\.exe$',file):continue
+    platform=('Android' if k=='apk' or 'android' in file.lower() else 'iPad' if k=='ipad' or r.get('ipad') else 'Веб' if k=='web' else 'Исходники' if k=='proj' else 'Другие')
+    url=''
+    if not (r.get('missing') or r.get('private') or original.get('private')) and (r.get('path') or r.get('url')):
+     candidate=release_url(a,r)
+     if urlsplit(candidate).scheme=='https':url=candidate
+    rows.append(dict(app=a['name'],pid=a['id'],page=a['page'],platform=platform,date=original.get('date',''),version=original.get('v',''),title=original.get('name',''),changes=original.get('items') or [],file=file,url=url,parts=bool(r.get('ipaParts')),private=bool(r.get('private') or original.get('private'))))
+ return sorted(rows,key=lambda x:x['date'] or '',reverse=True)

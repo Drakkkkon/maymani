@@ -14,7 +14,7 @@ from assets import fetch
 import manager
 import discovery
 from import_ui import ImportDialog
-HUB_VERSION="0.6.0"
+HUB_VERSION="0.6.1"
 ROOT=Path(__file__).resolve().parent
 SUITE=ROOT/'suite'
 BASE=Path(os.getenv('LOCALAPPDATA',str(Path.home()/'.local/share')))
@@ -317,7 +317,7 @@ class Hub(Store):
   rail=QFrame();rail.setObjectName('rail');rail.setFixedWidth(190);r=QVBoxLayout(rail);r.setContentsMargins(13,22,13,14);r.setSpacing(7)
   logo=QLabel();logo.setPixmap(QIcon(str(ROOT/'icons'/'Hub.ico')).pixmap(38,38));r.addLayout(h(logo,v(label('Hub','brand'),label('Мои приложения','muted'),spacing=0)));r.addSpacing(23)
   self.nav={}
-  for n,k in [('Обзор','layout-dashboard'),('Каталог','grid-2x2'),('Игры','play-circle'),('Библиотека','layers'),('Обновления','refresh-cw'),('Уведомления','messages-square'),('Диагностика','list-checks'),('Настройки','settings')]:
+  for n,k in [('Обзор','layout-dashboard'),('Каталог','grid-2x2'),('Игры','play-circle'),('Библиотека','layers'),('Платформы','layers'),('Обновления','refresh-cw'),('Уведомления','messages-square'),('Диагностика','list-checks'),('Настройки','settings')]:
    b=button(n,lambda _,n=n:self.go(n),'nav',k,self.colors()['mute']);b.setMinimumHeight(42);r.addWidget(b);self.nav[n]=b
   r.addStretch();r.addWidget(label('Мои сайты  •  GitHub','muted'));r.addWidget(button('Открыть сайт',lambda:QDesktopServices.openUrl(QUrl(cat.SITE+'index.html')),'link'))
   rr.addWidget(rail)
@@ -378,16 +378,21 @@ class Hub(Store):
   if diag_changed and self.page=='Диагностика':self.render()
  def toggle(self):self.state['dark']=not self.state['dark'];self.save();self.shell()
  def go(self,p):self.page=p;self.query='';self.search.blockSignals(True);self.search.clear();self.search.blockSignals(False);self.render()
- def search_changed(self,t):self.query=t;self.category='Все';self.page='Каталог';self.render()
+ def search_changed(self,t):
+  if self.page=='Платформы':
+   self.query=t;self.platform_refresh();return
+  self.query=t;self.category='Все';self.page='Каталог';self.render()
  def header(self,l,t,desc='',action=None):
   l.addLayout(h(v(label(t,'title'),label(desc,'muted'),spacing=3),None,*([action] if action else [])))
  def render(self):
+  self.search.setPlaceholderText('Проект, версия или изменение' if self.page=='Платформы' else 'Поиск приложений и игр')
   for n,b in self.nav.items():
    b.setObjectName('selected' if n==self.page else 'nav');b.style().unpolish(b);b.style().polish(b)
   w=QWidget();l=QVBoxLayout(w);l.setContentsMargins(1,1,1,6);l.setSpacing(12);self.scroll.setWidget(w)
   if self.page=='Обзор':self.overview(l)
   elif self.page in ('Каталог','Игры'):self.catalog_page(l)
   elif self.page=='Библиотека':self.library(l)
+  elif self.page=='Платформы':self.platforms_page(l)
   elif self.page=='Обновления':self.updates(l)
   elif self.page=='Уведомления':self.inbox(l)
   elif self.page=='Диагностика':self.diagnostics_page(l)
@@ -472,6 +477,50 @@ class Hub(Store):
   lay=QVBoxLayout(dlg);lay.addWidget(sc);lay.addWidget(label(s.get('cap',''),'muted',True));dlg.exec()
  def open_updates(self,aid):
   self.selected=aid;self.release_idx=0;self.go('Обновления')
+ def platforms_page(self,l):
+  rows=cat.portable_releases(self.apps)
+  self.header(l,'Другие платформы','Все версии вне Windows из «Моё_Сайты»',button('Обновить',lambda:self.sync()))
+  types=QComboBox();types.addItems(['Все платформы']+sorted({r['platform'] for r in rows}))
+  projects=QComboBox();projects.setMaximumWidth(300);projects.addItem('Все проекты','')
+  for name,pid in sorted({(r['app'],r['pid']) for r in rows}):projects.addItem(name,pid)
+  types.setCurrentText(getattr(self,'mobile_type','Все платформы'))
+  projects.setCurrentIndex(max(0,projects.findData(getattr(self,'mobile_project',''))))
+  count=label('','muted')
+  l.addLayout(h(types,projects,None,count))
+  listing=QListWidget();listing.setObjectName('releaseList');listing.setMinimumWidth(310);listing.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+  self.platform_list=listing;self.platform_types=types;self.platform_projects=projects
+  title=label('','section',True);subtitle=label('','muted',True);name=label('','body',True)
+  notes=QTextBrowser();notes.setFrameShape(QFrame.NoFrame);notes.setStyleSheet('background:transparent;padding:4px;');notes.setMinimumHeight(135)
+  filename=label('','muted',True);filename.setTextInteractionFlags(Qt.TextSelectableByMouse)
+  selected={}
+  download=button('Скачать',lambda:QDesktopServices.openUrl(QUrl(selected['url'])),'primary')
+  site=button('Моё_Сайты',lambda:QDesktopServices.openUrl(QUrl(selected['page'])))
+  panel=frame(title,subtitle,name,label('Что изменилось','section'),(notes,1),filename,h(download,site,None),pad=19)
+  l.addLayout(h((listing,4),(panel,6)),1)
+  def select(idx):
+   if idx<0:return
+   r=listing.item(idx).data(Qt.UserRole);selected.clear();selected.update(r)
+   self.mobile_key=(r['pid'],r['version'],r['file'])
+   title.setText(r['app']+'  ·  '+r['version']);subtitle.setText(r['platform']+'   /   '+(r['date'] or 'Дата не указана'))
+   name.setText(r['title']);notes.setPlainText('\n\n'.join('•  '+str(s) for s in r['changes']) or 'Для этой версии журнал не опубликован.')
+   filename.setText(r['file'] or '');download.setEnabled(bool(r['url']))
+   download.setText(('Скачать по частям' if r['parts'] else 'Скачать') if r['url'] else ('Закрытый архив' if r['private'] else 'Нет файла'))
+  def refresh(*_):
+   self.mobile_type=types.currentText();self.mobile_project=projects.currentData()
+   listing.blockSignals(True);listing.clear();idx=0;ids=set()
+   for r in rows:
+    if types.currentIndex() and self.mobile_type!=r['platform']:continue
+    if self.mobile_project and self.mobile_project!=r['pid']:continue
+    if self.query.strip().casefold() not in ' '.join(map(str,[r['app'],r['version'],r['title'],r['file'],*r['changes']])).casefold():continue
+    if (r['pid'],r['version'],r['file'])==getattr(self,'mobile_key',None):idx=listing.count()
+    ext=Path(r['file']).suffix[1:].upper()
+    item=QListWidgetItem(r['app']+'  ·  '+r['version']+'\n'+'   '.join(filter(None,[r['platform'],ext,r['date']])))
+    item.setToolTip(r['file'] or r['title']);item.setData(Qt.UserRole,r);listing.addItem(item);ids.add(r['pid'])
+   listing.blockSignals(False);panel.setVisible(bool(ids))
+   count.setText(f'Проектов {len(ids)}   ·   Версий {listing.count()}' if ids else 'По этим фильтрам ничего нет')
+   if ids:listing.setCurrentRow(idx)
+  types.currentIndexChanged.connect(refresh);projects.currentIndexChanged.connect(refresh);listing.currentRowChanged.connect(select)
+  self.platform_refresh=refresh;refresh()
  def updates(self,l):
   waiting=sum(self.has_update(a) for a in self.apps)
   self.header(l,'Обновления',f'Доступно обновлений: {waiting} · история всех {len(self.apps)} проектов',button('Обновить каталог',self.sync,'button','refresh-cw',self.colors()['mute']))
