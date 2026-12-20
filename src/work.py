@@ -12,7 +12,7 @@ def pix(im):
  buf=io.BytesIO();im.save(buf,'PNG');p=QPixmap();p.loadFromData(buf.getvalue());return p
 class Window(QWidget):
  def __init__(self,name):
-  super().__init__();self.resize(1130,740);self.setWindowTitle(name+'   •   0.7.0 α')
+  super().__init__();self.resize(1130,740);self.setWindowTitle(name+'   •   0.8.0 α')
   self.home=Path(os.getenv('LOCALAPPDATA',str(Path.home())))/'FluentData'/name;self.home.mkdir(parents=True,exist_ok=True)
   self.pool=ThreadPoolExecutor(1);self.settings=QSettings('FluentDesktop',name)
   light=name in ['iDevices','iTester','iArchive']
@@ -133,6 +133,8 @@ class Window(QWidget):
    if src and QMessageBox.question(self,'Копировать с подпапками?',src+' → '+dest)==QMessageBox.Yes:self.job(lambda:copy_tree(src,dest),log.appendPlainText)
   self.btn('Передать папку',tree,self.row())
   self.btn("Обнаружение в LAN",lambda:features.PeerDialog(self).exec(),self.row())
+  import secure
+  tls=self.row();self.btn("Отправить по TLS",lambda:secure.share(self,log),tls,True);self.btn("Получить по коду",lambda:secure.pickup(self,log),tls)
   fav=self.home/'destinations.json';places=json.loads(fav.read_text('utf8')) if fav.exists() else []
   tools=self.row();combo=QComboBox();tools.addWidget(combo,1);combo.addItems(places);combo.activated[str].connect(target.setText)
   def pin(add):
@@ -184,6 +186,8 @@ class Window(QWidget):
      if hasattr(self,'src'):render()
   self.btn('Сохранить настройки',lambda:preset(True),controls);self.btn('Загрузить настройки',lambda:preset(False),controls)
   self.btn("3D • OpenGL",lambda:features.preview(self),controls,True)
+  import importer
+  self.btn("Импорт модели • OBJ, STL, PLY, GLB",lambda:importer.browse(self),self.row())
  def iDirector(self):
   path=self.home/'story.json';shots=json.loads(path.read_text('utf8')) if path.exists() else []
   board=QListWidget();board.setIconSize(QSize(128,80));board.setDragDropMode(QAbstractItemView.InternalMove)
