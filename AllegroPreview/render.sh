@@ -10,9 +10,8 @@ cp Info.plist *.jpg *.png Allegro.app/
 xcrun --sdk iphonesimulator clang -isysroot "$sdk" -target "$(uname -m)-apple-ios15.0-simulator" -fobjc-arc -Wno-deprecated-declarations -framework UIKit -framework Foundation -framework QuartzCore -framework CoreGraphics main.m -o Allegro.app/Allegro
 codesign --force --sign - Allegro.app
 xcrun simctl boot "$udid" || true
-xcrun simctl bootstatus "$udid" -b
-xcrun simctl install "$udid" Allegro.app
-xcrun simctl launch "$udid" kz.allegro.preview --capture
+for i in {1..60}; do if xcrun simctl install "$udid" Allegro.app; then break; fi; sleep 3; done
+for i in {1..20}; do if xcrun simctl launch "$udid" kz.allegro.preview --capture; then break; fi; sleep 3; done
 docs="$(xcrun simctl get_app_container "$udid" kz.allegro.preview data)/Documents"
 for i in {1..60}; do if test -f "$docs/ready"; then break; fi; sleep 1; done
 ls -lh "$docs"
