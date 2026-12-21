@@ -1,0 +1,25 @@
+name: Windows ARMv7 Button
+on:
+  push:
+    branches: [classic-win-armv7-test]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: Button
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install ziglang==0.13.0
+      - run: python -X utf8 Button/build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ButtonWin
+          path: ButtonWin.ipa
+          if-no-files-found: error
