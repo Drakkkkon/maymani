@@ -24,20 +24,20 @@ class Studio:Form {
  Button btn(Control p,string s,int x,int y,int w,int h,Color b,Color f,Action click){
  Button a=new Button();a.Text=s;a.SetBounds(x,y,w,h);a.FlatStyle=FlatStyle.Flat;a.FlatAppearance.BorderSize=0;a.BackColor=b;a.ForeColor=f;a.Font=ft(15,true);a.Cursor=Cursors.Hand;a.Click+=(o,e)=>click();p.Controls.Add(a);return a;}
  Studio(){
- Text="Classic Studio   /   UIKit Gallery";ClientSize=new Size(1090,690);AutoScaleMode=AutoScaleMode.None;FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;BackColor=bg;
+ Text="Classic Studio   /   UIKit Gallery";ClientSize=new Size(1010,690);AutoScaleMode=AutoScaleMode.None;FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;BackColor=bg;
  Directory.CreateDirectory(root);ipa=Path.Combine(root,"UIKitGallery_1.1.ipa");
  using(var sr=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("builder"),Encoding.UTF8))source=sr.ReadToEnd();
- var side=box(this,0,0,224,690,navy);
+ var side=box(this,0,0,204,690,navy);
  var mark=box(side,21,28,39,39,blue);txt(mark,"</>",3,0,36,39,17,white,true,"Consolas");
- txt(side,"Classic Studio",70,25,151,42,19,white,true);
+ txt(side,"Classic Studio",66,25,137,42,18,white,true);
  txt(side,"ПРОЕКТ",24,116,170,21,12,C("9BAEC9"),true);
  string[] names={"Обзор","Исходный код","Журнал сборки"};
- for(int i=0;i<3;i++){int j=i;tabs[i]=btn(side,"    "+names[i],12,151+i*51,200,45,navy,white,()=>show(j));tabs[i].TextAlign=ContentAlignment.MiddleLeft;}
+ for(int i=0;i<3;i++){int j=i;tabs[i]=btn(side,"    "+names[i],12,151+i*51,180,45,navy,white,()=>show(j));tabs[i].TextAlign=ContentAlignment.MiddleLeft;}
  box(side,22,584,180,1,C("344662"));txt(side,"Windows  •  x64",23,604,180,26,14,white,true);txt(side,"Версия 0.1.0",23,633,175,22,13,C("ABBBD3"));
- txt(this,"ПРОЕКТЫ    /    iPad 2010",258,24,500,25,13,muted,true);
- txt(this,"Галерея UIKit",256,50,510,53,33,ink,true);
- build=btn(this,"Собрать IPA",881,43,175,46,blue,white,async()=>await compile());
- body.SetBounds(224,118,866,572);Controls.Add(body);
+ txt(this,"ПРОЕКТЫ    /    iPad 2010",238,24,500,25,13,muted,true);
+ txt(this,"Галерея UIKit",236,50,510,53,33,ink,true);
+ build=btn(this,"Собрать IPA",811,43,175,46,blue,white,async()=>await compile());
+ body.SetBounds(204,118,806,572);Controls.Add(body);
  if(File.Exists(ipa)&&hash(ipa)==expected){ok=true;result="Проверенная сборка";}
  show(0);}
  const string expected="90a69c0d6ea8a1c0a606fa0df41d453f8a3c71d65d6e713044047e0e5b36521d";
@@ -45,22 +45,22 @@ class Studio:Form {
  void show(int n){current=n;while(body.Controls.Count>0)body.Controls[0].Dispose();
  for(int i=0;i<3;i++){tabs[i].BackColor=n==i?C("30476B"):navy;tabs[i].ForeColor=n==i?white:C("C4D1E6");}
  if(n!=0){
- var p=box(body,34,4,798,532,white);
+ var p=box(body,34,4,748,532,white);
  txt(p,n==1?"app.c    /    Только чтение":"Вывод компилятора",20,12,560,38,18,ink,true);
- var r=new RichTextBox();r.SetBounds(19,65,760,448);r.BorderStyle=BorderStyle.None;r.Font=ft(15,false,"Consolas");r.BackColor=white;r.ForeColor=ink;r.ReadOnly=true;r.WordWrap=n==2;r.DetectUrls=false;
- r.Text=n==1?source.Split(new string[]{"'''"},StringSplitOptions.None)[1]:(log==""?"Здесь появится вывод сборки.":log);p.Controls.Add(r);return;}
- var hero=box(body,34,4,798,180,white);
+ var r=new TextBox();r.Multiline=true;r.ScrollBars=ScrollBars.Both;r.SetBounds(19,65,710,448);r.BorderStyle=BorderStyle.None;r.Font=ft(15,false,"Consolas");r.BackColor=white;r.ForeColor=ink;r.ReadOnly=true;r.WordWrap=n==2;
+ r.Text=n==1?source.Split(new string[]{"'''"},StringSplitOptions.None)[1]:(log==""?"Здесь появится вывод сборки.":log);r.Text=r.Text.Replace("\r","").Replace("\n","\r\n");p.Controls.Add(r);return;}
+ var hero=box(body,34,4,748,180,white);
  Color green=ok?C("08775C"):blue;
  box(hero,0,0,5,180,green);txt(hero,"ПОСЛЕДНЯЯ СБОРКА",26,16,400,24,12,muted,true);
  txt(hero,result,24,43,575,39,25,green,true);
  txt(hero,ok?"UIKitGallery_1.1.ipa    •    "+new FileInfo(ipa).Length.ToString("N0")+" байт":"Для сборки нужны Python и ziglang 0.13.0",26,87,600,30,16,ink);
  txt(hero,ok?"SHA-256 совпадает с версией, проверенной на iPad":"Подробности доступны в журнале сборки",26,131,720,27,14,muted);
- btn(hero,"Открыть папку",603,63,169,43,C("E6EFFD"),blue,()=>Process.Start("explorer.exe",root));
+ btn(hero,"Открыть папку",553,63,169,43,C("E6EFFD"),blue,()=>Process.Start("explorer.exe",root));
  string[] k={"Устройство","Система","Архитектура","Время сборки"},v={"iPad 1","iOS 5.1.1","ARMv7",duration};
- for(int i=0;i<4;i++){var card=box(body,34+203*i,201,189,88,white);txt(card,k[i],16,9,166,23,14,muted);txt(card,v[i],15,33,171,42,21,ink,true);}
- var table=box(body,34,306,798,230,white);txt(table,"Состав проекта",21,12,520,35,19,ink,true);
+ for(int i=0;i<4;i++){var card=box(body,34+190*i,201,178,88,white);txt(card,k[i],16,9,166,23,14,muted);txt(card,v[i],15,33,171,42,21,ink,true);}
+ var table=box(body,34,306,748,230,white);txt(table,"Состав проекта",21,12,520,35,19,ink,true);
  string[] files={"app.c","Info.plist","UIKit.framework","UIKitGallery_1.1.ipa"},info={"Интерфейс и обработчики событий","Параметры приложения","Системная библиотека на iPad","Установочный пакет"};
- for(int i=0;i<4;i++){int y=55+i*42;box(table,22,y,754,1,bg);txt(table,files[i],22,y,245,40,15,ink,true,"Consolas");txt(table,info[i],276,y,365,40,14,muted);txt(table,i==3?(ok?"Проверен":"—"):i==2?"iOS":"Исходник",660,y,123,40,14,i==3?green:muted,true);}
+ for(int i=0;i<4;i++){int y=55+i*42;box(table,22,y,704,1,bg);txt(table,files[i],22,y,245,40,15,ink,true,"Consolas");txt(table,info[i],276,y,365,40,14,muted);txt(table,i==3?(ok?"Проверен":"—"):i==2?"iOS":"Исходник",636,y,105,40,14,i==3?green:muted,true);}
  }
  async Task compile(){
  if(busy)return;busy=true;build.Enabled=false;ok=false;result="Идёт сборка…";log="";show(0);
