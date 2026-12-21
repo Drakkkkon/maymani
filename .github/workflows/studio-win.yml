@@ -20,7 +20,7 @@ jobs:
       - run: python -m pip install ziglang==0.13.0
       - shell: pwsh
         run: |
-          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /codepage:65001 /resource:Button/build.py,builder /out:ClassicStudio.exe Button/Studio.cs
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /codepage:65001 /resource:Button\build.py,builder /out:ClassicStudio.exe .\Button\Studio.cs
           if ($LASTEXITCODE) { exit 1 }
           $p=Start-Process .\ClassicStudio.exe -ArgumentList '--capture' -Wait -PassThru
           if ($p.ExitCode) { Get-Content failure.txt; exit 1 }
