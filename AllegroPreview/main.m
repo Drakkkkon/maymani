@@ -49,160 +49,138 @@ static void pill(NSString *s,int x,int y,int w,int h,int type){
 }
 static void tag(NSString*s,int x,int y,int w){tx(s,x,y,w,23,12,RED,1,LEFT);}
 static void meter(int x,int y,int w,int n){box(R(x,y,w,8),0xd8ccb6,4);grad(R(x,y,w*n/100,8),0x528c80,TEAL,4);}
-static void segments(NSArray *s,int x,int y,int w,int k){
- int u=w/(int)s.count;for(int i=0;i<s.count;i++)pill(s[i],x+i*u,y,u-4,44,i==k?1:0);
-}
-static void head(NSString *title,NSString *sub){
- grad(R(0,0,1024,768),0xf7efdd,0xe7d9bc,0);
- CGContextRef c=UIGraphicsGetCurrentContext();CGContextSetAlpha(c,.032);
- for(int i=0;i<768;i+=3)box(R(0,i,1024,1),0x8d724e,0);
- for(int i=0;i<1024;i+=4)box(R(i,0,1,768),WHITE,0);CGContextSetAlpha(c,1);
- grad(R(0,0,1024,76),0x284f4c,0x0a2829,0);
- for(int j=6;j<1024;j+=8)box(R(j,69,4,1),0xb69765,0);
- box(R(0,76,1024,2),0xc6a064,0);
- tx(@"Allegro",28,1,143,64,38,GOLD,3,LEFT);box(R(174,16,1,36),0x618079,0);
- tx(title,198,1,485,65,30,WHITE,2,LEFT);tx(sub,678,2,318,62,15,GOLD,1,RIGHT);
-}
-static void foot(int k){
- grad(R(0,694,1024,74),0x264746,0x0d292a,0);box(R(0,693,1024,2),0xb88c51,0);
- NSArray *names=@[@"Произведения",@"Кампании",@"Гостиная",@"Студия",@"Режимы",@"Профиль",@"Настройки"];
- NSArray *icons=@[@"♫",@"⚑",@"♬",@"✎",@"♜",@"★",@"⚙"];
- for(int i=0;i<7;i++){int x=1+i*146;if(i==k){grad(R(x,696,146,72),0x0d2829,0x1b3737,0);box(R(x+9,695,128,3),GOLD,1);}
- int hue=i==k?GOLD:0xd1d9cd;tx(icons[i],x,697,146,38,25,hue,0,MID);tx(names[i],x,733,146,26,13,hue,1,MID);}
-}
-static void song(int x,int y,int w,NSString *n,NSString *sub,NSString *tail,BOOL on){
- if(on)grad(R(x,y,w,64),0x33675f,0x174240,5);else line(x,y+63,w);
- tx(n,x+17,y+5,w-115,30,19,on?WHITE:INK,1,LEFT);tx(sub,x+17,y+34,w-65,22,14,on?0xc4d9d2:SUB,0,LEFT);
- tx(tail,x+w-100,y,82,64,17,on?GOLD:RED,1,RIGHT);
-}
-static void library(void){
- head(@"Произведения",@"228 пьес    /    32 композитора");
- card(24,99,533,568);pill(@"Поиск по названию",42,117,320,44,0);pill(@"♥   Избранное",374,117,165,44,0);
- NSArray *p=@[@"bach",@"beethoven",@"chopin",@"mozart",@"vivaldi",@"debussy"];
- NSArray *n=@[@"Бах",@"Бетховен",@"Шопен",@"Моцарт",@"Вивальди",@"Дебюсси"];
- for(int i=0;i<6;i++){int x=49+84*i;portrait(p[i],x+3,184,56);tx(n[i],x-10,248,84,23,13,i==2?RED:SUB,1,MID);}
- box(R(216,275,70,3),RED,1);
- NSArray *titles=@[@"Ноктюрн № 2",@"Революционный этюд",@"Этюд на чёрных клавишах",@"Фантазия-экспромт",@"Вальс до-диез минор"];
- NSArray *op=@[@"Op. 9 № 2    ·    Ми-бемоль мажор",@"Op. 10 № 12    ·    До минор",@"Op. 10 № 5    ·    Соль-бемоль мажор",@"Op. 66    ·    До-диез минор",@"Op. 64 № 2    ·    До-диез минор"];
- for(int i=0;i<5;i++)song(39,296+i*69,503,titles[i],op[i],(@[@"★★★",@"★★☆",@"★☆☆",@"☆☆☆",@"★★☆"])[i],i==0);
- card(578,99,422,568);portrait(@"chopin",740,128,98);
- tx(@"Фредерик Шопен",596,242,386,32,21,SUB,3,MID);tx(@"Ноктюрн № 2",595,275,388,48,37,INK,2,MID);
- line(608,339,362);tag(@"СЛОЖНОСТЬ",606,355,300);segments(@[@"Лайт",@"Нормал",@"Техника"],606,385,370,1);
- tag(@"СКОРОСТЬ",606,444,320);segments(@[@"Медленно",@"Обычно",@"Быстро"],606,473,370,1);
- pill(@"▶   Слушать",606,533,171,44,0);pill(@"Практика",788,533,184,44,0);pill(@"Играть",606,594,366,51,2);foot(0);
-}
-static void lounge(void){
- head(@"Музыкальная гостиная",@"Grand Piano    /    178 записей");
- card(24,100,405,566);grad(R(40,116,373,268),0x28544e,0x0d292a,8);
- for(int i=0;i<5;i++)box(R(56,187+i*11,340,1),0x48675b,0);
- portrait(@"bach",164,142,124);tx(@"Менуэт",50,284,353,44,34,WHITE,2,MID);tx(@"И. С. Бах    ·    BWV Anh. 114",56,329,341,31,18,GOLD,3,MID);
- meter(57,422,338,34);box(R(164,417,18,18),TEAL,9);tx(@"0:26",57,436,77,24,13,SUB,1,LEFT);tx(@"1:16",325,436,70,24,13,SUB,1,RIGHT);
- pill(@"◀◀",65,477,77,53,0);pill(@"Ⅱ   Пауза",154,477,143,53,1);pill(@"▶▶",310,477,77,53,0);
- pill(@"Повтор",48,565,151,49,0);pill(@"Wi-Fi  ·  Hub",211,565,194,49,2);
- tx(@"На устройстве   ·   MP3 и OGG",45,623,365,26,14,SUB,0,MID);
- card(450,100,550,566);tag(@"ИГРОВОЕ ПОЛЕ",474,119,250);
- NSArray *types=@[@"Орех",@"Ноктюрн",@"Мрамор",@"Малахит",@"Бордо"];int cols[]={0x80543a,0x2d4562,0xb1a68e,0x1f5c4e,0x802c3f};
- for(int i=0;i<5;i++){int x=474+i*102;grad(R(x,153,92,52),cols[i],0x172023,6);if(!i)rim(R(x-2,151,96,56),RED,8);tx(types[i],x,154,92,50,14,WHITE,1,MID);}
- tx(@"Лёгкая графика",474,218,300,42,18,INK,1,LEFT);pill(@"Вкл.",881,218,91,42,1);line(472,276,506);
- tx(@"Сейчас в очереди",474,291,340,40,26,INK,2,LEFT);tx(@"Все записи  ›",818,291,153,40,15,RED,1,RIGHT);
- NSArray *songs=@[@"Менуэт",@"Турецкий марш",@"Времена года. Весна",@"Лунная соната",@"Лунный свет"];
- for(int i=0;i<5;i++)song(466,334+i*64,518,songs[i],(@[@"Иоганн Себастьян Бах",@"Вольфганг Амадей Моцарт",@"Антонио Вивальди",@"Людвиг ван Бетховен",@"Клод Дебюсси"])[i],(@[@"Ⅱ",@"2:41",@"3:12",@"5:58",@"4:37"])[i],i==0);foot(2);
-}
-static void wifi(void){
- head(@"Передача музыки",@"‹    Музыкальная гостиная");
- card(35,113,954,549);tag(@"ПОДКЛЮЧЕНИЕ К HUB",69,143,390);
- tx(@"Музыка с компьютера",68,173,540,56,38,INK,2,LEFT);
- NSArray *a=@[@"Откройте Hub на компьютере",@"Сверьте отпечаток на экранах",@"Введите код из Hub"];
- NSArray *b=@[@"В разделе «Телефон» нажмите «Найти устройства».",@"Оба устройства должны быть в одной сети Wi-Fi.",@"Подтвердите подключение на iPad."];
- for(int i=0;i<3;i++){int y=260+i*94;box(R(69,y+5,42,42),TEAL,21);tx([@(i+1) stringValue],69,y+5,42,42,20,GOLD,1,MID);tx(a[i],127,y,416,28,18,INK,1,LEFT);tx(b[i],127,y+28,419,27,15,SUB,0,LEFT);}
- grad(R(559,148,394,388),0x27544e,0x0a2828,12);rim(R(567,156,378,372),0x947c50,9);
- tx(@"Код подключения",578,183,356,40,28,WHITE,2,MID);tx(@"Пример    ·    A6D2  14BF  920C",581,231,350,30,16,GOLD,0,MID);
- for(int i=0;i<6;i++){int x=597+i*52+(i>2?12:0);box(R(x,286,44,63),PAPER,6);tx([@"482716" substringWithRange:NSMakeRange(i,1)],x,286,44,63,32,INK,1,MID);}
- pill(@"Подключить",598,382,315,52,3);tx(@"Забыть компьютер",592,454,327,36,16,WHITE,1,MID);
- line(69,565,880);tx(@"Поддерживаются ZIP-архивы с музыкой MP3 и OGG.",69,582,815,42,17,SUB,0,LEFT);foot(2);
-}
-static void pageTitle(NSString *title,NSString *sub,NSString *kicker){
- tag(kicker,52,130,510);tx(title,51,157,541,55,38,INK,2,LEFT);tx(sub,53,212,544,33,17,SUB,0,LEFT);
-}
-static void heading(NSString*s,int x,int y,int w){tx(s,x,y,w,42,27,INK,2,LEFT);}
-static void row(NSString*t,NSString*value,int x,int y,int w){
- tx(t,x,y,w*.62,52,17,INK,1,LEFT);tx(value,x+w*.62,y,w*.38,52,16,TEAL,1,RIGHT);line(x,y+52,w);
-}
-static NSString*num(int i){return [NSString stringWithFormat:@"%02d",i];}
-static void campaign(void){
- head(@"Кампании",@"Барокко    /    50 этапов");card(24,100,976,566);
- pageTitle(@"От менуэта до фуги",@"Глава II    ·    Бах и его современники",@"КАМПАНИЯ    /    12 ИЗ 50");
- segments(@[@"Лайт",@"Нормал",@"Техника"],597,149,380,1);meter(52,261,915,24);
- for(int j=0;j<20;j++){int x=52+(j%10)*92,y=296+(j/10)*88;int state=j<12?1:j==12?2:0;
- grad(R(x,y,79,73),state==1?0x37665e:state?0xb35342:0xeee5d1,state==1?0x143d39:state?0x802e24:0xddd0b9,7);
- tx(num(j+1),x,y+4,79,39,25,state?WHITE:SUB,4,MID);tx(j<12?(j%3?@"★★★":@"★★☆"):j==12?@"Играть":@"—",x,y+39,79,25,14,state?GOLD:SUB,1,MID);}
- line(52,489,915);portrait(@"vivaldi",62,519,91);
- tx(@"13    ·    Времена года. Весна",180,515,552,49,29,INK,2,LEFT);tx(@"Антонио Вивальди    /    Сыграйте с точностью от 80 %",181,565,525,32,17,SUB,0,LEFT);
- pill(@"Начать этап",751,535,215,54,2);foot(1);
-}
-static void waves(int x,int y,int w,int height,int count){
- for(int i=0;i<count;i++){int u=i*w/count,hh=height*(.15+.52*fabs(sin(i*.24))+.25*cos(i*.83));hh=MAX(4,hh);
- box(R(x+u,y+(height-hh)/2,MAX(2,w/count-2),hh),i<count*.23||i>count*.76?0x68807b:GOLD,2);}
-}
-static void practice(void){
- head(@"Практика фрагмента",@"Шопен    /    Ноктюрн № 2");card(24,100,976,566);
- tag(@"ФРАГМЕНТ   A — B",55,125,360);heading(@"Повтор сложного места",54,149,555);pill(@"Слушать",776,130,192,50,0);
- grad(R(54,216,914,167),0x234f4a,0x112e30,9);waves(74,246,874,101,145);
- for(int i=0;i<2;i++){int x=i?738:275;box(R(x,221,3,155),GOLD,1);pill(i?@"B":@"A",x-20,217,44,34,3);}
- tx(@"0:00",75,348,156,26,14,WHITE,1,LEFT);tx(@"4:20",778,348,165,26,14,WHITE,1,RIGHT);
- tag(@"НАЧАЛО",56,410,270);tag(@"КОНЕЦ",516,410,270);
- for(int i=0;i<2;i++){int x=55+460*i;pill(@"−",x,441,61,48,0);tx(i?@"3:18":@"1:00",x+68,440,274,49,30,INK,2,MID);pill(@"+",x+356,441,61,48,0);}
- tag(@"СКОРОСТЬ",55,511,400);segments(@[@"Медленно",@"Обычно",@"Быстро"],55,548,421,0);pill(@"Повторять по кругу   ✓",516,547,430,45,1);pill(@"Начать практику",516,603,430,45,2);foot(0);
-}
+static NSArray *names(void){return @[@"01-Library",@"02-Lounge",@"03-Hub",@"04-Campaign",@"05-Practice",@"06-Stage",@"07-Result",@"08-Modes",@"09-Editor",@"10-Midi",@"11-Settings",@"12-Profile",@"13-Studio",@"14-Shop",@"15-Saves",@"16-Player",@"17-Search",@"18-Import",@"19-Controls",@"20-Timeline",@"21-Quiz",@"22-Marathon",@"23-Concert",@"24-Transfer",@"25-Pause"];}
+static BOOL upper;
 static void stage(int result){
  [[UIImage imageNamed:@"field.jpg"] drawInRect:R(0,0,1024,768)];
  if(!result){
- tx(@"Ноктюрн № 2",26,22,330,42,28,WHITE,2,LEFT);tx(@"Ф. Шопен    /    Нормал",26,63,330,28,16,GOLD,0,LEFT);
+ tx(@"Ноктюрн № 2",upper?99:26,22,330,42,28,WHITE,2,LEFT);tx(@"Ф. Шопен    /    Нормал",upper?99:26,63,330,28,16,GOLD,0,LEFT);
  tx(@"★  ★  ★  ☆  ☆",323,15,378,45,26,GOLD,0,MID);meter(351,70,322,62);
- tx(@"048 720",707,20,205,52,34,WHITE,4,RIGHT);pill(@"Ⅱ",933,22,61,52,4);
+ tx(@"048 720",707,20,205,52,34,WHITE,4,RIGHT);
  int ys[]={248,293,347,400,461,523,589,660};int lanes[]={2,6,3,8,4,2,6,4};
  for(int i=0;i<8;i++){CGFloat u=(ys[i]-220)/452.;CGFloat w=20+70*u,x=512+(lanes[i]-5)*w;
  if(i==7){grad(R(x-w*.28,498,w*.56,163),0xd87e32,0xffe7ab,8);}
  [[UIImage imageNamed:i==7?@"note_orange.png":@"note_white.png"] drawInRect:R(x-w/2,ys[i]-w*.15,w,w*.30)];}
  tx(@"Идеально",337,405,350,48,33,WHITE,3,MID);tx(@"64",346,446,332,65,48,GOLD,4,MID);
  for(int i=0;i<11;i++)grad(R(4+92.5*i,687,90.5,80),i==4?0xffc574:0xfffbec,i==4?0xcd631f:0xc7bca8,4);
- }else{
- CGContextRef c=UIGraphicsGetCurrentContext();CGContextSetAlpha(c,.55);box(R(0,0,1024,768),0x081c1a,0);CGContextSetAlpha(c,1);
- card(185,75,654,614);rim(R(194,84,636,596),0xb59a67,7);tx(@"ФРЕДЕРИК ШОПЕН",216,111,592,30,14,RED,1,MID);
- tx(@"Ноктюрн № 2",216,153,592,61,44,INK,2,MID);tx(@"★   ★   ★   ★   ☆",225,227,574,50,31,0xb1782b,0,MID);
- tx(@"048 720",210,282,604,73,54,TEAL,4,MID);tx(@"Новый рекорд    ·    точность 96,4 %",207,351,610,35,18,RED,1,MID);
- row(@"Идеально    /    Отлично",@"267    /    24",242,407,540);row(@"Удержания    /    Промахи",@"38    /    4",242,461,540);row(@"Лучшее комбо",@"64",242,515,540);
- pill(@"В библиотеку",241,598,252,53,0);pill(@"Ещё раз",516,598,264,53,2);
  }}
-static void modes(void){
- head(@"Режимы",@"Выберите занятие");
- NSArray *title=@[@"Кампании",@"Марафон",@"Практика",@"Концерт-попурри",@"Угадай произведение",@"Запись с пианино",@"Лента эпох",@"Лавка"];
- NSArray *sub=@[@"50 этапов в каждой кампании",@"Серия пьес до 30 промахов",@"Повтор любого фрагмента",@"Пять пьес без перерыва",@"Десять вопросов на слух",@"Создание карты с MIDI-клавиатуры",@"История музыки в портретах",@"Темы, инструменты и оформление"];
- for(int i=0;i<8;i++){
- int x=25+(i%2)*498,y=101+(i/2)*144;card(x,y,475,125);
- portrait((@[@"bach",@"beethoven",@"chopin",@"mozart",@"vivaldi",@"liszt",@"debussy",@"tchaikovsky"])[i],x+23,y+26,72);
- tx(title[i],x+120,y+20,314,45,26,INK,2,LEFT);tx(sub[i],x+121,y+67,310,32,15,SUB,0,LEFT);tx(@"›",x+433,y+30,30,55,29,RED,1,MID);
- }foot(4);
+#define C color
+#define BLUE 0x254569
+#define DARK 0x242e3e
+#define GREY 0x64728a
+
+static UIImage *skin(int w,int h,int style){
+ UIGraphicsBeginImageContextWithOptions(CGSizeMake(w,h),NO,1);
+ if(style==4){
+ grad(R(0,0,w,h),0xa6bbcf,0x496685,0);box(R(0,0,w,1),0xcddbfa,0);box(R(0,h-1,w,1),0x233e61,0);
+ }else if(style==5||style==6){
+ box(R(0,0,w,h),style==5?0xc7ced7:0x525f6c,0);
+ CGContextRef c=UIGraphicsGetCurrentContext();
+ for(int i=0;i<w;i++){CGContextSetAlpha(c,i%4==0?.08:.035);box(R(i,0,1,h),i%3?0xffffff:0x0,0);}
+ for(int i=0;i<h;i++){CGContextSetAlpha(c,i%3==1?.062:.02);box(R(0,i,w,1),i%2?0x0:0xffffff,0);}
+ CGContextSetAlpha(c,1);
+ }else{
+ int top[]={0xfefefe,0x85baff,0x9cb4cc,0x596c82},low[]={0xb6c1d0,0x0361da,0x375577,0x27394c};
+ grad(R(1,1,w-2,h-2),top[style],low[style],8);
+ CGContextRef ctx=UIGraphicsGetCurrentContext();CGContextSaveGState(ctx);
+ [[UIBezierPath bezierPathWithRoundedRect:R(2,2,w-4,h-4) cornerRadius:7] addClip];CGContextSetAlpha(ctx,.24);box(R(1,1,w-2,h/2-1),0xffffff,0);CGContextRestoreGState(ctx);
+ rim(R(1,1,w-2,h-2),style?0x2b456a:0x80899a,8);
+ }
+ UIImage *im=UIGraphicsGetImageFromCurrentImageContext();UIGraphicsEndImageContext();return im;
 }
-static void studio(BOOL midi){
- head(midi?@"Запись с пианино":@"Редактор",@"Студия    /    Моя пьеса");
- card(25,100,974,567);
- segments(@[@"Ноты",@"Удержания",@"Ластик"],48,127,411,midi?0:1);
- pill(@"↶   Отменить",481,127,158,44,0);pill(@"Прослушать",653,127,151,44,0);pill(@"Сохранить",817,127,158,44,1);
- grad(R(48,195,927,304),0x153633,0x0b2628,8);
- for(int i=0;i<11;i++){int y=237+i*22;
- box(R(119,y,838,1),0x31514b,0);tx([NSString stringWithFormat:@"%d",11-i],55,y-1,44,22,12,GOLD,1,MID);}
- for(int i=0;i<32;i++){int x=119+i*26;box(R(x,233,1,247),i%4?0x244441:0x628178,0);if(!(i%4))tx(num(1+i/4),x+3,201,89,31,14,WHITE,1,LEFT);
- int y=242+22*((i*5+i/4)%10);if(i%5!=0)grad(R(x+2,y,i%7?21:70,13),i%7?WHITE:GOLD,i%7?0xd6c3a3:0xe57631,5);}
- box(R(480,221,2,260),0xfa9c6e,0);
- tx(midi?@"MIDI    ·    Вход 1":@"Такт 4    ·    00:07",50,508,322,52,20,INK,1,LEFT);tx(@"96 BPM    /    4⁄4    /    1⁄8",394,508,298,52,17,SUB,1,MID);
- pill(midi?@"●   Запись":@"▶   Проверить",743,515,231,45,2);
- for(int i=0;i<22;i++){int x=49+i*42;grad(R(x,578,41,66),i==8?GOLD:WHITE,0xd2c8af,3);rim(R(x,578,41,66),0x9b8d7a,3);}
- for(int i=0;i<21;i++)if(i%7!=2&&i%7!=6)grad(R(78+i*42,577,25,40),0x414441,0x101713,3);
- foot(3);
+static UIView *surface(UIView *p,CGRect r,int c,int rad){
+ UIView *v=[[UIView alloc]initWithFrame:r];v.backgroundColor=C(c);v.layer.cornerRadius=rad;
+ if(rad){v.layer.borderWidth=1;v.layer.borderColor=C(0x8594a6).CGColor;v.clipsToBounds=YES;}[p addSubview:v];return v;
 }
-static void settings(int mode){
- NSArray *titles=@[@"Настройки",@"Профиль",@"Моя студия",@"Лавка",@"Сохранения",@"Медиатека",@"Поиск и избранное",@"Импорт и записи",@"Управление"];
+static UILabel *lab(UIView *p,NSString *s,int x,int y,int w,int h,int sz,int co,int bold,int align){
+ UILabel*l=[[UILabel alloc]initWithFrame:R(x,y,w,h)];l.backgroundColor=UIColor.clearColor;l.text=s;l.textAlignment=align;l.textColor=C(co);
+ l.font=bold?[UIFont boldSystemFontOfSize:sz]:[UIFont systemFontOfSize:sz];l.adjustsFontSizeToFitWidth=YES;l.minimumScaleFactor=.69;[p addSubview:l];return l;
+}
+static UIButton *btn(UIView*p,NSString*t,int x,int y,int w,int h,int type){
+ UIButton*b=[UIButton buttonWithType:UIButtonTypeCustom];b.frame=R(x,y,w,h);
+ [b setBackgroundImage:skin(w,h,type) forState:UIControlStateNormal];[b setTitle:t forState:UIControlStateNormal];
+ [b setTitleColor:C(type?0xffffff:0x26354a) forState:UIControlStateNormal];b.titleLabel.font=[UIFont boldSystemFontOfSize:h<42?15:17];b.titleLabel.adjustsFontSizeToFitWidth=YES;
+ [b setTitleShadowColor:type?[UIColor colorWithWhite:0 alpha:.45]:UIColor.whiteColor forState:UIControlStateNormal];b.titleLabel.shadowOffset=CGSizeMake(0,type?-1:1);[p addSubview:b];return b;
+}
+static void seg(UIView*p,NSArray*a,int x,int y,int w,int k){
+ UISegmentedControl *s=[[UISegmentedControl alloc]initWithItems:a];s.frame=R(x,y,w,42);s.selectedSegmentIndex=k;
+ [s setBackgroundImage:[skin(48,42,0) stretchableImageWithLeftCapWidth:18 topCapHeight:18] forState:UIControlStateNormal barMetrics:UIBarMetricsDefault];
+ [s setBackgroundImage:[skin(48,42,2) stretchableImageWithLeftCapWidth:18 topCapHeight:18] forState:UIControlStateSelected barMetrics:UIBarMetricsDefault];
+ [s setTitleTextAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:15],NSForegroundColorAttributeName:C(DARK)} forState:UIControlStateNormal];
+ [s setTitleTextAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:15],NSForegroundColorAttributeName:UIColor.whiteColor} forState:UIControlStateSelected];
+ [p addSubview:s];
+}
+static void photo(UIView*p,NSString*n,int x,int y,int size){
+ UIImageView*v=[[UIImageView alloc]initWithImage:[UIImage imageNamed:[n stringByAppendingString:@".png"]]];v.contentMode=UIViewContentModeScaleAspectFill;v.frame=R(x,y,size,size);v.layer.cornerRadius=7;v.layer.borderWidth=1;v.layer.borderColor=C(0x617186).CGColor;v.clipsToBounds=YES;[p addSubview:v];
+}
+static NSArray *pics(void){return @[@"bach",@"beethoven",@"chopin",@"mozart",@"vivaldi",@"debussy",@"liszt",@"tchaikovsky"];}
+static NSArray *comps(void){return @[@"И. С. Бах",@"Л. ван Бетховен",@"Ф. Шопен",@"В. А. Моцарт",@"А. Вивальди",@"К. Дебюсси",@"Ф. Лист",@"П. И. Чайковский"];}
+static NSArray *tracks(void){return @[@"Minuet, BWV Anh. 114",@"Jesu, Joy of Man’s Desiring",@"Toccata and Fugue, BWV 565",@"Клавирный концерт ре минор BWV 1052",@"Invention in A minor, BWV 784",@"Brandenburg Concerto No. 3, Mov. I",@"Concerto for Violin and Oboe, BWV 1060"];}
+static void bar(UIView*p,NSString*t,int x,int w){
+ UIImageView *v=[[UIImageView alloc]initWithImage:skin(w,55,4)];v.frame=R(x,0,w,55);[p addSubview:v];
+ UILabel*l=lab(p,t,x+5,0,w-10,54,22,0xffffff,1,MID);l.shadowColor=C(0x344860);l.shadowOffset=CGSizeMake(0,-1);
+}
+static void rule(UIView*p,int x,int y,int w){surface(p,R(x,y,w,1),0xbac2cb,0);}
+static void stripe(UIView*p,NSString*t,int x,int y,int w){
+ surface(p,R(x,y,w,32),0xd9dfe8,0);lab(p,t,x+14,y,w-27,32,14,0x475c77,1,LEFT);rule(p,x,y+31,w);
+}
+static void playdot(UIView*p,int x,int y){
+ UIButton *b=btn(p,@"▶",x,y,38,38,1);b.layer.cornerRadius=19;b.layer.borderWidth=2;b.layer.borderColor=UIColor.whiteColor.CGColor;b.clipsToBounds=YES;
+}
+static void actions(UIView*p,NSArray*labels,int y){
+ int n=(int)labels.count;int w=(656-(n-1)*10)/n;
+ for(int i=0;i<n;i++)btn(p,labels[i],344+i*(w+10),y,w,51,i==n-1?1:0);
+}
+static void options(UIView*p,int y){
+ lab(p,@"Сложность",344,y,308,28,15,BLUE,1,LEFT);lab(p,@"Скорость",678,y,320,28,15,BLUE,1,LEFT);
+ seg(p,@[@"Лайт",@"Нормал",@"Техника"],344,y+30,316,1);seg(p,@[@"Медленно",@"Обычно",@"Быстро"],678,y+30,322,1);
+}
+static void body(UIView*p,int m,int y,int a){
+ if(m==0||m==1||m==16){
+ if(m==0)options(p,a);
+ if(m==1){lab(p,@"Оформление игрового поля",344,a,640,28,15,BLUE,1,LEFT);seg(p,@[@"Орех",@"Ноктюрн",@"Мрамор",@"Малахит",@"Бордо"],344,a+30,656,0);}
+ if(m==16){seg(p,@[@"Все пьесы",@"Избранное",@"Недавние"],344,a+17,656,0);}
+ actions(p,m==0?@[@"Практика",@"В избранное",@"Играть"]:m==1?@[@"Повтор",@"Wi-Fi и Hub",@"Пауза"]:@[@"Слушать",@"Открыть пьесу"],a+88);
+ UIView*b=surface(p,R(342,y,660,462),0xffffff,11);
+ stripe(b,m==0?@"Иоганн Себастьян Бах    •    12 пьес":m==1?@"Сейчас играет    •    0:26 из 1:16":@"Поиск по названию или композитору",1,1,658);
+ for(int i=0;i<7;i++){
+ int r=33+i*61;
+ if(!i)surface(b,R(1,r,658,60),0xe4effe,0);
+ playdot(b,14,r+11);
+ lab(b,tracks()[i],66,r+4,465,28,17,i?DARK:0x114994,1,LEFT);
+ lab(b,(@[@"1:16    •    Лучший результат 48 720",@"1:57    •    Не играли",@"2:18    •    Лучший результат 32 180",@"2:29    •    Не играли",@"1:21    •    Не играли",@"1:59    •    Не играли",@"2:13    •    Не играли"])[i],66,r+30,468,23,14,GREY,0,LEFT);
+ lab(b,i==0?@"★★★":i==2?@"★★☆":@"☆☆☆",534,r,90,60,17,(i==0||i==2)?0xb07808:0x99a3af,0,RIGHT);
+ lab(b,i?@"›":@"✓",626,r,28,60,21,i?GREY:BLUE,1,MID);if(i<6)rule(b,1,r+60,658);
+ }return;}
+ if(m==2||m==23){
+ UIView*b=surface(p,R(342,y,660,462),0xffffff,11);stripe(b,m==2?@"Первое подключение":@"Передача по Wi-Fi",1,1,658);
+ if(m==2){
+ lab(b,@"Подключение к Hub",27,53,603,44,25,DARK,1,LEFT);
+ NSArray*steps=@[@"В одной сети Wi-Fi откройте Hub на компьютере.",@"В разделе «Телефон» нажмите «Найти устройства».",@"Сверьте отпечаток и введите код с компьютера."];
+ for(int i=0;i<3;i++){lab(b,[@(i+1) stringValue],25,111+i*45,32,38,18,BLUE,1,MID);lab(b,steps[i],68,111+i*45,563,38,17,DARK,0,LEFT);}
+ rule(b,25,264,608);lab(b,@"Отпечаток    A6D2   14BF   920C",27,272,600,53,17,BLUE,1,MID);
+ for(int i=0;i<6;i++){int x=100+75*i+(i>2?18:0);surface(b,R(x,343,65,70),0xf0f4fa,8);lab(b,[@"482716" substringWithRange:NSMakeRange(i,1)],x,343,65,70,34,BLUE,1,MID);}
+ }else{
+ for(int i=0;i<3;i++){int r=57+88*i;photo(b,pics()[i],20,r,62);
+ lab(b,(@[@"Бах • Клавирные произведения",@"Бетховен • Сонаты",@"Шопен • Ноктюрны"])[i],101,r,424,30,18,DARK,1,LEFT);
+ lab(b,(@[@"320 МБ",@"400 МБ",@"180 МБ"])[i],101,r+33,280,25,15,GREY,0,LEFT);
+ lab(b,(@[@"Готово",@"60 %",@"В очереди"])[i],506,r,130,62,16,BLUE,1,RIGHT);rule(b,19,r+75,619);}
+ lab(b,@"Получено 560 из 900 МБ",25,343,602,42,19,DARK,1,LEFT);
+ UIProgressView*progress=[[UIProgressView alloc]initWithProgressViewStyle:UIProgressViewStyleDefault];progress.frame=R(25,408,605,9);progress.progress=.622;[b addSubview:progress];}
+ lab(p,m==2?@"Введите код из Hub":@"После передачи записи появятся в медиатеке.",344,a,656,70,18,BLUE,1,MID);
+ actions(p,m==2?@[@"Отмена",@"Подключить"]:@[@"Отключить",@"Медиатека"],a+88);return;}
+ if(m==8||m==9||m==4){
+ UIView*b=surface(p,R(342,y,660,462),0xffffff,10);stripe(b,m==4?@"Ноктюрн № 2     •     Шопен":@"Моя пьеса    •    96 BPM    •    4/4",1,1,658);
+ UIView*g=surface(b,R(18,57,624,257),0x243344,6);
+ for(int i=0;i<11;i++){lab(g,[@(11-i) stringValue],5,10+21*i,30,21,12,0xb7cde7,1,MID);surface(g,R(38,31+i*21,570,1),0x465c78,0);}
+ for(int i=0;i<24;i++){int x=39+i*23;surface(g,R(x,10,1,232),i%4?0x354659:0x728eac,0);if(i%5!=0)surface(g,R(x+1,15+21*((i*4+i/3)%10),i%7?19:61,10),i%7?0xfffefa:0xf69931,4);}
+ surface(g,R(237,7,2,241),0xffca48,0);
+ if(m==4){
+ lab(b,@"Начало   1:00",22,324,300,40,18,DARK,1,LEFT);lab(b,@"Конец   3:18",337,324,294,40,18,DARK,1,LEFT);
+ for(int i=0;i<2;i++){UISlider*sl=[[UISlider alloc]initWithFrame:R(25+315*i,375,286,50)];sl.value=i?.76:.23;[b addSubview:sl];}
+ }else for(int i=0;i<18;i++){int x=24+i*34;surface(b,R(x,343,34,92),0xfffefd,3);if(i&&i%7!=3&&i%7!=5)surface(b,R(x-11,343,22,59),0x242933,2);}
+ if(m==4)options(p,a);else seg(p,@[@"Ноты",@"Удержания",@"Ластик"],344,a+20,656,1);
+ actions(p,m==4?@[@"Повторять",@"Прослушать",@"Начать"]:m==8?@[@"Отмена",@"Прослушать",@"Сохранить"]:@[@"Отмена",@"MIDI-вход",@"Запись"],a+88);return;}
  NSArray *left=@[@"Звук и оформление",@"Студент консерватории",@"Мои произведения",@"Оформление",@"Облачное сохранение",@"Мой плейлист",@"Избранное",@"Добавить музыку",@"Клавиши и звук"];
  NSArray *right=@[@"Во время игры",@"Мои достижения",@"Инструменты",@"Инструменты",@"Копии на iPad",@"Воспроизведение",@"Фильтры",@"Записи и наборы",@"Подключения"];
  NSArray *list=@[
@@ -225,103 +203,94 @@ static void settings(int mode){
  @[@"Найти|Название…",@"Композитор|Все",@"Эпоха|Все",@"Показать|С сердцем",@"Сортировка|По названию"],
  @[@"Записи на iPad|178",@"Источник|Hub по Wi-Fi",@"Установка пакета|Выбрать ZIP ›",@"Проверить файлы|Проверить ›",@"Дубликаты|Пропускать"],
  @[@"Сенсорный экран|Активен",@"Клавиатура|Привязки ›",@"MIDI|Вход 1",@"Геймпад|Не подключён"]];
- head(titles[mode],mode==3?@"Баланс    /    96 ★":@"Allegro    /    iPad");
- int tab[]={6,5,3,4,6,2,0,3,6};
- NSArray *actions=@[@[@"Калибровка",@"Готово"],@[@"Сохранения",@"Лавка"],@[@"Новая пьеса",@"Открыть редактор"],@[@"Примерить",@"Выбрать"],@[@"Синхронизировать",@"Создать копию"],@[@"Добавить запись",@"▶   Слушать"],@[@"Открыть пьесу",@"Применить"],@[@"Выбрать файл",@"Подключиться к Hub"],@[@"Калибровка",@"Готово"]];
- for(int k=0;k<2;k++){
- int x=25+k*499;card(x,102,475,562);tag(k?@"ПАРАМЕТРЫ":@"ALLEGRO    /    PERSONAL",x+25,131,420);
- heading(k?right[mode]:left[mode],x+24,163,423);line(x+24,225,425);
- NSArray *items=k?opts[mode]:list[mode];
- for(int i=0;i<items.count;i++){NSArray *a=[items[i] componentsSeparatedByString:@"|"];row(a[0],a[1],x+25,231+54*i,425);}
- pill(actions[mode][k],x+24,585,426,52,k?1:0);
- }foot(tab[mode]);
+ NSArray *actionsList=@[@[@"Калибровка",@"Готово"],@[@"Сохранения",@"Лавка"],@[@"Новая пьеса",@"Открыть редактор"],@[@"Примерить",@"Выбрать"],@[@"Синхронизировать",@"Создать копию"],@[@"Добавить запись",@"▶   Слушать"],@[@"Открыть пьесу",@"Применить"],@[@"Выбрать файл",@"Подключиться к Hub"],@[@"Калибровка",@"Готово"]];
+ NSArray *data=nil,*buttons=nil;NSString *section=nil,*desc=nil;
+ if(m>=10&&m<=18){int i=m-10;data=[list[i] arrayByAddingObjectsFromArray:opts[i]];section=left[i];desc=right[i];buttons=actionsList[i];}
+ else if(m==19||m==7){
+ NSArray *modes=@[@"Кампании",@"Марафон",@"Практика фрагмента",@"Концерт-попурри",@"Угадай произведение",@"Запись с пианино",@"Лента эпох",@"Лавка"];
+ NSArray *dates=@[@"1685 – 1750",@"1770 – 1827",@"1810 – 1849",@"1756 – 1791",@"1678 – 1741",@"1862 – 1918",@"1811 – 1886",@"1840 – 1893"];
+ int order[]={4,0,3,1,2,6,7,5};
+ for(int i=0;i<8;i++){int j=order[i],x=343+(i%2)*335,r=y+117*(i/2);
+ UIView*b=surface(p,R(x,r,323,108),0xffffff,9);photo(b,pics()[j],13,18,72);
+ lab(b,m==7?modes[i]:comps()[j],98,19,208,36,18,DARK,1,LEFT);lab(b,m==7?@"Открыть  ›":dates[j],98,56,192,31,15,BLUE,0,LEFT);}
+ seg(p,m==7?@[@"Все режимы",@"Недавние"]:@[@"Все эпохи",@"Барокко",@"Классицизм",@"Романтизм"],344,a+16,656,0);
+ actions(p,@[@"Назад",@"Открыть"],a+88);return;}
+ else if(m==3){
+ UIView*b=surface(p,R(342,y,660,462),0xffffff,11);stripe(b,@"Барокко    /    12 из 50 этапов пройдено",1,1,658);
+ for(int i=0;i<25;i++){int x=15+i%5*127,r=49+i/5*64;btn(b,[NSString stringWithFormat:@"%02d   %@",i+1,i<12?@"★★★":i==12?@"▶":@"–"],x,r,119,54,i==12?1:i<12?2:0);}
+ photo(b,@"vivaldi",18,384,61);lab(b,@"13. Времена года. Весна",99,384,511,32,20,DARK,1,LEFT);lab(b,@"Антонио Вивальди",99,417,490,25,16,GREY,0,LEFT);
+ options(p,a);actions(p,@[@"Список кампаний",@"Начать этап"],a+88);return;}
+ else{
+ section=(@[@"Вопрос 4 из 10",@"Марафон до 30 промахов",@"Концерт из пяти пьес"])[m-20];
+ desc=(@[@"Какая пьеса звучит?",@"Лучший результат    •    12 пьес",@"Открывается после 50-го этапа"])[m-20];
+ data=@[@"Менуэт|Бах",@"Лунная соната|Бетховен",@"Турецкий марш|Моцарт",@"Ноктюрн № 2|Шопен",@"Лунный свет|Дебюсси"];
+ buttons=m==20?@[@"Повторить отрывок",@"Ответить"]:m==21?@[@"Правила",@"Начать марафон"]:@[@"Назад",@"К кампаниям"];}
+ UIView*b=surface(p,R(342,y,660,462),0xffffff,11);stripe(b,section,1,1,658);
+ int rows=(int)data.count;int h=MIN(73,423/rows);
+ for(int i=0;i<rows;i++){
+ NSArray *entry=[data[i] componentsSeparatedByString:@"|"];int r=34+i*h;
+ lab(b,entry[0],18,r,385,h,17,DARK,1,LEFT);
+ if([entry[1] isEqual:@"Вкл."]||[entry[1] isEqual:@"Выкл."]){
+ UISwitch *s=[[UISwitch alloc]initWithFrame:R(581,r+(h-31)/2,53,31)];s.on=[entry[1] isEqual:@"Вкл."];[b addSubview:s];
+ }else lab(b,entry[1],409,r,230,h,16,BLUE,0,RIGHT);
+ if(i<rows-1)rule(b,15,r+h,629);}
+ if(m==21)options(p,a);else lab(p,desc,348,a+9,648,57,20,BLUE,1,MID);
+ actions(p,buttons,a+88);
 }
-static void timeline(void){
- head(@"Лента эпох",@"От барокко до XX века");
- segments(@[@"Все",@"Барокко",@"Классицизм",@"Романтизм",@"XX век"],34,108,958,0);
- NSArray *n=@[@"Вивальди",@"Бах",@"Моцарт",@"Бетховен",@"Шопен",@"Лист",@"Чайковский",@"Дебюсси"];
- NSArray *pics=@[@"vivaldi",@"bach",@"mozart",@"beethoven",@"chopin",@"liszt",@"tchaikovsky",@"debussy"];
- NSArray *dates=@[@"1678 — 1741",@"1685 — 1750",@"1756 — 1791",@"1770 — 1827",@"1810 — 1849",@"1811 — 1886",@"1840 — 1893",@"1862 — 1918"];
- for(int i=0;i<8;i++){int x=34+(i%4)*242,y=184+(i/4)*249;card(x,y,228,225);
- portrait(pics[i],x+59,y+22,110);tx(n[i],x+8,y+144,212,39,26,INK,2,MID);tx(dates[i],x+10,y+180,208,30,16,RED,1,MID);}foot(4);
-}
-static void challenge(int mode){
- head((@[@"Угадай произведение",@"Марафон",@"Концерт-попурри"])[mode],(@[@"Вопрос 4 из 10",@"Личный рекорд    /    12 пьес",@"Программа    /    5 пьес"])[mode]);
- card(31,103,962,558);grad(R(53,124,918,216),0x2a5652,0x0a2928,9);
- tx((@[@"Какая пьеса звучит?",@"Сколько пьес вы сыграете?",@"Вечер фортепианной музыки"])[mode],81,145,862,56,35,WHITE,2,MID);
- waves(170,205,684,69,117);
- tx((@[@"Повторить отрывок    ▶",@"После 30 промахов выступление завершится",@"Открывается после 50-го этапа кампании"])[mode],84,281,856,42,18,GOLD,1,MID);
- if(!mode){
- NSArray *pieces=@[@"Менуэт",@"Лунная соната",@"Турецкий марш",@"Ноктюрн № 2"];
- for(int i=0;i<4;i++){int x=55+i%2*464,y=366+i/2*107;portrait((@[@"bach",@"beethoven",@"mozart",@"chopin"])[i],x+12,y+12,60);pill(pieces[i],x+93,y+12,344,60,0);}
- meter(66,604,652,40);tx(@"Верных ответов    3",725,586,228,43,17,INK,1,RIGHT);
- }else if(mode==1){tag(@"СЛОЖНОСТЬ",71,389,408);tag(@"СКОРОСТЬ",533,389,425);segments(@[@"Лайт",@"Нормал",@"Техника"],71,429,416,1);segments(@[@"Медленно",@"Обычно",@"Быстро"],533,429,418,1);pill(@"Начать марафон",283,542,458,61,2);}
- else{for(int i=0;i<5;i++){int x=73+179*i;portrait((@[@"bach",@"beethoven",@"chopin",@"mozart",@"debussy"])[i],x+24,375,100);
- tx((@[@"Менуэт",@"Соната № 14",@"Ноктюрн",@"Турецкий марш",@"Лунный свет"])[i],x-2,491,155,40,17,INK,1,MID);}pill(@"Перейти к кампании",278,562,468,56,1);}
- foot(4);
-}
-static void downloads(void){
- head(@"Музыка с компьютера",@"Hub    /    Подключено");
- card(24,100,976,568);tag(@"ПЕРЕДАЧА ПО WI-FI",56,127,600);heading(@"Библиотека на iPad",55,156,600);
- pill(@"Отключить",791,136,173,48,0);
- song(53,230,915,@"Бах    ·    Клавирные произведения",@"32 записи     /     ZIP     /     320 МБ",@"Готово",NO);
- song(53,310,915,@"Шопен    ·    Ноктюрны",@"21 запись     /     ZIP     /     400 МБ",@"60 %",YES);
- song(53,390,915,@"Дебюсси    ·    Прелюдии",@"24 записи     /     ZIP     /     180 МБ",@"Далее",NO);
- tx(@"Получено 560 из 900 МБ",55,490,590,35,19,INK,1,LEFT);meter(55,541,905,62);
- tx(@"Проверка и распаковка выполняются на iPad.",55,585,593,48,16,SUB,0,LEFT);
- pill(@"Открыть медиатеку",686,581,276,51,1);foot(2);
-}
-static void pausePage(void){
- stage(0);CGContextRef c=UIGraphicsGetCurrentContext();CGContextSetAlpha(c,.58);box(R(0,0,1024,768),0x0a2324,0);CGContextSetAlpha(c,1);
- card(278,143,468,482);rim(R(287,152,450,464),0xc1a06b,8);
- tx(@"Пауза",304,180,416,70,46,INK,2,MID);tx(@"Шопен    ·    Ноктюрн № 2",303,251,418,45,21,SUB,3,MID);
- pill(@"Продолжить",325,323,374,57,1);pill(@"Заново",325,401,374,57,0);pill(@"В библиотеку",325,478,374,57,0);
- tx(@"Нормал    /    Обычная скорость",303,554,418,36,15,SUB,1,MID);
-}
-
-static NSArray *names(void){return @[@"01-Library",@"02-Lounge",@"03-Hub",@"04-Campaign",@"05-Practice",@"06-Stage",@"07-Result",@"08-Modes",@"09-Editor",@"10-Midi",@"11-Settings",@"12-Profile",@"13-Studio",@"14-Shop",@"15-Saves",@"16-Player",@"17-Search",@"18-Import",@"19-Controls",@"20-Timeline",@"21-Quiz",@"22-Marathon",@"23-Concert",@"24-Transfer",@"25-Pause"];}
-@interface Page:UIView
-@property(nonatomic) NSInteger page;
+@interface Game:UIView
+@end
+@implementation Game
+-(void)drawRect:(CGRect)r{stage(0);}
+@end
+@interface Page:UIView<UITableViewDataSource,UITableViewDelegate>
+@property(nonatomic)NSInteger page;
+@property(nonatomic,strong)UITableView* table;
 @end
 @implementation Page
--(void)drawRect:(CGRect)rect{
- switch(self.page){case 0:library();break;case 1:lounge();break;case 2:wifi();break;case 3:campaign();break;
-case 4:practice();break;
-case 5:stage(0);break;
-case 6:stage(1);break;
-case 7:modes();break;
-case 8:studio(NO);break;
-case 9:studio(YES);break;
-case 10:settings(0);break;
-case 11:settings(1);break;
-case 12:settings(2);break;
-case 13:settings(3);break;
-case 14:settings(4);break;
-case 15:settings(5);break;
-case 16:settings(6);break;
-case 17:settings(7);break;
-case 18:settings(8);break;
-case 19:timeline();break;
-case 20:challenge(0);break;
-case 21:challenge(1);break;
-case 22:challenge(2);break;
-case 23:downloads();break;
-case 24:pausePage();break;}
+-(NSInteger)tableView:(UITableView*)tv numberOfRowsInSection:(NSInteger)s{return 8;}
+-(UITableViewCell*)tableView:(UITableView*)tv cellForRowAtIndexPath:(NSIndexPath*)index{
+ int i=(int)index.row;UITableViewCell*c=[[UITableViewCell alloc]initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+ UIView*v=c.contentView;c.selectionStyle=UITableViewCellSelectionStyleNone;c.backgroundColor=C(i?0xf8f9fb:0x2675d6);
+ if(!i){UIImageView *bg=[[UIImageView alloc]initWithImage:skin(317,70,1)];bg.frame=R(-5,-3,327,76);[v addSubview:bg];}
+ photo(v,pics()[i],12,8,54);lab(v,comps()[i],79,8,215,29,17,i?DARK:0xffffff,1,LEFT);
+ lab(v,(@[@"12 пьес",@"13 пьес",@"Фортепианная музыка",@"13 пьес",@"8 пьес",@"Фортепианная музыка",@"Этюды",@"Фортепианная музыка"])[i],79,36,210,25,14,i?GREY:0xe8f4ff,0,LEFT);
+ lab(v,@"›",289,0,21,68,24,i?GREY:0xffffff,1,MID);return c;
 }
--(void)touchesEnded:(NSSet *)touches withEvent:(UIEvent *)event{
- CGPoint p=[[touches anyObject] locationInView:self];int n=(int)names().count;
- int tab[]={0,3,1,12,7,11,10};
- int next=(int)(self.page+(p.x<230?n-1:1))%n;
- if(p.y>694 && self.page!=5 && self.page!=6 && self.page!=24) next=tab[MIN(6,(int)(p.x/146))];
- else if(self.page==0 && p.x>577 && p.y>530)next=p.y>589?5:p.x>780?4:1;
- else if(self.page==0 && p.x<560 && p.y<170)next=16;
- else if(self.page==1 && p.y>545 && p.x<430)next=2;
- else if(self.page==2 && p.y>330)next=23;
- else if(self.page==5 && p.y<110)next=24;
- else if(self.page==24)next=p.y>463?0:5;
- else if(self.page==7 && p.y>98 && p.y<669){int links[]={3,21,4,22,20,9,19,13};next=links[2*MIN(3,(int)((p.y-98)/144))+(p.x>512)];}
- self.page=next;[self setNeedsDisplay];
+-(void)show:(int)m{
+ _page=m;
+ for(UIView*v in self.subviews)[v removeFromSuperview];self.table=nil;
+ self.backgroundColor=[UIColor colorWithPatternImage:skin(64,64,5)];
+ if(m==5||m==6||m==24){
+ Game *g=[[Game alloc]initWithFrame:self.bounds];[self addSubview:g];[g setNeedsDisplay];
+ if(m==5){btn(self,@"Ⅱ",upper?24:937,21,63,49,2);return;}
+ UIView *veil=surface(self,self.bounds,0x000000,0);veil.alpha=.48;
+ UIView*modal=surface(self,R(240,144,544,480),0xd8dfe9,13);bar(modal,m==6?@"Итоги":@"Пауза",0,544);
+ int offset=upper?142:71;
+ lab(modal,@"Ноктюрн № 2",21,offset,502,48,28,DARK,1,MID);
+ lab(modal,@"Ф. Шопен   •   Нормал   •   Обычно",21,offset+50,502,39,18,GREY,0,MID);
+ UIView*st=surface(modal,R(20,offset+106,504,189),0xffffff,9);
+ NSArray*stats=m==6?@[@"Счёт      48 720",@"Точность      96,4 %",@"Лучшее комбо      64"]:@[@"Счёт      38 540",@"Комбо      64",@"Время      1:24"];
+ for(int i=0;i<3;i++){lab(st,stats[i],12,i*63,480,62,19,BLUE,1,MID);if(i<2)rule(st,17,i*63+62,470);}
+ int y=upper?70:407;btn(modal,@"В меню",20,y,144,50,0);btn(modal,@"Заново",173,y,144,50,0);btn(modal,m==6?@"Ещё раз":@"Продолжить",326,y,198,50,1);return;
+ }
+ NSArray *namesRU=@[@"Аллегро",@"Гостиная",@"Wi-Fi и Hub",@"Кампании",@"Практика",@"Игра",@"Итоги",@"Режимы",@"Редактор",@"Запись MIDI",@"Настройки",@"Профиль",@"Моя студия",@"Лавка",@"Сохранения",@"Плеер",@"Избранное",@"Импорт",@"Управление",@"Лента эпох",@"Викторина",@"Марафон",@"Концерт",@"Передача",@"Пауза"];
+ bar(self,@"Композиторы",0,317);bar(self,namesRU[m],318,706);btn(self,@"Настройки",899,8,114,38,2);
+ btn(self,@"‹  Пьесы",330,8,90,38,2).hidden=m==0;
+ surface(self,R(317,0,2,768),0x46556c,0);
+ UIView*sidebar=surface(self,R(0,55,317,713),0xe6eaf0,0);
+ seg(sidebar,@[@"Все",@"Избранное"],10,10,297,m==16?1:0);
+ UITableView*t=[[UITableView alloc]initWithFrame:R(0,63,317,560) style:UITableViewStylePlain];self.table=t;
+ t.rowHeight=70;t.estimatedRowHeight=0;t.dataSource=self;t.delegate=self;t.separatorColor=C(0xb7c1cb);t.separatorInset=UIEdgeInsetsZero;t.backgroundColor=C(0xf8f9fb);t.scrollEnabled=NO;
+ [sidebar addSubview:t];[t reloadData];[t layoutIfNeeded];
+ lab(sidebar,@"32 композитора   •   228 пьес",4,633,309,55,15,GREY,1,MID);
+ int a=upper?69:528,y=upper?220:66;
+ body(self,m,y,a);
+ UIImageView*toolbar=[[UIImageView alloc]initWithImage:skin(705,78,6)];toolbar.frame=R(319,690,705,78);[self addSubview:toolbar];
+ NSArray *tn=@[@"Пьесы",@"Кампании",@"Гостиная",@"Студия",@"Режимы",@"Профиль"];
+ int active[]={0,2,2,1,0,0,0,4,3,3,-1,5,3,4,5,2,0,3,-1,4,4,4,4,2,0};
+ for(int i=0;i<6;i++)btn(self,tn[i],329+i*115,704,109,48,active[m]==i?1:3);
 }
+-(void)touchesEnded:(NSSet*)touches withEvent:(UIEvent*)evt{[self show:(self.page+1)%25];}
 @end
 @interface App:UIResponder<UIApplicationDelegate>
 @property(nonatomic,strong) UIWindow *window;
@@ -335,17 +304,17 @@ case 24:pausePage();break;}
  [vc.view addSubview:self.view];[self.window makeKeyAndVisible];[self performSelector:@selector(start) withObject:nil afterDelay:.6];return YES;
 }
 -(void)start{
- Page *v=self.view;CGRect b=v.superview.bounds;
+ Page *v=self.view;[v show:0];CGRect b=v.superview.bounds;
  v.center=CGPointMake(CGRectGetMidX(b),CGRectGetMidY(b));CGFloat k=MIN(b.size.width/1024.,b.size.height/768.);
  if([[NSProcessInfo processInfo].arguments containsObject:@"--capture"]){
  NSString *dir=[NSHomeDirectory() stringByAppendingPathComponent:@"Documents"];
- for(int i=0;i<names().count;i++){@autoreleasepool{
- v.page=i;[v setNeedsDisplay];[v.layer displayIfNeeded];UIGraphicsBeginImageContextWithOptions(v.bounds.size,YES,1);
+ for(int version=0;version<2;version++)for(int i=0;i<names().count;i++){@autoreleasepool{
+ upper=version;[v show:i];[v setNeedsLayout];[v layoutIfNeeded];[CATransaction flush];[v setNeedsDisplay];[v.layer displayIfNeeded];UIGraphicsBeginImageContextWithOptions(v.bounds.size,YES,1);
  [v.layer renderInContext:UIGraphicsGetCurrentContext()];UIImage *im=UIGraphicsGetImageFromCurrentImageContext();UIGraphicsEndImageContext();
- NSString *dest=[dir stringByAppendingPathComponent:[names()[i] stringByAppendingString:@".png"]];
+ NSString *dest=[dir stringByAppendingPathComponent:[NSString stringWithFormat:@"%@-%@.png",upper?@"B":@"A",names()[i]]];
  if(![UIImagePNGRepresentation(im) writeToFile:dest atomically:YES])return;
  }}
- [@"OK" writeToFile:[dir stringByAppendingPathComponent:@"ready"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];v.page=0;[v setNeedsDisplay];
+ [@"OK" writeToFile:[dir stringByAppendingPathComponent:@"ready"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];upper=NO;[v show:0];
  }
  v.transform=CGAffineTransformMakeScale(k,k);
 }
