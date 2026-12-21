@@ -1,0 +1,36 @@
+name: Classic Studio 2
+on:
+  push:
+    branches: [classic-win-armv7-test]
+    paths: ['Button/Studio2.py','.github/workflows/classic-studio-2.yml']
+permissions:
+  contents: read
+jobs:
+  gallery:
+    runs-on: windows-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: Button
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install PySide6-Essentials==6.8.3 cryptography pyinstaller ziglang==0.13.0
+      - shell: pwsh
+        run: |
+          Copy-Item Button/build.py builder.txt
+          python -m PyInstaller --noconfirm --clean --windowed --onefile --exclude-module ziglang --add-data "builder.txt;." -n ClassicStudio Button/Studio2.py
+          if ($LASTEXITCODE) { exit 1 }
+          $zig = python -c "import ziglang; print(ziglang.__path__[0])"
+          Copy-Item $zig dist/ziglang -Recurse
+          $p=Start-Process .\dist\ClassicStudio.exe -ArgumentList '--capture' -Wait -PassThru
+          if ($p.ExitCode) { if(Test-Path failure.txt){Get-Content failure.txt}; exit 1 }
+          Get-FileHash "$env:LOCALAPPDATA\ClassicStudio\v2\Projects\gallery\Build\gallery.ipa"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StudioDesktop
+          path: |
+            dist/ClassicStudio.exe
+            Studio*.png
