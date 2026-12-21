@@ -1,0 +1,24 @@
+name: Allegro iPad UIKit preview
+on:
+  push:
+    branches: [allegro-ipad-ui-041]
+    paths: ['AllegroPreview/**']
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: AllegroPreview
+      - name: Build and capture on iPad Simulator
+        working-directory: AllegroPreview
+        run: bash render.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Allegro-UIKit
+          path: AllegroPreview/captures/*.png
+          if-no-files-found: error
