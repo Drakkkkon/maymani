@@ -1,0 +1,20 @@
+name: Classic UIKit
+on:
+  push:
+    branches: [telegraph-classic-preview]
+permissions:
+  contents: read
+jobs:
+  screens:
+    runs-on: macos-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: Classic
+          persist-credentials: false
+      - run: bash Classic/preview.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClassicScreens
+          path: captures
