@@ -1,0 +1,1 @@
+UIKit preview only. Run bash Classic/preview.sh on macOS with Xcode and an iPad simulator. The 11 fictional scenes are exported at 1024×768 in captures/. No network or Telegram session is used.
