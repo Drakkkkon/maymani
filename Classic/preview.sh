@@ -57,7 +57,7 @@ void icon(int i,int x,int y){
  else photo(i,x,y,50,50,8);}
 void balloon(int x,int y,int w,int h,int right){
  UIBezierPath*p=[UIBezierPath bezierPathWithRoundedRect:R(0,0,w,h) cornerRadius:18];
- UIBezierPath*q=[UIBezierPath bezierPath];[q moveToPoint:CGPointMake(2,h-25)];[q addQuadCurveToPoint:CGPointMake(-10,h-1) controlPoint:CGPointMake(3,h-6)];[q addQuadCurveToPoint:CGPointMake(26,h-12) controlPoint:CGPointMake(11,h+1)];[q closePath];[q applyTransform:CGAffineTransformMake(right?-1:1,0,0,1,right?w:0,0)];[p appendPath:[q bezierPathByReversingPath]];
+ UIBezierPath*q=[UIBezierPath bezierPath];[q moveToPoint:CGPointMake(2,h-25)];[q addQuadCurveToPoint:CGPointMake(-10,h-1) controlPoint:CGPointMake(3,h-6)];[q addQuadCurveToPoint:CGPointMake(26,h-12) controlPoint:CGPointMake(11,h+1)];[q closePath];[q applyTransform:CGAffineTransformMake(right?-1:1,0,0,1,right?w:0,0)];[p appendPath:right?q:[q bezierPathByReversingPath]];
  UIView*u=box(x,y,w,h,0,W,W);u.backgroundColor=UIColor.clearColor;
  CAGradientLayer*g=[CAGradientLayer layer];g.frame=R(-12,0,w+24,h);g.colors=@[(id)C(right?0xf4ffe4:W).CGColor,(id)C(right?0xd4fa9a:0xf8f8f8).CGColor,(id)C(right?0xb7ed6f:0xe6e7e9).CGColor,(id)C(right?0x98d355:0xd0d2d5).CGColor,(id)C(right?0xb2e478:0xf1f1f1).CGColor];g.locations=@[@0,@.14,@.38,@.92,@1];
  CAShapeLayer*mask=[CAShapeLayer layer];mask.path=p.CGPath;mask.frame=R(12,0,w,h);g.mask=mask;[u.layer addSublayer:g];u.layer.shadowPath=p.CGPath;shade(u);
@@ -81,12 +81,12 @@ void screen(int p){
  BOOL contacts=p==4;
  t(contacts?@"Контакты":@"Чаты",73,20,174,44,-21,W,1);btn(@"Правка",7,26,66);btn(@"+",270,26,41);
  box(0,64,319,704,0,W,W);box(0,64,319,44,0,0xe2e7ec,0xadb9c9);box(9,71,301,30,15,W,0xf6f7f8);t(p==5?@"Книга":@"Поиск",21,71,275,30,16,0x778495,1);
- for(int i=0;i<8;i++){int y=108+i*76;BOOL on=i==sel&&p!=5&&p!=6&&p!=7;
- if(on)box(0,y,319,76,0,0x52a0ed,0x075ecb);icon(i,10,y+13);t(names[i],70,y+7,193,25,-16,on?W:D,0);t(@[@"12:40",@"12:32",@"12:18",@"11:50",@"11:20",@"10:45",@"Вчера",@"Вчера"][i],254,y+7,57,25,13,on?W:0x4d78ad,2);
+ for(int i=0;i<8;i++){if(contacts&&(i==1||i==3||i==5||i==6))continue;int y=108+(contacts?(i==7?3:i/2):i)*76;BOOL on=i==sel&&p!=5&&p!=6&&p!=7;
+ if(on)box(0,y,319,76,0,0x52a0ed,0x075ecb);icon(i,10,y+13);t(names[i],70,y+7,193,25,-16,on?W:D,0);if(!contacts)t(@[@"12:40",@"12:32",@"12:18",@"11:50",@"11:20",@"10:45",@"Вчера",@"Вчера"][i],254,y+7,57,25,13,on?W:0x4d78ad,2);
  t(contacts?@"мобильный":@[@"До встречи у фонтана!",@"Мария: Начнём в шесть?",@"Голосовое сообщение",@"Макет готов",@"Спасибо за фото!",@"Утро в горах",@"Обложка.pdf",@"Уже в пути"][i],70,y+32,216,32,14,on?W:0x677281,0);
  if(!contacts&&!on&&(i==1||i==5)){box(285,y+36,24,22,11,0x91a7c0,0x758ba5);t(i==1?@"3":@"8",285,y+36,24,22,-13,W,1);}box(0,y+75,320,1,0,0xcbd0d6,0xcbd0d6);}
  glass(box(0,716,320,52,0,0x35383d,0x010102));for(int i=0;i<4;i++){int c=(contacts?0:p==6?1:p==7?3:2)==i?0x5bc7ff:0xcccccc;if(c!=0xcccccc)box(i*80+3,719,74,46,5,0x696a70,0x252729);glyph(@[@"person.2.fill",@"folder.fill",@"bubble.left.and.bubble.right.fill",@"gearshape.fill"][i],i*80+24,720,32,26,c);t(@[@"Контакты",@"Папки",@"Чаты",@"Настройки"][i],i*80,747,80,18,-11,c,1);}
- box(319,20,1,748,0,0x52637c,0x52637c);
+ if(contacts){t(@"4 контакта",0,422,319,40,17,B,1);btn(@"Добавить контакт",62,485,195);}box(319,20,1,748,0,0x52637c,0x52637c);
  t(@[@"Анна Соколова",@"Книжный клуб",@"Мир в кадре",@"Профиль",@"Контакт",@"Результаты поиска",@"Папки чатов",@"Настройки",@"Общие медиа",@"",@"Анна Соколова",@"Анна Соколова"][p],405,20,534,44,-20,W,1);btn((p<3||p==10)?@"Инфо":@"Готово",938,26,77);
  if(p==3||p==4){icon(0,376,111);t(@"Анна Соколова",443,106,400,32,-23,D,0);t(@"в сети",443,138,250,24,16,0x3270af,0);rows(@"Контакт",@[@"Имя пользователя|@anna_demo",@"Уведомления|Вкл.   ›",@"Общие медиа|24   ›"],193);rows(@"Действия",@[@"Написать сообщение|›",@"Поделиться контактом|›",@"Изменить контакт|›"],440);return;}
  if(p==5){rows(@"Чаты",@[@"Книжный клуб|3 новых   ›",@"Книга месяца|Канал   ›"],98);rows(@"Сообщения",@[@"Анна • Книга у меня|Сегодня   ›",@"Илья • Книга уже в печати|Вчера   ›",@"Редакция • Книга года|12 дек.   ›"],300);return;}
