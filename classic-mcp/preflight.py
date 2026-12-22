@@ -115,7 +115,7 @@ def security(c,rep):
         # Ordinary AppContainer control: reads the ALL APPLICATION PACKAGES object that LPAC must not read; Winsock works there.
         r=c.launch(probe,["control"],lpac=False,log=c.run/"ac.log",env=env);v=parse(out("ac.log"),nonce);tk=r["token"]
         rep.check("ordinary_appcontainer_control",v["all_packages_read"]==0 and v["restricted_read"]==0 and v["private_read"] in DENIED and not tk["lpac"] and not tk["kernel_all_packages_denied"] and not tk["noallapppkg"],"appcontainer_control","обычный AppContainer, тот же SID и файлы",v["all_packages_read"],r["exit_code"],r["seconds"],"контроль не отличает AppContainer от LPAC")
-        base=srv.snapshot();r=c.launch(probe,["net"],lpac=False,log=c.run/"acnet.log",env=env);v=parse(out("acnet.log"),nonce);now=srv.snapshot()
+        base=srv.snapshot();r=c.launch(probe,["winsock"],lpac=False,log=c.run/"acnet.log",env=env);v=parse(out("acnet.log"),nonce);now=srv.snapshot()
         good=v.get("ws_startup")==0 and v.get("ws_socket")==0 and v.get("ws_connect") not in (0,None) and now==base
         rep.check("winsock_denied_in_appcontainer",good,"winsock_connect","Winsock в AppContainer без capabilities: WSAStartup и socket успешны, connect отказан",v.get("ws_connect"),r["exit_code"],r["seconds"],"Winsock-подключение не отклонено или не дошло до connect")
         # Minimal EXE start.

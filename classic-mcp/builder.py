@@ -19,7 +19,7 @@ class BuildError(Exception):
 
 def cc_flags(include):return [str(include) if x=="@INCLUDE@" else x for x in (HERE/"cc_flags.txt").read_text("ascii").splitlines()]
 def compile_args(include,src="../input/app.c",out="apple.s"):return ["clang",*cc_flags(include),"-fno-color-diagnostics","-ferror-limit=30","-S",src,"-o",out]
-def assemble_args(src="../input/layout.s",out="app.o"):return ["clang","--no-default-config","-target","arm-unknown-unknown-eabi","-mcpu=cortex-a8","-marm","-fno-color-diagnostics","-c",src,"-o",out]
+def assemble_args(src="../input/layout.s",out="app.o"):return ["clang","--no-default-config","-target","arm-unknown-unknown-eabi","-mcpu=cortex-a8","-marm","-c",src,"-o",out]
 def link_args(script="../input/link.ld",obj="app.o",out="app.bin"):return ["ld.lld","-T",script,"--oformat=binary",obj,"-o",out]
 
 DIAG=re.compile(r"(?:.*[\\/])?(app\.c|layout\.s):(\d{1,6}):(\d{1,5}):\s*(fatal error|error|warning):\s*(.*)")

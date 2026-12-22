@@ -103,13 +103,14 @@ class Worker(threading.Thread):
             if why:job_update(f,state=why,finished=time.time());return
             put(f/(key+".ipa"),res["ipa"])
             job_update(f,state="completed",stage="done",progress=100,ipa_sha256=res["sha256"],ipa_size=len(res["ipa"]),warnings=res["warnings"],finished=time.time());log.append("IPA SHA-256 "+res["sha256"])
-        except builder.BuildError as e:
-            why=stop() if e.kind!="compiler_timeout" else None
-            if why and why!="failed":job_update(f,state=why,finished=time.time())
-            else:job_update(f,state="failed",reason="Превышено время сборки" if why=="failed" else e.kind,errors=e.errors,finished=time.time())
-            log.append("Ошибка: "+e.kind)
-        except NativeError as e:job_update(f,state="failed",reason="sandbox_"+e.stage,errors=[{"kind":"sandbox","code":e.code}],finished=time.time());log.append("Песочница: %s, код %s"%(e.stage,e.code))
-        except Exception as e:job_update(f,state="failed",reason="internal_"+type(e).__name__,finished=time.time());log.append("Внутренняя ошибка: "+type(e).__name__)
+        except Exception as e:
+            # A stop requested by the owner or by the clock interrupts any stage, so it is looked at before the error itself.
+            why=stop()
+            if why and why!="failed":job_update(f,state=why,finished=time.time());log.append(M.STATES[why])
+            else:
+                kind,errors=(e.kind,e.errors) if isinstance(e,builder.BuildError) else ("sandbox_"+e.stage,[{"kind":"sandbox","code":e.code}]) if isinstance(e,NativeError) else ("internal_"+type(e).__name__,[])
+                if why=="failed":kind="time_limit"
+                job_update(f,state="failed",reason=kind,errors=errors,finished=time.time());log.append("Ошибка: "+kind)
         finally:
             self.current=None
             try:put(f/"log.txt",("\n".join(log)+"\n").encode("utf8"))

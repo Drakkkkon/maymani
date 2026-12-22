@@ -1,6 +1,6 @@
 /* Classic Studio 0.5.11: fixed probe for the build sandbox. No CRT.
    Only synthetic fixtures with fixed relative names are touched. Nothing is read from the user's data.
-   Modes: full | child | net | control | hang | orphan. Output: "key=0xHEX" lines on stdout (child: child.txt). */
+   Modes: full | child | net | winsock | control | hang | orphan. Output: "key=0xHEX" lines on stdout (child: child.txt). */
 #define WIN32_LEAN_AND_MEAN
 #define _WIN32_WINNT 0x0A00
 #include <windows.h>
@@ -123,6 +123,7 @@ void entry(void){
   HANDLE h=CreateFileW(L"child.txt",GENERIC_WRITE,FILE_SHARE_READ,0,CREATE_NEW,128,0);if(h==INVALID_HANDLE_VALUE)ExitProcess(21);flush(h);CloseHandle(h);
   for(int i=0;i<150;i++){if(!opens(L"..\\input\\go.txt",GENERIC_READ))ExitProcess(0);Sleep(100);}ExitProcess(22);}
  if(same(m,L"net")){token();raw_network();winsock();dns();}
+ else if(same(m,L"winsock")){token();winsock();}
  else if(same(m,L"control")){token();out("all_packages_read",opens(L"..\\all-packages.txt",GENERIC_READ));out("restricted_read",opens(L"..\\restricted.txt",GENERIC_READ));out("private_read",opens(L"..\\private\\canary.txt",GENERIC_READ));}
  else if(same(m,L"full")){
   token();isolation();out("output_write",creates(L"write-test.txt"));
