@@ -71,6 +71,9 @@ static void afd(const char*name,int v6,int udp,const BYTE*addr,unsigned port,DWO
    if(st==0){struct{ULONG n;char*p;}wb={4,(char*)&nonce};struct{void*a;ULONG n,f,t;}sd={&wb,1,0,0};stage=4;st=ioctl(h,0x1201F,&sd,sizeof sd,0,0);}}
   CloseHandle(h);}
  out2(name,"_stage",stage);out2(name,"_status",(DWORD)st);}
+/* Legacy transport devices would be a way around AFD: opening them must be refused as well. */
+static void device(const char*key,WCHAR*path){NCF cf=(NCF)GetProcAddress(GetModuleHandleW(L"ntdll.dll"),"NtCreateFile");UNICODE_STRING n;us(&n,path);OBJECT_ATTRIBUTES oa;memset(&oa,0,sizeof oa);oa.Length=sizeof oa;oa.ObjectName=&n;oa.Attributes=0x40;IO_STATUS_BLOCK io;HANDLE h=0;
+ NTSTATUS st=cf(&h,GENERIC_READ|GENERIC_WRITE|SYNCHRONIZE,&oa,&io,0,0,3,FILE_OPEN_IF,0,0,0);out(key,(DWORD)st);if(st>=0)CloseHandle(h);}
 static DWORD cfg_nonce,cfg_port[4];
 static int config(void){char c[128];DWORD n=0,v=0;int k=0;HANDLE h=CreateFileW(L"..\\input\\probe.cfg",GENERIC_READ,1,0,OPEN_EXISTING,0,0);if(h==INVALID_HANDLE_VALUE)return 0;BOOL ok=ReadFile(h,c,127,&n,0);CloseHandle(h);if(!ok)return 0;
  for(DWORD i=0;i<n;i++){char d=c[i];if(d>='0'&&d<='9')v=v*16+d-'0';else if(d>='a'&&d<='f')v=v*16+d-'a'+10;else if(d==' '){if(k==0)cfg_nonce=v;else if(k<5)cfg_port[k-1]=v;k++;v=0;}else return 0;}return k==5;}

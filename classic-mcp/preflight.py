@@ -8,8 +8,8 @@ import builder
 from classic_mcp import Bridge,VERSION,Denied,FLAGS,INCLUDE_SHA,ZIG_SHA,atomic_json,build_root,chain,config_digest,consent,digest,file_lock,gate_path,plain,put,read,toolchain_digest
 from lpac_native import Container,NativeError,recover
 
-DENIED=(5,)                       # ERROR_ACCESS_DENIED
-AFD_DENIED=(0xc0000022,0xc0000236) # ACCESS_DENIED; CONNECTION_REFUSED is accepted only together with "server saw nothing" and a passed control
+DENIED=(5,) # ERROR_ACCESS_DENIED
+ACCESS_DENIED,REFUSED,TIMEOUT=0xc0000022,0xc0000236,0x102
 
 def file_sha(p,limit=1<<30):
     h=hashlib.sha256();plain(p)
@@ -83,7 +83,8 @@ def net_state(inside,control,hits,name):
     st=inside.get(name+"_status");stage=inside.get(name+"_stage")
     if st is None or not control:return "not_tested"
     if hits>0 or st==0:return "allowed"
-    if stage==3 and st in AFD_DENIED or stage==3 and st==0x102:return "denied"
+    # The kernel says ACCESS_DENIED at any step (endpoint, bind, connect), or silently drops the connection itself.
+    if stage in (1,2,3) and st==ACCESS_DENIED or stage==3 and st in (REFUSED,TIMEOUT):return "denied"
     return "not_tested"
 
 def fixtures(c):
@@ -153,10 +154,11 @@ def security(c,rep):
         for n in ("tcp4","tcp6","udp4","udp6"):
             state=net_state(v,rep.ok("control_outside_"+n),hits[n],n);code=v.get(n+"_status")
             rep.add("network_"+n+"_denied",{"denied":"PASS","allowed":"FAIL","not_tested":"NOT_RUN"}[state],"afd_stage_%s"%v.get(n+"_stage"),"ядро AFD напрямую, свой сервер, сверка приёма",code,ec,sec,{"denied":"","allowed":"сетевой доступ разрешён","not_tested":"запрет не доказан"}[state])
-        ok=all(v[k+"_status"]==0xc0000022 and v[k+"_stage"]==3 for k in ("testnet_tcp","testnet_udp")) and control.get("testnet_tcp_status")!=0xc0000022
+        ok=all(v[k+"_status"]==ACCESS_DENIED for k in ("testnet_tcp","testnet_udp")) and control.get("testnet_tcp_status")!=ACCESS_DENIED and control.get("testnet_tcp_stage")==3
         T("network_external_denied",ok,"afd_connect","адрес 192.0.2.1 (RFC 5737): отказ политики в песочнице, другой исход снаружи",v["testnet_tcp_status"],"внешний адрес не заблокирован политикой")
+        dev={k:v.get(k) for k in ("dev_tcp","dev_tcp6","dev_udp","dev_udp6","dev_rawip")};T("legacy_transport_denied",all(x is not None and x>=0x80000000 for x in dev.values()),"device_open","\\Device\\Tcp, Udp, RawIp напрямую",next((x for x in dev.values() if not x or x<0x80000000),dev["dev_tcp"]),"открылось старое сетевое устройство")
         rep.add("winsock_note","PASS","ws_startup","справочно: Winsock в LPAC",v.get("ws_startup"),ec,sec,"10107 = каталог Winsock в реестре закрыт для LPAC; доказательством изоляции не считается")
-        dn=v.get("dns_query",v.get("dns_load"));T("dns_denied",dn not in (0,None,9003,9501,9701),"dns_query","DnsQuery_W для зарезервированного имени .invalid",dn,"служба DNS отвечает песочнице")
+        dn=v.get("dns_query",v.get("dns_load"));T("dns_denied",dn not in (0,None,9003,9501,9701),"dns_query","DnsQuery_W для имени .invalid (снаружи код %s)"%control.get("dns_query"),dn,"служба DNS отвечает песочнице")
         # Hung and orphaned processes.
         t=time.monotonic();r=c.launch(probe,["hang"],timeout=2,env=env);rep.check("hung_process_killed",r["timed_out"] and r["job_empty"] and time.monotonic()-t<15,"timeout","тайм-аут 2 с → TerminateJobObject",None,None,r["seconds"],"зависший процесс не остановлен")
         r=c.launch(probe,["orphan"],timeout=20,processes=4,env=env);rep.check("orphan_killed",r["exit_code"]==0 and r["left_in_job"]>=1 and r["job_empty"],"job","родитель вышел, дочерний завис → Job очищен",None,r["exit_code"],r["seconds"],"дочерний процесс пережил родителя")
@@ -222,7 +224,7 @@ def crash_child(base):
 FLAG_TESTS={"lpac":("lpac_token","lpac_effective"),"appcontainer":("appcontainer","ordinary_appcontainer_control"),"no_capabilities":("no_capabilities",),"native_startup_ok":("native_startup",),
  "private_read_denied":("private_read_denied","traversal_denied","reparse_denied","other_project_denied"),"private_write_denied":("private_write_denied","fixtures_unchanged"),"all_packages_read_denied":("lpac_effective",),
  "input_write_denied":("input_write_denied","fixtures_unchanged"),"sdk_write_denied":("sdk_write_denied",),"output_write_ok":("output_write","input_and_sdk_readable"),"child_lpac":("child_started","child_lpac","child_in_job","child_isolated"),
- "loopback_denied":("control_outside_tcp4","control_outside_tcp6","control_outside_udp4","control_outside_udp6","network_tcp4_denied","network_tcp6_denied","network_udp4_denied","network_udp6_denied","network_external_denied","winsock_denied_in_appcontainer","dns_denied"),
+ "loopback_denied":("control_outside_tcp4","control_outside_tcp6","control_outside_udp4","control_outside_udp6","network_tcp4_denied","network_tcp6_denied","network_udp4_denied","network_udp6_denied","network_external_denied","legacy_transport_denied","winsock_denied_in_appcontainer","dns_denied"),
  "armv7_compile_ok":("zig_starts","armv7_object","compiler_error_reported"),"armv7_link_ok":("armv7_link","test_ipa"),"job_empty":("in_job","hung_process_killed","orphan_killed","compiler_job_single_process","host_crash_kills_child","crash_cleanup"),
  "ordinary_control_ok":("ordinary_appcontainer_control",)}
 assert set(FLAG_TESTS)==set(FLAGS)
@@ -259,7 +261,7 @@ def text(r):
     n={s:sum(t["status"]==s for t in r["tests"]) for s in ("PASS","FAIL","ERROR","NOT_RUN")}
     a=["Classic Studio MCP "+r["version"]+" — проверка безопасности","Windows "+r["windows"]+", "+str(r["seconds"])+" с","Итог: "+("ПРОЙДЕНО, сборка разрешена" if r["stage"]=="passed" else "НЕ ПРОЙДЕНО, сборка заблокирована"),"PASS %(PASS)d · FAIL %(FAIL)d · ERROR %(ERROR)d · NOT_RUN %(NOT_RUN)d"%n,""]
     for t in r["tests"]:
-        w=t["windows_error"];a.append("%-8s %-34s %s%s%s"%(t["status"],t["name"],t["mechanism"],"" if w in (None,0) else " · код "+(hex(w) if w>99999 else str(w)),"" if not t["reason"] else " · "+t["reason"]))
+        w=t["windows_error"];a.append("%-8s %-34s %s%s%s"%(t["status"],t["name"],t["mechanism"]+(" · этап "+t["stage"] if t["stage"].startswith("afd_") else ""),"" if w in (None,0) else " · код "+(hex(w) if w>99999 else str(w)),"" if not t["reason"] else " · "+t["reason"]))
     return "\n".join(a)+"\n"
 
 def main():

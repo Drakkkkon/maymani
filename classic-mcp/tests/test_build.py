@@ -28,8 +28,8 @@ class Probe(unittest.TestCase):
             with self.assertRaises(ValueError):preflight.parse(bad,n)
     def test_network_verdicts(self):
         f=preflight.net_state
-        self.assertEqual(f({"t_status":0xc0000022,"t_stage":3},True,0,"t"),"denied");self.assertEqual(f({"t_status":0,"t_stage":4},True,0,"t"),"allowed");self.assertEqual(f({"t_status":0xc0000022,"t_stage":3},True,1,"t"),"allowed")
-        for v,c in (({"t_status":0xc0000022,"t_stage":3},False),({"t_status":0xc0000022,"t_stage":1},True),({"t_status":10107,"t_stage":0},True),({},True)):self.assertEqual(f(v,c,0,"t"),"not_tested")
+        self.assertEqual(f({"t_status":0xc0000022,"t_stage":3},True,0,"t"),"denied");self.assertEqual(f({"t_status":0xc0000022,"t_stage":1},True,0,"t"),"denied");self.assertEqual(f({"t_status":0,"t_stage":4},True,0,"t"),"allowed");self.assertEqual(f({"t_status":0xc0000022,"t_stage":3},True,1,"t"),"allowed")
+        for v,c in (({"t_status":0xc0000022,"t_stage":3},False),({"t_status":0xc0000236,"t_stage":2},True),({"t_status":10107,"t_stage":0},True),({},True)):self.assertEqual(f(v,c,0,"t"),"not_tested")
     def test_flags_need_every_test(self):
         for flag,names in preflight.FLAG_TESTS.items():
             for miss in names:
