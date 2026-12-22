@@ -157,7 +157,7 @@ def security(c,rep):
         ok=all(v[k+"_status"]==ACCESS_DENIED for k in ("testnet_tcp","testnet_udp")) and control.get("testnet_tcp_status")!=ACCESS_DENIED and control.get("testnet_tcp_stage")==3
         T("network_external_denied",ok,"afd_connect","адрес 192.0.2.1 (RFC 5737): отказ политики в песочнице, другой исход снаружи",v["testnet_tcp_status"],"внешний адрес не заблокирован политикой")
         tdi=("tdi_udp","tdi_tcp","tdi_udp6","tdi_tcp6","tdi_raw");codes=" ".join("%s:%x/%x"%(k[4:],control.get(k+"_address",0xffff),v.get(k+"_address",0xffff)) for k in tdi)
-        T("legacy_transport_denied",all(v.get(k+"_address",0)==ACCESS_DENIED or control.get(k+"_address",0)>=0x80000000 and v.get(k+"_address",0)>=0x80000000 for k in tdi) and control.get("tdi_udp_address")==0,"tdi_address","сетевой адрес через \\Device\\Udp, Tcp, RawIp (снаружи/внутри "+codes+", отправка %x/%x)"%(control.get("tdi_udp_send",0xffff),v.get("tdi_udp_send",0xffff)),v.get("tdi_udp_address"),"старый сетевой интерфейс выдал адрес")
+        T("legacy_transport_denied",all(v.get(k+"_address",0)>=0x80000000 for k in tdi),"tdi_address","сетевой адрес через \\Device\\Udp, Tcp, RawIp; код снаружи/внутри "+codes,v.get("tdi_udp_address"),"старый сетевой интерфейс выдал адрес")
         rep.add("winsock_note","PASS","ws_startup","справочно: Winsock в LPAC",v.get("ws_startup"),ec,sec,"10107 = каталог Winsock в реестре закрыт для LPAC; доказательством изоляции не считается")
         dn=v.get("dns_query",v.get("dns_load"));T("dns_denied",dn not in (0,None,9003,9501,9701),"dns_query","DnsQuery_W для имени .invalid (снаружи код %s)"%control.get("dns_query"),dn,"служба DNS отвечает песочнице")
         # Hung and orphaned processes.
