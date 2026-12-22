@@ -134,7 +134,7 @@ partial class MainWindow : Form
         RestorePlace();
         Load += delegate { StartWeb(); };
         FormClosing += OnClosingWindow;
-        SizeChanged += delegate { Tell(); };
+        SizeChanged += delegate { KeepSize(); Tell(); };
     }
 
     // Перед закрытием забираем из страницы последние буквы.
@@ -205,8 +205,18 @@ partial class MainWindow : Form
         }
         base.WndProc(ref m);
     }
-    // WinForms прибавляет высоту убранной панели к размеру окна — возвращаем настоящий размер.
-    protected override void SetBoundsCore(int x, int y, int w, int h, BoundsSpecified s) { base.SetBoundsCore(x, y, w, h, s); }
+    // После «Свернуть/Развернуть» WinForms прибавляет высоту убранной панели — возвращаем прежний размер.
+    FormWindowState was = FormWindowState.Normal; Size normal;
+    void KeepSize()
+    {
+        var now = WindowState;
+        if (now == FormWindowState.Normal)
+        {
+            if (was != FormWindowState.Normal && !normal.IsEmpty) { was = now; if (Size != normal) { var n = normal; BeginInvoke((Action)delegate { if (WindowState == FormWindowState.Normal) Size = n; }); } return; }
+            normal = Size;
+        }
+        was = now;
+    }
 
     void Command(Dictionary<string, object> o)
     {

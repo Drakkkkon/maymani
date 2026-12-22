@@ -7,9 +7,10 @@ button{font:inherit;color:inherit;margin:0;padding:0;border:0;background:none;cu
 #paper{position:absolute;left:0;top:0;right:0;background:#efeadd url(img/paper.jpg) 0 0 repeat;will-change:transform}
 #text{position:absolute;top:0;left:0;will-change:transform}
 .anim #text,.anim #paper{transition:transform .13s cubic-bezier(.3,1.25,.6,1)}
-.r{position:absolute;left:0;white-space:pre}
+#rows{font-size:20px;line-height:32px}
+.r{position:absolute;left:0;height:32px;white-space:pre}
 .r span{position:relative}
-.r i{position:absolute;left:0;font-style:normal;color:#1b1918}
+.r i{position:absolute;left:0;top:-5px;font-style:normal;color:#1b1918}
 #caret{position:absolute;height:2px;background:#23211f;opacity:.6}
 #car{position:absolute;left:0;right:0;height:60px;pointer-events:none}
 #bar{position:absolute;left:0;right:0;top:0;height:60px;background:url(img/bar.jpg) center/auto 100%;box-shadow:0 -2px 6px rgba(0,0,0,.35)}
