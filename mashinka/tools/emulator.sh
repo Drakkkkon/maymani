@@ -19,8 +19,9 @@ for x in 0.04 0.12 0.21 0.29 0.38; do tap $x 0; done; tap 0.62 3; tap 0.12 1; ta
 adb exec-out screencap -p > shots/2.png
 tap 0.14 3; sleep 1; tap 0.21 0; tap 0.29 0; tap 0.95 2; sleep 1
 adb exec-out screencap -p > shots/3.png
-tap 0.05 3; sleep 1; adb exec-out screencap -p > shots/4.png
-adb shell input keyevent BACK; sleep 1; adb shell input keyevent HOME; sleep 1
+tap 0.05 3; sleep 1; adb exec-out screencap -p > shots/4.png; sleep 5; adb exec-out screencap -p > shots/4b.png
+adb shell input keyevent BACK; sleep 2; tap 0.05 3; sleep 1; adb exec-out screencap -p > shots/4c.png; adb shell input keyevent BACK; sleep 2; adb exec-out screencap -p > shots/4d.png
+adb shell input keyevent BACK; sleep 1;  adb shell input keyevent HOME; sleep 1
 adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 5
 adb exec-out screencap -p > shots/5.png
 adb logcat -d | grep -E "$P|AndroidRuntime|chromium.*(ERROR|Uncaught)" | tail -40 > shots/log.txt
