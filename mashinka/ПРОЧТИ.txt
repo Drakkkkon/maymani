@@ -1,0 +1,9 @@
+Печатная машинка 1.0.0 — Android и Windows
+core/     сама программа (HTML, CSS, JS, картинки, шрифт, звуки), общая для обеих систем
+android/  оболочка для телефона, сборка android/build.sh (ключ подписи на GitHub не хранится)
+windows/  оболочка для Windows 10/11 (.NET Framework 4.8 + WebView2), сборка windows/build.ps1, один файл exe
+tools/    подготовка шрифта и проверка в эмуляторе
+Шрифт: TT2020 Style E, Fredrick R. Brennan, SIL Open Font License 1.1 (core/OFL.txt), добавлены буквы Ү ү Ұ ұ.
+Звуки: проект daktilo, https://github.com/orhun/daktilo, лицензия MIT / Apache-2.0.
+Картинки сделаны владельцем в Gemini.
+Новая версия: поднять номер в VERSION, core/app.js, android/AndroidManifest.xml (и versionCode), windows/Program.cs.
