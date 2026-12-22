@@ -533,7 +533,7 @@ def main():
     bridge=Bridge(Path(loc)/"ClassicStudio"/"v2"/"Projects")
     for line in sys.stdin.buffer:
         try:
-            if len(line)>LIMIT*3:continue
+            if len(line)>LIMIT*3 or not line.strip():continue
             r=response(bridge,json.loads(line))
             if r is not None: print(json.dumps(r),flush=True)
         except Exception: print(json.dumps({"jsonrpc":"2.0","id":None,"error":{"code":-32700,"message":"Invalid JSON"}}),flush=True)

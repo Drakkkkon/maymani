@@ -17,6 +17,8 @@ jobs:
         with: {persist-credentials: false}
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
+      - shell: pwsh
+        run: Expand-Archive ClassicStudio-MCP-0.5.11-Full-Native-Security.zip un; Remove-Item classic-mcp -Recurse; Move-Item un/ClassicStudio-MCP-0.5.11 classic-mcp
       - run: python -X utf8 -B classic-mcp/tests/run_tests.py -v
       - run: python -m pip download ziglang==0.13.0 --no-deps -d wheel; python -m zipfile -e (Get-ChildItem wheel/*.whl).FullName zig
       - run: python -X utf8 -B classic-mcp/tests/e2e_windows.py zig/ziglang
