@@ -20,7 +20,7 @@ def go(label,lpac,caps,flags,exp):
     pol=C.c_uint(1)
     if lpac:api.ok(api.UpdateProcThreadAttribute(b,0,0x2000f,C.byref(pol),4,None,None),"l")
     si=N.STARTUPINFOEX();si.StartupInfo.cb=C.sizeof(si);si.lpAttributeList=C.cast(b,P);pi=N.PROCESS_INFORMATION()
-    env="\0".join(["SystemRoot=C:\\Windows","PATH=C:\\Windows\\System32","TEMP="+str(o)])+"\0\0"
+    env="\0".join(sorted(["SystemRoot=C:\\Windows","PATH=C:\\Windows\\System32","TEMP="+str(o),"TMP="+str(o),"LOCALAPPDATA="+str(o),"USERPROFILE="+str(o),"APPDATA="+str(o)]))+"\0\0"
     e=str(i/"exp.exe");api.ok(api.CreateProcessW(e,C.create_unicode_buffer('"%s" -p'%e),None,None,False,0x80400|flags,C.create_unicode_buffer(env),str(o),C.byref(si),C.byref(pi)),"launch")
     w=api.WaitForSingleObject(pi.hProcess,100000);c=C.c_uint();api.GetExitCodeProcess(pi.hProcess,C.cast(C.byref(c),C.POINTER(N.DWORD)));api.TerminateProcess(pi.hProcess,1)
     print("=====",label,"wait",w,"exit",hex(c.value));f=o/"exp.txt"
