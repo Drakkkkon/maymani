@@ -136,7 +136,7 @@ function resize() {
   if (WIN) { cols = Math.max(12, Math.min(72, Math.floor((W - 104) / CW))); left = Math.round(Math.max(28, Math.min((W - cols * CW) / 2, W - 76 - cols * CW))); kbH = 0; }
   else { var m = W < 340 ? 18 : W < 700 ? 30 : 60; cols = Math.max(12, Math.min(72, Math.floor((W - 2 * m) / CW))); left = Math.round((W - cols * CW) / 2); sizeKeys(); }
   var bar = H - kbH - 60; car.style.top = bar + 'px'; car.hidden = !S.car; line = bar - 60; limit = H - kbH - (WIN ? 28 : 10);
-  tile = Math.max(1, Math.round((W > 1100 ? 1100 : W) * 3910 / 1100)); paper.big = W <= 900;
+  tile = Math.max(1, Math.round((W > 1100 ? 1100 : W) * 1656 / 1100)); paper.big = W <= 900;
   paper.style.backgroundSize = (W > 1100 ? 1100 : W) + 'px ' + tile + 'px'; paper.style.height = (paper.big ? H + tile : H) + 'px';
   if (paper.big) paper.style.backgroundPosition = '0 0'; else paper.style.transform = 'none';
   rowsEl.textContent = ''; pool = {}; relayout(); follow(false); render();
