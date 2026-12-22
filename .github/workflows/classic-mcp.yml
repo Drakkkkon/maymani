@@ -5,16 +5,21 @@ on:
 permissions:
   contents: read
 jobs:
-  lpac:
+  windows:
     strategy:
       fail-fast: false
       matrix:
         os: [windows-2025, windows-2022]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
-      - run: python -X utf8 exp/drive.py base exp/exp.exe
+      - run: python -X utf8 -B classic-mcp/tests/run_tests.py -v
+      - run: python -m pip download ziglang==0.13.0 --no-deps -d wheel; python -m zipfile -e (Get-ChildItem wheel/*.whl).FullName zig
+      - run: python -X utf8 -B classic-mcp/tests/e2e_windows.py zig/ziglang
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "ipa-${{ matrix.os }}", path: '~/AppData/Local/Temp/classic-selftest.ipa'}
