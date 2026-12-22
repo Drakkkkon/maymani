@@ -83,7 +83,10 @@ static void winsock(void){
  HMODULE w=LoadLibraryW(L"ws2_32.dll");out("ws_load",w?0:GetLastError());if(!w)return;static BYTE d[600];
  int(WINAPI*st)(WORD,void*)=(void*)GetProcAddress(w,"WSAStartup");UINT_PTR(WINAPI*so)(int,int,int)=(void*)GetProcAddress(w,"socket");int(WINAPI*co)(UINT_PTR,const void*,int)=(void*)GetProcAddress(w,"connect");int(WINAPI*le)(void)=(void*)GetProcAddress(w,"WSAGetLastError");int(WINAPI*cl)(UINT_PTR)=(void*)GetProcAddress(w,"closesocket");
  int e=st(0x202,d);out("ws_startup",e);if(e)return;UINT_PTR q=so(2,1,6);out("ws_socket",q==(UINT_PTR)-1?le():0);if(q==(UINT_PTR)-1)return;
- BYTE a[16]={2,0,(BYTE)(cfg_port[0]>>8),(BYTE)cfg_port[0],127,0,0,1};out("ws_connect",co(q,a,16)?le():0);cl(q);}
+ int(WINAPI*io)(UINT_PTR,long,unsigned long*)=(void*)GetProcAddress(w,"ioctlsocket");int(WINAPI*se)(int,void*,void*,void*,const void*)=(void*)GetProcAddress(w,"select");int(WINAPI*go)(UINT_PTR,int,int,char*,int*)=(void*)GetProcAddress(w,"getsockopt");
+ BYTE a[16]={2,0,(BYTE)(cfg_port[0]>>8),(BYTE)cfg_port[0],127,0,0,1};unsigned long on=1;io(q,0x8004667E,&on);int r=co(q,a,16)?le():0;
+ if(r==10035){struct{unsigned n;UINT_PTR s[64];}wr,ex;wr.n=ex.n=1;wr.s[0]=ex.s[0]=q;long tv[2]={2,500000};int k=se(0,0,&wr,&ex,tv);if(k==0)r=10060;else if(k<0)r=le();else{int v=0,n=4;go(q,0xffff,0x1007,(char*)&v,&n);r=v;}}
+ out("ws_connect",r);cl(q);}
 static void dns(void){HMODULE w=LoadLibraryW(L"dnsapi.dll");out("dns_load",w?0:GetLastError());if(!w)return;
  LONG(WINAPI*q)(const WCHAR*,WORD,DWORD,void*,void**,void*)=(void*)GetProcAddress(w,"DnsQuery_W");void*r=0;out("dns_query",q(L"classic-studio-probe.invalid",1,8,0,&r,0));}
 

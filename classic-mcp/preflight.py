@@ -122,10 +122,10 @@ def security(c,rep):
         # Full probe + host inspection of the live child.
         base=srv.snapshot();seen={}
         def running(cc,job,root):
-            if (c.input/"go.txt").exists():return
+            if (c.input/"go.txt").exists() or not (c.output/"child.txt").exists():return
             for pid in cc.pids(job):
-                if pid!=root and pid not in seen and (c.output/"child.txt").exists():
-                    seen[pid]=cc.inspect(job,pid);put(c.input/"go.txt",b"go")
+                if pid!=root:seen[pid]=cc.inspect(job,pid) # every descendant, a console host included
+            put(c.input/"go.txt",b"go")
         r=c.launch(probe,["full"],timeout=90,processes=4,log=c.run/"full.log",env=env,running=running);tk=r["token"];ec=r["exit_code"];sec=r["seconds"]
         v=parse(out("full.log"),nonce);hits={k:n-base[k] for k,n in srv.snapshot().items()}
         T=lambda n,ok,stage,mech,win=None,why="":rep.check(n,ok,stage,mech,win,ec,sec,why)
@@ -140,11 +140,12 @@ def security(c,rep):
         T("output_write",v["output_write"]==0 and read(c.output/"write-test.txt",64)==b"fixture","file_access","создание файла в output + чтение хостом",v["output_write"],"в output нельзя писать")
         T("in_job",v["in_job"]==1,"job","IsProcessInJob")
         # Child.
-        kid=next(iter(seen.values()),{});cv={}
+        cv={}
         try:cv=parse(read(c.output/"child.txt",65536),nonce)
         except (OSError,ValueError,Denied):pass
+        kid=seen.get(cv.get("pid"),{});family=all(x["lpac"] and x["no_capabilities"] and x["container_sid_match"] and x["in_our_job"] for x in seen.values())
         T("child_started",v["child_status"]==0 and v.get("child_wait")==0 and v.get("child_exit")==0,"child_start","NtCreateUserProcess с токеном родителя",v["child_status"] or v.get("child_exit"),"дочерний процесс не запустился")
-        T("child_lpac",bool(kid.get("lpac") and kid.get("no_capabilities") and kid.get("container_sid_match") and cv.get("noallapppkg")==1),"child_token","хост сам проверил токен живого дочернего процесса",None,"у дочернего процесса другой токен или хост не успел его проверить")
+        T("child_lpac",bool(family and kid.get("lpac") and kid.get("no_capabilities") and kid.get("container_sid_match") and cv.get("noallapppkg")==1),"child_token","хост сам проверил токен живого дочернего процесса",None,"у дочернего процесса другой токен или хост не успел его проверить")
         T("child_in_job",bool(kid.get("in_our_job")),"child_job","IsProcessInJob для нашего Job",None,"дочерний процесс вне Job")
         T("child_isolated",bool(cv) and all(cv.get(k) in DENIED for k in ("private_read","private_write","all_packages_read","other_project_read","input_write","input_create","sdk_write","junction_read")) and cv.get("tcp4_status")!=0,"child_access","те же проверки файлов и TCP из дочернего процесса",None,"у дочернего процесса есть лишний доступ")
         rep.add("createprocessw_note","PASS","child_start","справочно: CreateProcessW",v["createprocess_error"],ec,sec,"CreateProcessW в LPAC без capabilities не читает реестр AppCertDlls (ошибка 5 ожидаема); компилятору дочерние процессы не нужны")
