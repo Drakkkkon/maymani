@@ -253,6 +253,18 @@
    "sha256": "852ef1939336cfa18f3f1136a13f704d6985a7e2974a96536551a354fb41e8ba",
    "date": "2026-12-17",
    "update": "https://raw.githubusercontent.com/Drakkkkon/maymani/main/updates/anlimited.json"
+  },
+  {
+   "id": "mashinka",
+   "name": "Печатная машинка",
+   "kind": "apps",
+   "pkg": "kz.drakkkkon.mashinka",
+   "versionCode": 10000,
+   "version": "1.0.0",
+   "url": "https://raw.githubusercontent.com/Drakkkkon/maymani/archives/mashinka/PechatnayaMashinka_v1.0.0.apk",
+   "size": 2066530,
+   "sha256": "bd3cbee910e480e68885daf4192d51d4676f971c0ff10128e3125bd21a703def",
+   "date": "2026-12-22"
   }
  ]
 }

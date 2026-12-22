@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Печатная машинка</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="sheet" role="textbox" aria-multiline="true" aria-label="Лист бумаги">
+  <div id="paper"></div>
+  <div id="text"><div id="rows"></div><div id="caret"></div></div>
+</div>
+<div id="car" hidden><div id="bar"></div><div id="hit"><div id="rib"></div><div id="guide"></div></div></div>
+<div id="kb" hidden></div>
+<div id="winkeys" hidden>
+  <div id="grab"></div><div id="topedge"></div>
+  <div class="wk top"><button class="k" data-w="min" title="Свернуть" aria-label="Свернуть"></button><button class="k" data-w="max" title="Развернуть" aria-label="Развернуть"></button><button class="k" data-w="close" title="Закрыть" aria-label="Закрыть"></button></div>
+  <div class="wk bottom"><button class="k" data-w="car" title="Каретка" aria-label="Каретка"></button><button class="k" data-w="menu" title="Меню" aria-label="Меню"></button></div>
+</div>
+<textarea id="inp" hidden spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Печатать"></textarea>
+<div id="layer"></div>
+<script src="sounds.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
