@@ -90,7 +90,8 @@ static const BYTE lo4[4]={127,0,0,1},lo6[16]={0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},d
 static void raw_network(void){
  afd("tcp4",0,0,lo4,cfg_port[0],cfg_nonce);afd("tcp6",1,0,lo6,cfg_port[1],cfg_nonce);afd("udp4",0,1,lo4,cfg_port[2],cfg_nonce);afd("udp6",1,1,lo6,cfg_port[3],cfg_nonce);
  /* 192.0.2.1 is TEST-NET-1 (RFC 5737): reserved, never a real host. */
- afd("testnet_tcp",0,0,doc4,9,cfg_nonce);afd("testnet_udp",0,1,doc4,9,cfg_nonce);}
+ afd("testnet_tcp",0,0,doc4,9,cfg_nonce);afd("testnet_udp",0,1,doc4,9,cfg_nonce);
+ tdi("tdi_udp",L"\\Device\\Udp",0,cfg_port[2],cfg_nonce);tdi("tdi_tcp",L"\\Device\\Tcp",0,0,0);tdi("tdi_udp6",L"\\Device\\Udp6",1,0,0);tdi("tdi_tcp6",L"\\Device\\Tcp6",1,0,0);tdi("tdi_raw",L"\\Device\\RawIp",0,0,0);}
 static void winsock(void){
  HMODULE w=LoadLibraryW(L"ws2_32.dll");out("ws_load",w?0:GetLastError());if(!w)return;static BYTE d[600];
  int(WINAPI*st)(WORD,void*)=(void*)GetProcAddress(w,"WSAStartup");UINT_PTR(WINAPI*so)(int,int,int)=(void*)GetProcAddress(w,"socket");int(WINAPI*co)(UINT_PTR,const void*,int)=(void*)GetProcAddress(w,"connect");int(WINAPI*le)(void)=(void*)GetProcAddress(w,"WSAGetLastError");int(WINAPI*cl)(UINT_PTR)=(void*)GetProcAddress(w,"closesocket");
