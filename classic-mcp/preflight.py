@@ -191,13 +191,14 @@ def compile_tests(c,rep):
     def timed(name,args,timeout):
         t=time.monotonic();code,log=run(name,args,timeout);info[name]=(code,round(time.monotonic()-t,2));return code,log
     try:
-        write("app.c",b"int fixture(void) { return 42; }\n");code,log=timed("zig_compile",builder.compile_args(inc)[:-4]+["-c","../input/app.c","-o","app.o"],90)
-        macho=output("app.o",1<<20) if code==0 else b""
-        rep.check("zig_starts",code==0,"zig_compile","zig clang внутри LPAC",None,code,info["zig_compile"][1],"Zig не запустился или вернул ошибку")
-        rep.check("armv7_object",macho[:12]==b"\xce\xfa\xed\xfe\x0c\0\0\0\x09\0\0\0","zig_compile","Mach-O object: CPU 12, подтип 9 (ARMv7)",None,code,info["zig_compile"][1],"не ARMv7 Mach-O")
-        write("layout.s",b".text\n.globl _start\n_start:\n bx lr\n");code,_=timed("assemble",builder.assemble_args(),60)
+        write("app.c",b"__attribute__((section(\"__TEXT,__start\"),used)) unsigned start(void) { return 0x12345678u; }\n");code,log=timed("zig_compile",builder.compile_args(inc),90)
+        rep.check("zig_starts",code==0,"zig_compile","zig clang внутри LPAC, один процесс",None,code,info["zig_compile"][1],"Zig не запустился или вернул ошибку")
+        text,_=builder.layout(output("apple.s",1<<20).decode("utf8")) if code==0 else (".err",0);write("layout.s",text.encode())
+        code,_=timed("assemble",builder.assemble_args(),60);obj=output("app.o",1<<20) if code==0 else b""
+        # movw r0,#0x5678 ; movt r0,#0x1234 exist only since ARMv6T2/ARMv7
+        rep.check("armv7_object",obj[:6]==b"\x7fELF\x01\x01" and obj[18:20]==b"\x28\x00" and bytes.fromhex("780605e3340241e3") in obj,"zig_assemble","объект ARM с инструкциями ARMv7 movw/movt",None,code,info["assemble"][1],"в объекте нет кода ARMv7")
         write("link.ld",builder.LINK_LD.encode());code,_=timed("link",["ld.lld","-T","../input/link.ld","app.o","-o","app.bin"],60);elf=output("app.bin",1<<20) if code==0 else b""
-        rep.check("armv7_link",elf[:6]==b"\x7fELF\x01\x01" and elf[16:20]==b"\x02\x00\x28\x00","zig_link","zig ld.lld: ELF EXEC, машина ARM",None,code,info["link"][1],"линковка не удалась")
+        rep.check("armv7_link",elf[:6]==b"\x7fELF\x01\x01" and elf[16:20]==b"\x02\x00\x28\x00" and elf[24:28]==b"\x00\x20\x00\x00","zig_link","zig ld.lld: ELF EXEC, ARM, точка входа 0x2000",None,code,info["link"][1],"линковка не удалась")
         t=time.monotonic();meta={"bundle_id":"kz.studio.selftest","name":"Classic Studio Test"}
         r=builder.build(read(HERE/"testapp.c"),meta,inc,write,run,output)
         rep.check("test_ipa",len(r["ipa"])>1000,"ipa","полный цикл: C → Mach-O ARMv7 → IPA, проверка хешей, версии iOS и библиотек",None,0,round(time.monotonic()-t,2))
