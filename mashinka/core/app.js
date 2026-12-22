@@ -379,5 +379,7 @@ window.addEventListener('resize', resize);
 window.__app = { insert: insert, back: back, act: act, state: S, doc: function () { return raw(doc); }, rows: function () { return rows.length; }, pos: function () { return pos; }, go: go };
 if (WIN) document.querySelector('[data-w=car]').classList.toggle('on', S.car);
 buildKeys(); resize();
+/* картинки меню и нажатых клавиш держим наготове, чтобы они не мигали при первом показе */
+window.__pre = 'wood.jpg frame.jpg leather.jpg toggle.png wide.png red.png folder.png icon.jpg key_down.png key_mid.png space_down.png bar.jpg guide.png ribbon.jpg'.split(' ').map(function (n) { var i = new Image(); i.src = 'img/' + n; if (i.decode) i.decode().catch(function () {}); return i; });
 if (document.fonts && document.fonts.load) document.fonts.load('20px Mashinka').then(function () { document.body.classList.add('ready'); });
 })();

@@ -71,7 +71,7 @@ partial class MainWindow
         if (started) return; started = true;
         try
         {
-            normal = Size; Activate(); web.Focus(); await Task.Delay(1500); Shot("1-empty");
+            normal = Size; string size0 = Size.ToString(); Activate(); web.Focus(); await Task.Delay(1500); Shot("1-empty");
             SendKeys.SendWait("Hello from Windows{ENTER}{ENTER}"); await Task.Delay(400);
             await Js("__app.insert('Дождь шёл с самого утра.\\n\\nГород за окном притих, и только машинка стучала в пустой комнате: тук, тук, тук — дзынь. ')");
             await Task.Delay(500); Shot("2-text");
@@ -80,11 +80,11 @@ partial class MainWindow
             await Js("__app.act('menu')"); await Task.Delay(600); Shot("4-menu"); await Js("__app.act('hide')");
             Command(new Dictionary<string, object> { { "a", "max" } }); await Task.Delay(900); Shot("5-max");
             var wa = Screen.FromControl(this).WorkingArea; var top = PointToScreen(Point.Empty); string size = ClientSize + " " + top + " " + wa;
-            Command(new Dictionary<string, object> { { "a", "max" } }); await Task.Delay(700); Shot("6-normal"); size += " до " + normal + " после " + Size;
+            Command(new Dictionary<string, object> { { "a", "max" } }); await Task.Delay(700); Shot("6-normal"); size += " до " + size0 + " после " + Size;
             Clipboard.SetText("вставка"); Command(new Dictionary<string, object> { { "a", "paste" } }); await Task.Delay(1200);
             string doc2 = await Js("__app.doc()"), saved = LoadTexts();
             File.WriteAllText(Path.Combine(Program.Shots, "result.txt"), doc + "\n" + doc2 + "\n" + size + "\n" + saved + "\nсекунды: " + (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalSeconds + "\nзвук: " + await Js("(typeof AudioContext)+' '+Object.keys(SOUNDS).length") + "\nшрифт: " + await Js("document.fonts.check('20px Mashinka')"));
-            if (doc.IndexOf("Hello from Windows") < 0 || doc.IndexOf("d\u0336") < 0 || doc2.IndexOf("вставка") < 0 || saved.IndexOf("вставка") < 0) Fail("тест не сошёлся");
+            if (doc.IndexOf("Hello from Windows") < 0 || doc.IndexOf("d\u0336") < 0 || doc2.IndexOf("вставка") < 0 || saved.IndexOf("вставка") < 0 || size0 != Size.ToString()) Fail("тест не сошёлся");
             Close();
         }
         catch (Exception e) { Fail(e.ToString()); }

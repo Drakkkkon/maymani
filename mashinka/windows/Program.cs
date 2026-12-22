@@ -206,16 +206,16 @@ partial class MainWindow : Form
         base.WndProc(ref m);
     }
     // После «Свернуть/Развернуть» WinForms прибавляет высоту убранной панели — возвращаем прежний размер.
-    FormWindowState was = FormWindowState.Normal; Size normal;
+    FormWindowState was = FormWindowState.Normal; Size normal; int changed;
     void KeepSize()
     {
         var now = WindowState;
-        if (now == FormWindowState.Normal)
-        {
-            if (was != FormWindowState.Normal && !normal.IsEmpty) { was = now; if (Size != normal) { var n = normal; BeginInvoke((Action)delegate { if (WindowState == FormWindowState.Normal) Size = n; }); } return; }
-            normal = Size;
-        }
-        was = now;
+        if (now != was) { was = now; changed = Environment.TickCount; if (now == FormWindowState.Normal && !normal.IsEmpty) { var n = normal; BeginInvoke((Action)delegate { if (WindowState == FormWindowState.Normal && Size != n) Size = n; }); } }
+        else if (now == FormWindowState.Normal && (changed == 0 || Environment.TickCount - changed > 400)) normal = Size;
+    }
+    protected override Size SizeFromClientSize(Size c)
+    {
+        int b = Native.GetSystemMetrics(32) + Native.GetSystemMetrics(92); return new Size(c.Width + 2 * b, c.Height + b);
     }
 
     void Command(Dictionary<string, object> o)

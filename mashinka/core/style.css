@@ -100,3 +100,5 @@ button{font:inherit;color:inherit;margin:0;padding:0;border:0;background:none;cu
 input.name{width:100%;border-width:0 0 2px;border-style:solid;border-color:#23211f;border-radius:0;background:none;font-family:inherit;color:inherit;outline:0;-webkit-user-select:text;user-select:text}
 .two{display:flex;gap:8px;margin-top:16px}.col{display:flex;flex-direction:column;gap:8px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* невидимый слой: видеопамять получает текстуры меню сразу при запуске */
+body:after{content:'';position:absolute;left:0;top:0;width:1px;height:1px;opacity:.01;pointer-events:none;z-index:-1;background:url(img/wood.jpg),url(img/frame.jpg),url(img/toggle.png),url(img/leather.jpg),url(img/key_down.png),url(img/key_mid.png),url(img/space_down.png),url(img/red.png),url(img/wide.png)}
