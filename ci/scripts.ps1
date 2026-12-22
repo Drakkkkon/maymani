@@ -12,7 +12,7 @@ $env:LOCALAPPDATA=$loc; $env:APPDATA="$user\AppData\Roaming"
 $pkg="$user\Downloads\ClassicStudio MCP"; New-Item -ItemType Directory -Force "$user\Downloads" | Out-Null; Copy-Item classic-mcp $pkg -Recurse
 $clicker={ param($n)
  Add-Type 'using System;using System.Runtime.InteropServices;public class W{[DllImport("user32.dll",CharSet=CharSet.Unicode)]public static extern IntPtr FindWindow(string c,string t);[DllImport("user32.dll")]public static extern bool PostMessage(IntPtr h,uint m,IntPtr w,IntPtr l);}'
- for($i=0;$i -lt 1200;$i++){ $h=[W]::FindWindow($null,'Classic Studio MCP'); if($h -ne [IntPtr]::Zero){ Start-Sleep -Milliseconds 300; [W]::PostMessage($h,0x111,[IntPtr]$n,[IntPtr]0)|Out-Null; "clicked $n"; Start-Sleep 1 }; Start-Sleep -Milliseconds 200 } }
+ for($i=0;$i -lt 1200;$i++){ $h=[W]::FindWindow('#32770','Classic Studio MCP'); if($h -ne [IntPtr]::Zero){ Start-Sleep -Milliseconds 300; [W]::PostMessage($h,0x111,[IntPtr]$n,[IntPtr]0)|Out-Null; "clicked $n"; Start-Sleep 1 }; Start-Sleep -Milliseconds 200 } }
 function Go($name,$in){ $global:LASTEXITCODE=0; "`n=== $name"; $in | cmd /c "`"$pkg\$name`"" 2>&1 | ForEach-Object { "$_" }; "=== exit $LASTEXITCODE"; $script:rc=$LASTEXITCODE }
 function Need($ok,$what){ if(-not $ok){ throw "FAILED: $what" } else { "OK: $what" } }
 "--- owner answers No"; $j=Start-Job $clicker -ArgumentList 7
