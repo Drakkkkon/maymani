@@ -1,0 +1,65 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Classic Studio — подключение ИИ</title>
+<style>
+:root{--ink:#142a48;--mut:#526789;--blue:#2356c5;--green:#087657;--red:#b3261e;--line:#dfe5ef}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 'Segoe UI',system-ui,sans-serif;color:var(--ink);background:#f4f7fc}
+header{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:18px 28px;background:linear-gradient(100deg,#daeaff,#eae5fc);border-bottom:1px solid var(--line)}
+h1{font-size:21px;margin:0;font-weight:600}h2{font-size:18px;margin:0 0 12px;font-weight:600}header span{color:var(--mut)}header .sp{flex:1}
+main{max-width:1180px;margin:0 auto;padding:22px 28px 60px;display:grid;gap:18px}
+section{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px 22px;min-width:0}
+button{font:600 14px 'Segoe UI',system-ui,sans-serif;color:var(--ink);background:#fff;border:1px solid #d5dfeb;border-radius:8px;padding:8px 14px;cursor:pointer}button:hover{background:#e9f2ff;border-color:#728ef5}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+button.p{background:var(--blue);border-color:var(--blue);color:#fff}button.p:hover{background:#143eab}button.d{background:var(--red);border-color:var(--red);color:#fff}button.d:hover{background:#8c1d18}
+input,select{font:inherit;padding:7px 10px;border:1px solid #ced9e9;border-radius:6px;background:#fff;color:var(--ink);min-width:0}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:7px 20px;margin:0}dt{color:var(--mut)}dd{margin:0;overflow-wrap:anywhere}
+.ok{color:var(--green);font-weight:600}.no{color:var(--red);font-weight:600}.mut{color:var(--mut)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%}th{font-weight:600;color:var(--mut);text-align:left}th,td{padding:8px 14px 8px 0;border-bottom:1px solid #edf1f7;vertical-align:top}td.n{white-space:nowrap}
+code,pre{font:13px/1.5 Consolas,monospace}pre{background:#13223b;color:#d2eaff;border-radius:10px;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0;max-height:420px;overflow:auto}
+#msg{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);max-width:min(640px,92vw);background:#142a48;color:#fff;border-radius:10px;padding:12px 18px;display:none}
+@media(max-width:640px){header,main{padding-left:16px;padding-right:16px}dl{grid-template-columns:1fr;gap:2px}dd{margin-bottom:8px}}
+</style></head><body>
+<header><h1>Подключение ИИ</h1><span id="ver"></span><span class="sp"></span><button class="d" id="stop">Остановить всё</button></header>
+<main>
+<section><h2>Состояние</h2><dl id="state"></dl></section>
+<section><h2>Сеанс на 60 минут</h2><div id="sess"></div><div class="row"><select id="proj" aria-label="Проект"></select><label><input type="checkbox" id="bld" checked> разрешить сборку IPA</label><button class="p" id="go">Начать сеанс</button><button id="end">Завершить сеанс</button></div></section>
+<section><h2>Клиенты</h2><div class="tw" id="clients"></div><div class="row"><input id="cname" placeholder="Название, например Claude Code" aria-label="Название клиента" size="30"><button id="cadd">Добавить клиента</button></div><div id="tok"></div></section>
+<section><h2>Очередь заданий</h2><div class="tw" id="jobs"></div></section>
+<section><h2>Журнал текущего сеанса</h2><div class="tw" id="ops"></div><div class="row"><button id="rep">Показать отчёт</button></div><div id="rtext"></div></section>
+<section><h2>Проверка безопасности</h2><div id="gate"></div></section>
+</main><div id="msg" role="status"></div>
+<script>
+const $=i=>document.getElementById(i),key=location.hash.slice(1);let S=null,tok=null;
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+const say=t=>{const m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(say.t);say.t=setTimeout(()=>m.style.display='none',6000)};
+async function api(p,b){let r;try{r=await fetch('/api/'+p,{method:'POST',headers:{'Content-Type':'application/json','X-Panel-Key':key},body:JSON.stringify(b||{})})}catch(e){throw Error('Сервер не отвечает. Запустите 09-start-server.cmd')}
+ if(r.status==401)throw Error('Ключ панели устарел. Откройте панель заново через 09-start-server.cmd');const j=await r.json();if(!j.ok)throw Error(j.error);return j.data}
+const act=f=>async()=>{try{await f();await load()}catch(e){say(e.message)}};
+const hm=t=>t?new Date(t*1000).toLocaleTimeString('ru'):'—';
+function dl(o,rows){o.replaceChildren(...rows.flatMap(([a,b,c])=>[el('dt',a),el('dd',b,c)]))}
+function table(o,head,rows,empty){if(!rows.length){o.replaceChildren(el('p',empty,'mut'));return}const t=el('table'),h=el('tr');head.forEach(x=>h.append(el('th',x)));t.append(h);rows.forEach(r=>{const tr=el('tr');r.forEach(c=>{const td=el('td');if(c instanceof Node)td.append(c);else td.textContent=c==null?'':c;tr.append(td)});t.append(tr)});o.replaceChildren(t)}
+const copy=t=>navigator.clipboard.writeText(t).then(()=>say('Скопировано'),()=>say('Не удалось скопировать, выделите текст вручную'));
+function block(title,text){const d=el('div');const r=el('div',null,'row');r.append(el('b',title));const b=el('button','Копировать');b.onclick=()=>copy(text);r.append(b);d.append(r,el('pre',text));return d}
+function showTok(){const o=$('tok');if(!tok){o.replaceChildren();return}const py=S.studio+'\\runtime\\python.exe',f=S.studio+'\\classic_mcp.py';
+ o.replaceChildren(el('p','Токен клиента «'+tok.name+'» показан один раз. Скопируйте его сейчас.'),block('Токен',tok.token),
+ block('Claude Code: команда',`claude mcp add --transport http classic-studio ${S.url} --header "Authorization: Bearer ${tok.token}"`),
+ block('Claude Desktop: файл claude_desktop_config.json, токен не нужен',JSON.stringify({mcpServers:{'classic-studio':{command:py,args:['-X','utf8','-B',f]}}},null,2)));
+ const b=el('button','Скрыть токен');b.onclick=()=>{tok=null;showTok()};o.append(b)}
+function draw(){const s=S,g=s.gate;$('ver').textContent='Classic Studio MCP '+s.version;
+ const ext=s.clients.filter(c=>c.last).sort((a,b)=>b.last-a.last)[0];
+ dl($('state'),[['Сервер MCP','Работает '+Math.floor(s.uptime/60)+' мин','ok'],['Адрес на этом компьютере',s.url],['Сборка',!s.worker.active?'Остановлена':s.worker.job?'Идёт сборка':'Готова к работе',s.worker.active?'ok':'no'],['Последний запрос по сети',ext?ext.name+', '+hm(ext.last):'Запросов ещё не было'],['Туннель','Отдельная программа. Если она работает, время последнего запроса обновляется'],['Проверка безопасности',g.state=='passed'?'Пройдена':g.reason,g.state=='passed'?'ok':'no'],['Разрешённые проекты',s.projects.map(p=>p.project+(p.ok?'':' ('+p.error+')')).join(', ')||'Нет']]);
+ const l=s.session;$('sess').replaceChildren(l?el('p','Активен: проект «'+l.project+'», осталось '+Math.floor(l.seconds_left/60)+' мин '+l.seconds_left%60+' с. Сборка '+(l.operations.includes('build')?'разрешена.':'запрещена.'),'ok'):el('p','Сеанса нет: каждое действие ИИ спрашивает подтверждение, сборка закрыта.','mut'));
+ $('go').disabled=!!l;$('end').disabled=!l;
+ if($('proj').options.length!=s.projects.length)$('proj').replaceChildren(...s.projects.map(p=>{const o=el('option',p.project);o.value=p.project;return o}));
+ table($('clients'),['Клиент','Программа','Последний запрос','Запросов',''],s.clients.map(c=>{const b=el('button','Отключить');b.onclick=act(()=>api('client/revoke',{id:c.id}));return[c.name,c.app||'—',c.connected?'На связи, '+hm(c.last):hm(c.last),c.requests||0,b]}),'Сетевых клиентов нет. Claude Desktop подключается без токена, через stdio.');
+ table($('jobs'),['Создано','Проект','Кто','Состояние','Подробности',''],s.jobs.map(j=>{const f=['completed','failed','cancelled','expired','interrupted'].includes(j.state);let b='';if(!f){b=el('button','Отменить');b.onclick=act(()=>api('job/cancel',{project:j.project,job:j.job}))}
+  const e=(j.errors||[])[0];return[hm(j.created),j.project,j.initiator,j.state_ru+(f?'':', '+j.progress+'%'),j.ipa_sha256?'IPA в папке '+j.folder:e?(e.line?'Строка '+e.line+': ':'')+(e.message||e.kind):j.reason||'',b]}),'Заданий пока нет.');
+ table($('ops'),['Время','Кто','Операция','Этап'],s.operations.map(o=>[hm(o.time),o.client,o.operation,{authorized:'разрешена',committed:'записана',submitted:'в очереди'}[o.phase]||o.phase]),'Записей нет.');
+ const names={lpac:'LPAC',appcontainer:'AppContainer',no_capabilities:'Нет дополнительных прав',private_read_denied:'Приватные файлы не читаются',private_write_denied:'Приватные файлы не меняются',all_packages_read_denied:'Файлы ALL APPLICATION PACKAGES закрыты',input_write_denied:'Исходники только для чтения',sdk_write_denied:'Компилятор только для чтения',output_write_ok:'Папка вывода доступна',child_lpac:'Дочерний процесс в той же песочнице',loopback_denied:'Сеть закрыта',armv7_compile_ok:'Компиляция ARMv7',armv7_link_ok:'Линковка и IPA',job_empty:'Процессы завершаются',ordinary_control_ok:'Контрольный тест',native_startup_ok:'Запуск EXE'};
+ table($('gate'),['Проверка','Результат'],Object.entries(names).map(([k,n])=>[n,el('span',g[k]?'Пройдена':g.state=='not_run'?'Не проводилась':'Нет',g[k]?'ok':'no')]),'')}
+async function load(){S=await api('status');draw()}
+$('stop').onclick=act(async()=>{const r=await api('stop-all');say('Сеанс завершён, отменено заданий: '+r.cancelled)});
+$('go').onclick=act(()=>{say('Подтвердите сеанс в окне Windows');return api('session/start',{project:$('proj').value,build:$('bld').checked})});
+$('end').onclick=act(()=>api('session/stop'));
+$('cadd').onclick=act(async()=>{tok=await api('client/add',{name:$('cname').value});$('cname').value='';showTok()});
+$('rep').onclick=act(async()=>{const r=await api('report',{project:$('proj').value});$('rtext').replaceChildren(el('pre',r.text))});
+const tick=()=>load().catch(e=>{$('ver').textContent=e.message}).finally(()=>setTimeout(tick,2500));tick();
+</script></body></html>
