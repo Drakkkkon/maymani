@@ -44,6 +44,7 @@ jobs:
       matrix:
         include:
           - { kind: phone, api: 26, arch: x86, ram: 2048M, skin: 720x1440 }
+          - { kind: phone, mode: monkey, api: 26, arch: x86, ram: 2048M, skin: 720x1440 }
           - { kind: tablet, api: 34, arch: x86_64, ram: 4096M, skin: 2560x1600 }
     steps:
       - uses: actions/checkout@v4
@@ -67,9 +68,9 @@ jobs:
           ram-size: ${{ matrix.ram }}
           disable-animations: false
           emulator-options: -skin ${{ matrix.skin }} -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: python3 klik/ci/device.py ${{ matrix.kind }} old.apk new.apk out
+          script: python3 klik/ci/device.py ${{ matrix.kind }} old.apk new.apk out ${{ matrix.mode }}
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: device-${{ matrix.kind }}
+          name: device-${{ matrix.kind }}${{ matrix.mode }}
           path: out

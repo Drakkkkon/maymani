@@ -57,6 +57,18 @@ sh('settings put global package_verifier_enable 0; settings put secure immersive
 R['device'] = {k: sh('getprop ' + p) for k, p in {'android': 'ro.build.version.release', 'api': 'ro.build.version.sdk', 'abi': 'ro.product.cpu.abi'}.items()}
 R['device'].update(size=f'{W}x{H}', dpi=D, ram_mb=int(re.search(r'\d+', sh('grep MemTotal /proc/meminfo')).group()) // 1024); print(R['device'])
 
+if len(sys.argv) > 5 and sys.argv[5] == 'monkey':                         # только случайные касания: несколько наборов, со звуком, со следами зависаний
+    print(adb('install', '-r', NEW)); start(); time.sleep(4); stop(); put(f'{HERE}/saves/late.sav', DATA + '/files/klik.sav')
+    for seed in (1798158475090, 1, 2, 3, 4, 5):
+        start(); time.sleep(3); adb('logcat', '-c'); sh('rm -rf /data/anr/*')
+        mk = sh(f'monkey -s {seed} -p {PKG} --pct-touch 80 --pct-motion 18 --pct-majornav 2 --pct-syskeys 0 --throttle 40 --ignore-security-exceptions 6000', t=900)
+        c = crashes(); ok = 'Events injected: 6000' in mk and not c; check(f'случайные касания, набор {seed}', ok, c[:2])
+        if not ok:
+            open(f'{OUT}/monkey_{seed}.txt', 'w').write(mk); open(f'{OUT}/log_{seed}.txt', 'w').write(adb('logcat', '-d')); shot(f'monkey_{seed}')
+            tr = sh('cat /data/anr/* | head -c 400000'); open(f'{OUT}/anr_{seed}.txt', 'w').write(tr)
+            i = tr.find('"main" prio'); print(tr[i:i + 3500], flush=True); stop(); sh('input keyevent 4')
+    json.dump(R, open(f'{OUT}/result.json', 'w'), ensure_ascii=False, indent=1); sys.exit(0 if all(v['ok'] for v in R['checks'].values()) else 1)
+
 # ---------- 0.4.2: замеры и прогресс, накопленный этой версией
 print(adb('install', '-r', '-g', OLD)); start(); time.sleep(4); stop()
 old = '/tmp/klik_old.xml'; src = open(f'{HERE}/../app/src/test/resources/klik042_month.xml', encoding='utf8').read()
