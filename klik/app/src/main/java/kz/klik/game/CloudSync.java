@@ -133,6 +133,13 @@ final class CloudSync {
         return write(json, r.rev + 1, r.etag);
     }
 
+    /** Игрок сам попросил показать, что лежит в облаке. null — пусто. */
+    Result look() throws Cloud.CloudException {
+        Remote r = read();
+        if (r == null) r = readOld();
+        return r == null ? null : new Result(r.fmt > FMT ? Kind.NEWER : r.broken ? Kind.BROKEN : Kind.CONFLICT, r, r.at);
+    }
+
     // ---------------------------------------------------------------- чтение и запись
     private Result write(String json, long rev, String etag) throws Cloud.CloudException {
         String op = UUID.randomUUID().toString().substring(0, 18);

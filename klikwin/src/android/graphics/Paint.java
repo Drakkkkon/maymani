@@ -2,7 +2,7 @@ package android.graphics;
 
 /** Заменитель android.graphics.Paint. */
 public class Paint {
-    public static final int ANTI_ALIAS_FLAG = 1, SUBPIXEL_TEXT_FLAG = 2;
+    public static final int ANTI_ALIAS_FLAG = 1, SUBPIXEL_TEXT_FLAG = 2, HINTING_OFF = 0;
     public enum Style { FILL, STROKE }
     public enum Align { LEFT, CENTER, RIGHT }
     public enum Join { ROUND }
@@ -18,6 +18,7 @@ public class Paint {
     public void setStrokeJoin(Join j) {}
     public void setStrokeCap(Cap c) {}
     public void setLetterSpacing(float l) {}
+    public void setHinting(int h) {}
     public void setTextSize(float s) { size = s; }
     public void setTypeface(Typeface t) { tf = t; }
     public void setTextAlign(Align a) { align = a; }

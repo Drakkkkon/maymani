@@ -8,7 +8,7 @@ SHARED=../klik/app/src/main/java/kz/klik/game
 rm -rf out && mkdir -p out/classes
 javac -encoding UTF-8 --release 17 -Xlint:-options -d out/classes -cp "$JSON_JAR" \
   $(find src -name '*.java') \
-  $SHARED/Economy.java $SHARED/Store.java $SHARED/Theme.java $SHARED/Content.java $SHARED/World.java $SHARED/GameView.java $SHARED/Cloud.java
+  $(for f in Economy Store Theme Content World GameView Cloud CloudSync Keeper SaveFile History Report Goals Fmt L En; do echo $SHARED/$f.java; done)
 mkdir -p out/classes/sfx
 cp res/*.wav out/classes/sfx/
 mkdir -p out/classes/fonts

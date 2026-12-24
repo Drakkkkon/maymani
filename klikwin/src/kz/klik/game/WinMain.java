@@ -19,17 +19,20 @@ public final class WinMain {
     private static boolean selfTest() {
         boolean ok = true;
         try {
-            File tmp = File.createTempFile("klik", ".properties"); tmp.deleteOnExit();
-            FilePrefs prefs = new FilePrefs(tmp);
+            SaveFile.mover = MainActivity::replaceFile;
+            File dir = java.nio.file.Files.createTempDirectory("klik").toFile();
             Economy e = new Economy();
             e.money = 5000;
-            Store.save(prefs, e);
-            Economy e2 = new Economy();
-            Store.load(prefs, e2);
+            SaveFile files = new SaveFile(dir);
+            files.save(Store.toJson(new Economy()), new org.json.JSONObject()); files.save(Store.toJson(e), new org.json.JSONObject()); files.keepCopies(System.currentTimeMillis());
+            MainActivity act = MainActivity.headless(dir);
+            Economy e2 = act.economy();
             System.out.println("сохранение: " + (Math.abs(e2.money - 5000) < 1 ? "ок" : "ОШИБКА"));
             ok &= Math.abs(e2.money - 5000) < 1;
+            boolean code = Store.toJson(e2).equals(SaveFile.importCode(SaveFile.exportCode(e2)));
+            System.out.println("перенос кодом: " + (code ? "ок" : "ОШИБКА")); ok &= code;
 
-            GameView v = new GameView(new MainActivity(), e, prefs);
+            GameView v = act.view();
             v.hasVibration = false; v.vw = 360; v.vh = 680; v.th = Theme.make(0, 0);
             BufferedImage img = new BufferedImage(360, 680, BufferedImage.TYPE_INT_ARGB);
             java.awt.Graphics2D g = img.createGraphics();
@@ -39,7 +42,7 @@ public final class WinMain {
             System.out.println("рисование: " + (bg != 0 ? "ок" : "ОШИБКА"));
             ok &= bg != 0;
 
-            DesktopView dv = new DesktopView(new MainActivity(), e, prefs, v);
+            DesktopView dv = act.desk();
             dv.setSize(1280, 800);
             BufferedImage im2 = new BufferedImage(1280, 800, BufferedImage.TYPE_INT_ARGB);
             java.awt.Graphics2D g2 = im2.createGraphics();

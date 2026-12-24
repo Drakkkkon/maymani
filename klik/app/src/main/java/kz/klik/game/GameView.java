@@ -111,7 +111,7 @@ final class GameView extends View {
 
     void resumeGame() {
         if (running) return;
-        comeBack(act.awaySeconds());
+        comeBack(act.keep.awaySeconds());
         setWeek();
         if (overlay == OV_NONE && e.bought == 0 && e.prestige == 0) openOverlay(OV_HELLO);
         if (overlay == OV_NONE) checkDaily();
@@ -135,7 +135,8 @@ final class GameView extends View {
     }
 
     /** Афиша недели: группа фигур меняется каждый понедельник. */
-    private void setWeek() { e.weekGroup = (int) Math.floorMod(Math.floorDiv(todayNumber() + 3, 7L), 5L); }
+    private void setWeek() { e.weekGroup = weekGroup(); }
+    static int weekGroup() { return (int) Math.floorMod(Math.floorDiv(todayNumber() + 3, 7L), 5L); }
 
     /** Прогресс заменили целиком (импорт, копия, облако). away — сколько секунд прошло с того сохранения, если это известно точно. */
     void reloaded(double away) {
@@ -167,7 +168,7 @@ final class GameView extends View {
     void pauseGame() {
         running = false;
         if (overlay == OV_OFFLINE) { e.claimOffline(offAmount); offAmount = 0; overlay = OV_NONE; }
-        act.saveNow();
+        act.keep.saveNow();
     }
 
     private void openOverlay(int ov) { overlay = ov; overlayT0 = SystemClock.elapsedRealtime(); act.sfx(S_OPEN); }
@@ -481,8 +482,9 @@ final class GameView extends View {
         last = now;
         double step = Math.max(0.2, Math.min(1, e.autoInterval()));
         while (dt > 0) { double d = Math.min(step, dt); e.tick(d); dt -= d; }
-        if (now - lastSave > 10000) { act.saveSoon(); lastSave = now; setWeek(); }
-        if (act.signedIn() && now - lastCloud > 60000) { lastCloud = now; act.cloudAuto(); }
+        act.keep.frame();
+        if (now - lastSave > 10000) { act.keep.saveSoon(); lastSave = now; setWeek(); }
+        if (act.keep.signedIn() && now - lastCloud > 60000) { lastCloud = now; act.keep.cloud(false); }
         if (e.newFigure >= 0) {
             int g = e.newFigure; e.newFigure = -1;
             toast(L.f("Фигура «%s» собрана: доход ×%s", L.t(Content.FIG_NAMES[g]), fmtMult(Content.FIG_MULT[g])));
@@ -491,7 +493,7 @@ final class GameView extends View {
         int rd = readyMask(), fresh = rd & ~knownReady;
         if (fresh != 0) { toast(L.f("Награда готова: «%s»", L.t(Content.ACH_NAMES[Integer.numberOfTrailingZeros(fresh)]))); act.sfx(S_REWARD); }
         knownReady = rd;
-        if (e.newTrial >= 0) { toast(L.f("Испытание «%s» пройдено: доход навсегда +15%", L.t(Content.TRIAL_NAMES[e.newTrial]))); act.sfx(S_REWARD); e.newTrial = -1; act.changed(); }
+        if (e.newTrial >= 0) { toast(L.f("Испытание «%s» пройдено: доход навсегда +15%", L.t(Content.TRIAL_NAMES[e.newTrial]))); act.sfx(S_REWARD); e.newTrial = -1; act.keep.changed(); }
         int cc = e.chapCount();
         if (knownChap < 0) knownChap = cc;
         else if (cc > knownChap) { knownChap = cc; toast(L.f("Новая глава: «%s»", L.t(Content.CHAP_NAMES[cc - 1]))); act.sfx(S_REWARD); }
@@ -701,7 +703,7 @@ final class GameView extends View {
         float y = navTop() - 6 - STRIP_H, x = 8, w = 344, h = STRIP_H;
         if (page == Content.P_AUTO && panes == 1) {
             text("Автопокупка", 14, y + 17, 10.5f, th.muted, true, Paint.Align.LEFT, 90);
-            segmented(112, y - 1, 240, h, new String[]{"Всё сразу", "Бережно"}, e.autoMode, i -> { e.autoMode = i; act.changed(); toast(i == 0 ? "Автоулучшения тратят все деньги" : "Автоулучшения тратят не больше десятой части денег за раз"); });
+            segmented(112, y - 1, 240, h, new String[]{"Всё сразу", "Бережно"}, e.autoMode, i -> { e.autoMode = i; act.keep.changed(); toast(i == 0 ? "Автоулучшения тратят все деньги" : "Автоулучшения тратят не больше десятой части денег за раз"); });
             return;
         }
         if (e.guest >= 0) {
@@ -715,7 +717,7 @@ final class GameView extends View {
         if ((panes == 1 ? page : pageR) == Content.P_PERKS && e.perkRepeatable() > 0) {
             rr(x, y, w, h, 13, th.accent);
             text("Выбрать перки как в прошлом забеге", x + w / 2, y + 17, 11.5f, th.onAccent, true, Paint.Align.CENTER, w - 20);
-            hit(x, y - 2, w, h + 4, S_BUY, () -> { e.repeatPerks(); knownPerks = e.perkWaiting(); act.changed(); });
+            hit(x, y - 2, w, h + 4, S_BUY, () -> { e.repeatPerks(); knownPerks = e.perkWaiting(); act.keep.changed(); });
             return;
         }
         String call = e.prep ? "Новый забег: выберите школу и мир" : e.perkWaiting() > 0 ? "Перк ждёт выбора" : null;
@@ -745,7 +747,7 @@ final class GameView extends View {
     }
 
     /** Какой значок на шаре у каждого гостя. */
-    private static final int[] GUEST_SKIN = {1, 5, 7, 2, 4, 6, 3};
+    static final int[] GUEST_SKIN = {1, 5, 7, 2, 4, 6, 3};
 
     private void headHits() {
         for (int k = 0; k < 3; k++) if (e.petOpen(k)) {
@@ -888,7 +890,7 @@ final class GameView extends View {
                     text(L.f("+%s ур.", Math.max(1, (int) q[1])), btnX + btnW / 2, btnY + btnH * 0.44f, 11.5f * k, fg, true, Paint.Align.CENTER, btnW - 6);
                     text(fmt(q[1] > 0 ? q[0] : e.price(i, l)), btnX + btnW / 2, btnY + btnH * 0.8f, 9.5f * k, fg, false, Paint.Align.CENTER, btnW - 6);
                 }
-                if (ok) hit(btnX, y, 8 + 344 - btnX, ch, S_BUY, () -> { if (e.buy(i, mode)) { bumpT = now; act.changed(); } });
+                if (ok) hit(btnX, y, 8 + 344 - btnX, ch, S_BUY, () -> { if (e.buy(i, mode)) { bumpT = now; act.keep.changed(); } });
                 if (ok) say(L.f("%s, уровень %s. Купить уровней: %s, цена %s", darkBranch ? L.t(Content.DARK_NAMES[j]) : abilityName(group, j + 1), l, (int) q[1], fmt(q[0])));
             } else {
                 String sub = e.autoOwned[i] ? L.f("Куплено · ур. %s/%s", l, e.cap(i)) : "Сама покупает уровни";
@@ -899,7 +901,7 @@ final class GameView extends View {
                     int fg = ok ? th.onAccent : th.offText;
                     text("Купить", btnX + btnW / 2, btnY + btnH * 0.44f, 11.5f * k, fg, true, Paint.Align.CENTER, btnW - 6);
                     text(fmt(e.autoPrice(i)), btnX + btnW / 2, btnY + btnH * 0.8f, 9.5f * k, fg, false, Paint.Align.CENTER, btnW - 6);
-                    if (ok) hit(btnX, y, 8 + 344 - btnX, ch, S_BUY, () -> { if (e.buyAuto(i)) { bumpT = now; act.changed(); } });
+                    if (ok) hit(btnX, y, 8 + 344 - btnX, ch, S_BUY, () -> { if (e.buyAuto(i)) { bumpT = now; act.keep.changed(); } });
                     if (ok) say(L.f("%s: купить автоулучшение, цена %s", abilityName(group, j + 1), fmt(e.autoPrice(i))));
                 } else {
                     boolean on = e.autoOn[i];
@@ -907,7 +909,7 @@ final class GameView extends View {
                     int fg = on ? th.onAccent : th.offText;
                     text(on ? "ВКЛ" : "ВЫКЛ", btnX + btnW / 2, btnY + btnH * 0.44f, 11.5f * k, fg, true, Paint.Align.CENTER, btnW - 6);
                     text("авто", btnX + btnW / 2, btnY + btnH * 0.8f, 9.5f * k, fg, false, Paint.Align.CENTER, btnW - 6);
-                    hit(btnX, y, 8 + 344 - btnX, ch, S_SWITCH, () -> { e.autoOn[i] = !e.autoOn[i]; act.changed(); });
+                    hit(btnX, y, 8 + 344 - btnX, ch, S_SWITCH, () -> { e.autoOn[i] = !e.autoOn[i]; act.keep.changed(); });
                     say(L.f("%s, автоулучшение", abilityName(group, j + 1)) + ": " + L.t(on ? "включено" : "выключено"));
                 }
             }
@@ -980,7 +982,7 @@ final class GameView extends View {
             paragraph(v == 1 ? Content.PERK_A_WHEN : Content.PERK_B_WHEN[k], x + 28, yy + 54, w - 56, 10.5f, th.muted, 13, 3);
             button(x + 26, yy + bh - 38, w - 52, 30, sel ? "Выбрано" : pick != 0 ? "Не выбрано" : on ? "Выбрать" : "Пока закрыт", can ? 0 : sel ? 1 : 2, S_BUY, !can ? null : () -> {
                 if (!e.pickPerk(k, vv)) return;
-                knownPerks = e.perkWaiting(); closeOverlay(); toast(L.f("Перк «%s» выбран", L.t(Content.PERKS[k]))); act.changed();
+                knownPerks = e.perkWaiting(); closeOverlay(); toast(L.f("Перк «%s» выбран", L.t(Content.PERKS[k]))); act.keep.changed();
             });
             if (can) say(L.f("Выбрать: %s", Report.perk(k, v)));
         }
@@ -1003,7 +1005,7 @@ final class GameView extends View {
         if (panes > 1) {   // на планшете переключатель стоит под списком: полоска занята колонкой способностей
             float y = LIST_TOP + 10 * Math.min(64f, (listBottom() - LIST_TOP) / 10f) - 1;
             if (listBottom() - y < 24) y = navTop() - 30;
-            segmented(8, Math.min(y, navTop() - 30), 344, 26, new String[]{"Тратить всё сразу", "Тратить бережно"}, e.autoMode, i -> { e.autoMode = i; act.changed(); });
+            segmented(8, Math.min(y, navTop() - 30), 344, 26, new String[]{"Тратить всё сразу", "Тратить бережно"}, e.autoMode, i -> { e.autoMode = i; act.keep.changed(); });
         }
     }
 
@@ -1079,7 +1081,7 @@ final class GameView extends View {
                 rr(352 - 8 - bw, y + 7, bw, 32, 10, th.accent);
                 text(L.f("Забрать +%s%", Content.ACH_PCT[a]), 352 - 8 - bw / 2, y + 27, 11, th.onAccent, true, Paint.Align.CENTER, bw - 8);
                 hit(352 - 8 - bw, y, bw + 8, rh - 6, S_REWARD, () -> {
-                    if (e.claimAch(a)) { toast(L.f("Награда «%s»: доход +%s%", L.t(Content.ACH_NAMES[a]), Content.ACH_PCT[a])); act.changed(); }
+                    if (e.claimAch(a)) { toast(L.f("Награда «%s»: доход +%s%", L.t(Content.ACH_NAMES[a]), Content.ACH_PCT[a])); act.keep.changed(); }
                 });
             } else text("+" + Content.ACH_PCT[a] + "%", 352 - 14, y + 27, 11, done ? th.softText : th.muted, true, Paint.Align.RIGHT, 40);
             y += rh;
@@ -1169,7 +1171,7 @@ final class GameView extends View {
             float bw = 84, bh = Math.min(34, ih - 10), bx = x + w - 12 - bw, by = y + (ih - bh) / 2;
             rr(bx, by, bw, bh, 10, ok ? th.accent : th.offBg);
             text(maxed ? "MAX" : L.f("Купить %s оч.", e.shopPrice(k)), bx + bw / 2, by + bh / 2 + 4 * fs, 11, ok ? th.onAccent : th.offText, true, Paint.Align.CENTER, bw - 8);
-            if (ok) hit(bx - 4, y, bw + 16, ih, S_BUY, () -> { if (e.shopBuy(kk)) act.changed(); });
+            if (ok) hit(bx - 4, y, bw + 16, ih, S_BUY, () -> { if (e.shopBuy(kk)) act.keep.changed(); });
             y += ih + 6;
         }
     }
@@ -1207,7 +1209,7 @@ final class GameView extends View {
                 text(Content.RELIC_NAMES[r], x + sw / 2, y + 40, 10.5f, th.ink, true, Paint.Align.CENTER, sw - 8);
                 text(Content.RARITY_NAMES[Content.RELIC_RARITY[r]], x + sw / 2, y + 53, 9, rarityColor(Content.RELIC_RARITY[r]), true, Paint.Align.CENTER, sw - 8);
                 paragraphCentered(Content.RELIC_EFFECT[r], x + sw / 2, y + 67, sw - 10, 8.5f, th.muted, 10.5f, 4);
-                hit(x, y, sw, sh, S_TAP, () -> { e.unequip(slot); act.changed(); });
+                hit(x, y, sw, sh, S_TAP, () -> { e.unequip(slot); act.keep.changed(); });
             }
         }
         y += sh + 10;
@@ -1229,7 +1231,7 @@ final class GameView extends View {
             float bw = 70;
             rr(352 - 8 - bw, y + 9, bw, 32, 10, freeSlot ? th.accent : th.offBg);
             text("Надеть", 352 - 8 - bw / 2, y + 29, 11.5f, freeSlot ? th.onAccent : th.offText, true, Paint.Align.CENTER, bw - 8);
-            if (freeSlot) hit(352 - 8 - bw, y, bw + 8, rh, S_REWARD, () -> { if (e.equipRelic(rel)) act.changed(); });
+            if (freeSlot) hit(352 - 8 - bw, y, bw + 8, rh, S_REWARD, () -> { if (e.equipRelic(rel)) act.keep.changed(); });
             y += rh + 6;
         }
         if (shown == 0) {
@@ -1328,7 +1330,7 @@ final class GameView extends View {
     private void runWorldAct(World.Row r) {
         String msg = r.act.run();
         if (msg != null) toast(msg);
-        act.changed();
+        act.keep.changed();
         bumpT = now;
     }
 
@@ -1386,7 +1388,7 @@ final class GameView extends View {
 
     private void claimOffline() {
         e.claimOffline(offAmount); offAmount = 0;
-        act.saveLater();
+        act.keep.saveLater();
         overlay = OV_NONE;
         checkDaily();
     }
@@ -1397,7 +1399,7 @@ final class GameView extends View {
         double amount = day == 0 ? 0 : e.dailyAmount(day);
         int relic = e.claimDaily(today, rnd);
         if (relic == -2) { closeOverlay(); return; }
-        act.changed();
+        act.keep.changed();
         closeOverlay();
         String msg = L.f("Подарок дня: +%s", fmt(amount));
         if (day == 7) msg += relic >= 0 ? L.f(" и реликвия «%s»", L.t(Content.RELIC_NAMES[relic])) : L.t(" и 5 очков престижа");
@@ -1495,7 +1497,7 @@ final class GameView extends View {
         int g = e.guest, up = g == 1 ? e.tunerLevels() : 0, res = e.answerGuest(v, rnd);
         knownGuest = -1;
         closeOverlay();
-        act.sfx(S_REWARD); act.changed(); bumpT = now;
+        act.sfx(S_REWARD); act.keep.changed(); bumpT = now;
         if (g == 5 && v == 0) toast(L.f("Найдена реликвия «%s»", res >= 0 ? L.t(Content.RELIC_NAMES[res]) : "?"));
         else if (g == 2 && v == 1) toast(L.f("Получен самоцвет: %s", L.t(Content.GEM_NAMES[Math.max(0, res)])));
         else if (g == 1 && v == 1) toast(L.f("Уровней последней способности: +%s", up));
@@ -1709,7 +1711,7 @@ final class GameView extends View {
         // туман неизвестности
         section(y, 78, "Туман неизвестности");
         text(e.fog() ? "Вкладки и способности открываются по мере игры" : "Всё открыто с самого начала", 26, y + 56, 10.5f, th.muted, false, Paint.Align.LEFT, 250);
-        toggle(336 - 44, y + 36, e.fog(), "Туман неизвестности", () -> { e.flags ^= Economy.FLAG_NOFOG; act.changed(); });
+        toggle(336 - 44, y + 36, e.fog(), "Туман неизвестности", () -> { e.flags ^= Economy.FLAG_NOFOG; act.keep.changed(); });
         y += 86;
 
         // звук
@@ -1737,23 +1739,23 @@ final class GameView extends View {
         float bw3 = (312 - 16) / 3f;
         button(24, y + 128, bw3, 38, "Копировать код", 1, S_TAP, () -> act.copyCode());
         button(24 + bw3 + 8, y + 128, bw3, 38, "Вставить код", 1, S_TAP, () -> act.pasteCode());
-        button(24 + 2 * (bw3 + 8), y + 128, bw3, 38, "Вернуть копию", 1, S_TAP, () -> act.restoreBackup());
+        button(24 + 2 * (bw3 + 8), y + 128, bw3, 38, "Вернуть копию", 1, S_TAP, () -> act.keep.restoreBackup());
         y += 186;
 
         // аккаунт
         if (act.hasCloud()) {
         section(y, 122, "Аккаунт и облако");
-        if (!act.signedIn()) {
+        if (!act.keep.signedIn()) {
             paragraph("Войдите, чтобы прогресс хранился в облаке. Аккаунт тот же, что на сайтах.", 26, y + 42, 308, 11, th.muted, 14, 3);
             button(24, y + 76, 150, 36, "Войти", 0, S_TAP, () -> act.showAuth(false));
             button(186, y + 76, 150, 36, "Регистрация", 1, S_TAP, () -> act.showAuth(true));
         } else {
-            text(act.email(), 26, y + 42, 12.5f, th.ink, true, Paint.Align.LEFT, 308);
+            text(act.keep.email(), 26, y + 42, 12.5f, th.ink, true, Paint.Align.LEFT, 308);
             text(cloudLine.isEmpty() ? "Прогресс сохраняется в облако раз в минуту" : cloudLine, 26, y + 59, 10.5f, th.muted, false, Paint.Align.LEFT, 308);
             float bw = (312 - 16) / 3f;
-            button(24, y + 72, bw, 38, "Сохранить", 0, S_TAP, () -> act.cloudSaveManual());
-            button(24 + bw + 8, y + 72, bw, 38, "Загрузить", 1, S_TAP, () -> act.cloudLoadManual());
-            button(24 + 2 * (bw + 8), y + 72, bw, 38, "Выйти", 1, S_TAP, () -> act.signOut());
+            button(24, y + 72, bw, 38, "Сохранить", 0, S_TAP, () -> act.keep.cloudSaveManual());
+            button(24 + bw + 8, y + 72, bw, 38, "Загрузить", 1, S_TAP, () -> act.keep.cloudLoadManual());
+            button(24 + 2 * (bw + 8), y + 72, bw, 38, "Выйти", 1, S_TAP, () -> act.keep.signOut());
         }
         y += 130;
 

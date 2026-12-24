@@ -10,21 +10,19 @@ import java.nio.file.StandardOpenOption;
 import java.util.Random;
 import javax.swing.*;
 
-/** Окно программы для Windows: хозяйство вокруг игры — окно, меню по правой кнопке, настройки, вход в облако, диалоги, обновления. */
-public class MainActivity {
-    static final String VERSION_NAME = "0.4.2-alpha";
-    static final int VERSION_CODE = 8;
+/** Окно программы для Windows: хозяйство вокруг игры — окно, меню по правой кнопке, настройки, диалоги, файлы, обновления. Прогрессом и облаком занимается общий с телефоном Keeper. */
+public class MainActivity implements Keeper.Host {
+    static final String VERSION_NAME = "2.0.0-beta2";
+    static final int VERSION_CODE = 21;
     static final String UPDATE_URL = "https://drakkkkon.github.io/maymani/updates/klik-win.json";
-    private static final String[] MONTHS = {"янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"};
 
     private final Economy economy = new Economy();
     final Stats stats = new Stats();
     private boolean active = false;
     private GameView game;
     private SharedPreferences prefs;
-    private Cloud.Session session;
+    Keeper keep;
     private Cloud.Update update;
-    private boolean cloudBusy, conflictOpen;
     private Sfx sfx;
     private JFrame frame;
     private GamePanel panel;
@@ -60,22 +58,29 @@ public class MainActivity {
             System.exit(0);
             return;
         }
+        backupOld(dir);
         prefs = new FilePrefs(new File(dir, "klik.properties"));
-        Store.load(prefs, economy);
+        applyLanguage();
+        Fmt.scientific = prefs.getBoolean("sci", false);
+        SaveFile.mover = MainActivity::replaceFile;
+        keep = new Keeper(this, economy, new SaveFile(dir), prefs);
+        String note = keep.load();
         stats.load(prefs);
         Theme.seasonPref = prefs.getInt("season", -1);
         game = new GameView(this, economy, prefs);
-        game.hasVibration = false;
+        keep.game = game;
+        game.hasVibration = false; game.animOn = prefs.getBoolean("anim", true);
         game.themeId = prefs.getInt("theme", 0); game.accentId = prefs.getInt("accent", 0);
         game.th = Theme.make(game.themeId, game.accentId);
         game.fs = prefs.getFloat("fs", 1f);
         game.soundOn = prefs.getBoolean("sound", true); game.volume = prefs.getInt("volume", 60); game.vibOn = false;
         try { sfx = new Sfx(); } catch (Throwable ex) { sfx = null; }
-        loadSession();
-        if (session != null) economy.flags |= Economy.FLAG_CLOUD;
+        keep.loadSession();
         if (game.themeId == 1) economy.flags |= Economy.FLAG_NIGHT;
+        keep.begin();
         buildWindow();
         active = true;
+        if (note != null) say(note);
         javax.swing.Timer st = new javax.swing.Timer(1000, ev -> {
             if (!active) return;
             stats.tick(economy, 1.0);
@@ -83,8 +88,40 @@ public class MainActivity {
         });
         st.start();
         checkUpdate(false);
-        if (signedIn()) cloudCheckOnStart();
+        keep.resume();
     }
+
+    /** Прогресс версии 0.4.2 лежит в klik.properties. Перед первым запуском 2.0 откладываем нетронутую копию: с ней можно вернуться. */
+    private static void backupOld(File dir) {
+        File old = new File(dir, "klik.properties"), copy = new File(dir, "klik-0.4.2.properties");
+        if (!old.isFile() || copy.exists() || new File(dir, SaveFile.MAIN).exists()) return;
+        try { java.nio.file.Files.copy(old.toPath(), copy.toPath()); } catch (java.io.IOException ignored) { }
+    }
+
+    /** Замена файла одним действием: в Windows обычный renameTo не пишет поверх существующего. */
+    static boolean replaceFile(File from, File to) {
+        try {
+            try { java.nio.file.Files.move(from.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE); }
+            catch (java.nio.file.AtomicMoveNotSupportedException ex) { java.nio.file.Files.move(from.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING); }
+            return true;
+        } catch (java.io.IOException ex) { return false; }
+    }
+
+    /** Игра без окна: для самопроверки и снимков при сборке. */
+    static MainActivity headless(File dir) {
+        MainActivity a = new MainActivity();
+        a.prefs = new FilePrefs(new File(dir, "klik.properties"));
+        SaveFile.mover = MainActivity::replaceFile;
+        a.keep = new Keeper(a, a.economy, new SaveFile(dir), a.prefs);
+        a.keep.load();
+        a.game = a.keep.game = new GameView(a, a.economy, a.prefs);
+        a.game.hasVibration = false; a.game.th = Theme.make(0, 0);
+        a.desk = new DesktopView(a, a.economy, a.prefs, a.game);
+        return a;
+    }
+    GameView view() { return game; }
+    DesktopView desk() { return desk; }
+    Economy economy() { return economy; }
 
     private void buildWindow() {
         frame = new JFrame("Клик");
@@ -132,8 +169,8 @@ public class MainActivity {
         else frame.setLocationRelativeTo(null);
         frame.addWindowListener(new WindowAdapter() {
             @Override public void windowClosing(WindowEvent e) { exit(); }
-            @Override public void windowIconified(WindowEvent e) { pauseAll(); if (signedIn()) cloudUpload(false); }
-            @Override public void windowDeiconified(WindowEvent e) { resumeAll(); }
+            @Override public void windowIconified(WindowEvent e) { pauseAll(); keep.pause(); }
+            @Override public void windowDeiconified(WindowEvent e) { resumeAll(); keep.resume(); }
         });
         root.addComponentListener(new ComponentAdapter() {
             @Override public void componentResized(ComponentEvent e) {
@@ -150,7 +187,7 @@ public class MainActivity {
     /** Большое окно (меню слева) или маленькое вертикальное: переключается по ширине окна, обе версии играют в один и тот же прогресс. */
     private void setMode(boolean full) {
         if (modeApplied && full == deskMode) return;
-        deskMode = full; modeApplied = true;
+        deskMode = full; modeApplied = true; applyLanguage();
         if (full) { game.pauseGame(); cards.show(root, "desk"); desk.resume(); desk.requestFocusInWindow(); }
         else { desk.pause(); cards.show(root, "mini"); game.resumeGame(); panel.requestFocusInWindow(); }
     }
@@ -204,29 +241,78 @@ public class MainActivity {
         SharedPreferences.Editor ed = prefs.edit().putBoolean("full", deskMode).putInt("win_x", p.x).putInt("win_y", p.y);
         if (deskMode) ed.putInt("dwin_w", d.width).putInt("dwin_h", d.height); else ed.putInt("win_w", d.width).putInt("win_h", d.height);
         ed.apply();
-        if (session != null) {
-            Thread t = new Thread(() -> {
-                try {
-                    long remoteTs = Cloud.readUpdatedAt(session);
-                    if (remoteTs == 0 || remoteTs == prefs.getLong("cloud_ts", 0)) Cloud.write(session, Store.toJson(economy), System.currentTimeMillis());
-                } catch (Exception ignored) { }
-            });
-            t.setDaemon(true); t.start();
-            try { t.join(4000); } catch (InterruptedException ignored) { }
-        }
+        keep.lastCloud(4000);
+        keep.close();
         if (sfx != null) sfx.release();
         System.exit(0);
     }
 
     private void runOnUiThread(Runnable r) { SwingUtilities.invokeLater(r); }
-    private void say(String text) { game.toast(text); if (desk != null) desk.toast(text); }
+
+    // ---------------------------------------------------------------- окна и время для Keeper
+    public void ui(Runnable r) { SwingUtilities.invokeLater(r); }
+    public void say(String text) { game.toast(text); if (desk != null) desk.toast(L.t(text)); }
+    public void ask(String title, String text, String[] buttons, boolean canClose, GameView.IntAction then) { int i = ask(title, text, buttons); then.run(i < 0 && !canClose ? buttons.length - 1 : i); }
+    public void pick(String title, String[] items, GameView.IntAction then) {
+        JList<String> list = new JList<>(items); list.setSelectedIndex(0); list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION); list.setFixedCellHeight(28);
+        if (JOptionPane.showOptionDialog(frame, new JScrollPane(list), title, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, new String[]{L.t("Вернуть"), L.t("Отмена")}, null) == 0 && list.getSelectedIndex() >= 0) then.run(list.getSelectedIndex());
+    }
+    public void reloaded(double away) { if (deskMode) { game.reloaded(0); desk.reloaded(away); } else game.reloaded(away); }
+    public long elapsed() { return System.nanoTime() / 1000000L; }
+    /** Номер включения компьютера без установки чего-либо не узнать, поэтому время без игры считаем по часам (с защитой SaveFile.maxWall). */
+    public int boot() { return -1; }
+    public String device() { return "Windows"; }
+
+    void nextFrame(long wait) { game.postInvalidateDelayed(wait); }
+    void redrawHead() { }
+    void announce(String text) { }
+
+    // ---------------------------------------------------------------- язык, числа, перенос прогресса
+    int languagePref() { return prefs.getInt("lang", 0); }
+    private void applyLanguage() {
+        int l = prefs.getInt("lang", 0); String sys = java.util.Locale.getDefault().getLanguage();
+        // большое окно пока только на русском, маленькое переведено, как на телефоне
+        L.en = !deskMode && (l == 2 || l == 0 && !java.util.Arrays.asList("ru", "kk", "be", "uk", "ky").contains(sys));
+    }
+    void setLanguage(int i) { prefs.edit().putInt("lang", i).apply(); applyLanguage(); redrawAll(); }
+    void setScientific(boolean on) { Fmt.scientific = on; prefs.edit().putBoolean("sci", on).apply(); redrawAll(); }
+    void setAnimations(boolean on) { game.animOn = on; prefs.edit().putBoolean("anim", on).apply(); redrawAll(); }
+    boolean hasCloud() { return true; }
+    private void redrawAll() { game.invalidate(); if (desk != null) desk.repaint(); }
+
+    void exportFile() {
+        JFileChooser c = new JFileChooser(); c.setSelectedFile(new File(Keeper.fileName()));
+        if (c.showSaveDialog(frame) != JFileChooser.APPROVE_OPTION) return;
+        try {
+            java.nio.file.Files.write(c.getSelectedFile().toPath(), SaveFile.exportCode(economy).getBytes("UTF-8"));
+            economy.flags |= Economy.FLAG_CLOUD; keep.saveLater();
+            say("Прогресс сохранён в файл");
+        } catch (java.io.IOException ex) { say("Не удалось записать файл"); }
+    }
+
+    void importFile() {
+        JFileChooser c = new JFileChooser();
+        if (c.showOpenDialog(frame) != JFileChooser.APPROVE_OPTION) return;
+        try { keep.askImport(SaveFile.read(new java.io.FileInputStream(c.getSelectedFile()))); } catch (java.io.IOException ex) { say("Не удалось прочитать файл"); }
+    }
+
+    void copyCode() {
+        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(SaveFile.exportCode(economy)), null);
+        say("Код скопирован. Сохраните его в заметках или отправьте себе.");
+    }
+
+    void pasteCode() {
+        String t = null;
+        try { t = (String) Toolkit.getDefaultToolkit().getSystemClipboard().getData(java.awt.datatransfer.DataFlavor.stringFlavor); } catch (Exception ignored) { }
+        keep.askImport(t == null || t.length() > 1 << 20 ? null : t);
+    }
 
     // ---------------------------------------------------------------- настройки внешнего вида
     void chooseTheme(int t) {
         game.themeId = t;
         game.th = Theme.make(t, game.accentId);
         prefs.edit().putInt("theme", t).apply();
-        if (t == 1) { economy.flags |= Economy.FLAG_NIGHT; Store.save(prefs, economy); }
+        if (t == 1) { economy.flags |= Economy.FLAG_NIGHT; keep.saveLater(); }
         game.invalidate();
     }
 
@@ -264,7 +350,7 @@ public class MainActivity {
     void sfx(int kind) { if (sfx != null && game.soundOn && game.volume > 0) sfx.play(kind, game.volume / 100f); }
 
     // ---------------------------------------------------------------- версия и обновления
-    String versionName() { return VERSION_NAME + " для Windows"; }
+    String versionName() { return VERSION_NAME; }
 
     void checkUpdate(final boolean manual) {
         if (manual) say("Проверяю обновления…");
@@ -294,23 +380,6 @@ public class MainActivity {
     }
 
     // ---------------------------------------------------------------- вход и регистрация
-    private void loadSession() {
-        String uid = prefs.getString("fb_uid", ""), rt = prefs.getString("fb_refresh", "");
-        if (uid.isEmpty() || rt.isEmpty()) return;
-        session = new Cloud.Session();
-        session.uid = uid; session.refreshToken = rt; session.email = prefs.getString("fb_email", "");
-    }
-
-    private void saveSession() {
-        SharedPreferences.Editor ed = prefs.edit();
-        if (session == null) ed.remove("fb_uid").remove("fb_refresh").remove("fb_email").remove("cloud_ts");
-        else ed.putString("fb_uid", session.uid).putString("fb_refresh", session.refreshToken).putString("fb_email", session.email);
-        ed.apply();
-    }
-
-    boolean signedIn() { return session != null; }
-    String email() { return session == null ? "" : session.email; }
-
     /** Окно с несколькими кнопками; возвращает номер нажатой (или -1, если закрыли крестиком). */
     private int ask(String title, String message, String... buttons) {
         JTextArea t = new JTextArea(message, 0, 32);
@@ -333,156 +402,26 @@ public class MainActivity {
             String em = mail.getText().trim(), pw = new String(pass.getPassword());
             if (em.isEmpty() || !em.contains("@")) { JOptionPane.showMessageDialog(frame, "Введите почту."); continue; }
             if (pw.length() < 6) { JOptionPane.showMessageDialog(frame, "Пароль не меньше 6 символов."); continue; }
-            signInWith(em, pw, register);
+            keep.signIn(em, pw, register);
             return;
         }
-    }
-
-    private void signInWith(final String email, final String pw, final boolean register) {
-        say(register ? "Создаю аккаунт…" : "Вхожу…");
-        new Thread(() -> {
-            Cloud.Session s = null; String err = null;
-            try { s = register ? Cloud.signUp(email, pw) : Cloud.signIn(email, pw); }
-            catch (Cloud.CloudException ex) { err = ex.getMessage(); }
-            final Cloud.Session fs = s; final String ferr = err;
-            runOnUiThread(() -> {
-                if (fs == null) { say(ferr); return; }
-                session = fs; saveSession();
-                economy.flags |= Economy.FLAG_CLOUD; Store.save(prefs, economy);
-                prefs.edit().remove("cloud_ts").apply();
-                say("Вы вошли как " + fs.email + ".");
-                cloudCheckOnStart();
-            });
-        }).start();
-    }
-
-    void signOut() {
-        session = null; saveSession();
-        game.cloudLine = "";
-        say("Вы вышли из аккаунта. Прогресс остался на этом компьютере.");
-    }
-
-    // ---------------------------------------------------------------- облако
-    private static String stamp(long t) {
-        java.util.Calendar c = java.util.Calendar.getInstance(); c.setTimeInMillis(t);
-        return c.get(java.util.Calendar.DAY_OF_MONTH) + " " + MONTHS[c.get(java.util.Calendar.MONTH)] + ", "
-                + String.format("%02d:%02d", c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE));
-    }
-
-    /** При входе и запуске: если в облаке есть более новое или чужое сохранение — спросить; если нет — просто сохранить. */
-    private void cloudCheckOnStart() {
-        if (cloudBusy) return;
-        cloudBusy = true;
-        final String local = Store.toJson(economy);
-        final long knownTs = prefs.getLong("cloud_ts", 0);
-        new Thread(() -> {
-            Cloud.Remote r = null; String err = null; boolean expired = false;
-            try { r = Cloud.read(session); } catch (Cloud.CloudException ex) { err = ex.getMessage(); expired = ex.sessionExpired; }
-            final Cloud.Remote fr = r; final String ferr = err; final boolean fexp = expired;
-            runOnUiThread(() -> {
-                cloudBusy = false;
-                if (ferr != null) { if (fexp) signOut(); say(ferr); return; }
-                if (fr == null) { cloudUpload(true); return; }
-                if (fr.updatedAt == knownTs) { cloudUpload(false); return; }
-                askConflict(fr, local);
-            });
-        }).start();
-    }
-
-    /** Облако и компьютер разошлись — пусть решит игрок. */
-    private void askConflict(final Cloud.Remote remote, String localJson) {
-        if (conflictOpen) return;
-        conflictOpen = true;
-        String msg = "В облаке (" + stamp(remote.updatedAt) + "): " + Store.summary(remote.json) + ".\n\nНа этом компьютере: "
-                + Store.summary(localJson) + ".\n\nКакой прогресс оставить?";
-        int r = ask("Два сохранения", msg, "Из облака", "С компьютера", "Позже");
-        conflictOpen = false;
-        if (r == 0) applyRemote(remote);
-        else if (r == 1) cloudUpload(true);
-    }
-
-    private void applyRemote(Cloud.Remote remote) {
-        if (Store.applyJson(economy, remote.json)) {
-            prefs.edit().putLong("cloud_ts", remote.updatedAt).apply();
-            Store.save(prefs, economy);
-            game.cloudLine = "Загружено из облака: " + stamp(remote.updatedAt);
-            say("Прогресс загружен из облака.");
-        } else say("Сохранение в облаке повреждено, компьютер не изменён.");
-    }
-
-    /** Раз в минуту: тихо сохранить в облако, если там не появилось чужого. */
-    void cloudAuto() { cloudUpload(false); }
-
-    /** force = true — перезаписать облако, не проверяя, что там было. */
-    private void cloudUpload(final boolean force) {
-        if (session == null || cloudBusy) return;
-        cloudBusy = true;
-        final String json = Store.toJson(economy);
-        final long ts = System.currentTimeMillis(), knownTs = prefs.getLong("cloud_ts", 0);
-        final Cloud.Session s = session;
-        new Thread(() -> {
-            String err = null; boolean expired = false, changed = false; Cloud.Remote remote = null;
-            try {
-                long remoteTs = force ? knownTs : Cloud.readUpdatedAt(s);
-                if (!force && remoteTs != 0 && remoteTs != knownTs) { changed = true; remote = Cloud.read(s); }
-                else Cloud.write(s, json, ts);
-            } catch (Cloud.CloudException ex) { err = ex.getMessage(); expired = ex.sessionExpired; }
-            final String ferr = err; final boolean fexp = expired, fch = changed; final Cloud.Remote fr = remote;
-            runOnUiThread(() -> {
-                cloudBusy = false;
-                saveSession();
-                if (ferr != null) { if (fexp) signOut(); game.cloudLine = ferr; game.invalidate(); return; }
-                if (fch && fr != null) { askConflict(fr, json); return; }
-                prefs.edit().putLong("cloud_ts", ts).apply();
-                game.cloudLine = "Сохранено в облако: " + stamp(ts);
-                game.invalidate();
-            });
-        }).start();
-    }
-
-    void cloudSaveManual() {
-        if (cloudBusy) { say("Подождите, облако занято."); return; }
-        say("Сохраняю в облако…");
-        cloudUpload(false);
-    }
-
-    void cloudLoadManual() {
-        if (cloudBusy) { say("Подождите, облако занято."); return; }
-        cloudBusy = true;
-        say("Читаю облако…");
-        new Thread(() -> {
-            Cloud.Remote r = null; String err = null; boolean expired = false;
-            try { r = Cloud.read(session); } catch (Cloud.CloudException ex) { err = ex.getMessage(); expired = ex.sessionExpired; }
-            final Cloud.Remote fr = r; final String ferr = err; final boolean fexp = expired;
-            runOnUiThread(() -> {
-                cloudBusy = false;
-                saveSession();
-                if (ferr != null) { if (fexp) signOut(); say(ferr); return; }
-                if (fr == null) { say("В облаке пока нет сохранения."); return; }
-                int a = ask("Загрузить из облака?", "В облаке (" + stamp(fr.updatedAt) + "): " + Store.summary(fr.json) + ".\n\nНа компьютере: "
-                        + Store.summary(Store.toJson(economy)) + ".\n\nПрогресс на компьютере будет заменён.", "Загрузить", "Отмена");
-                if (a == 0) applyRemote(fr);
-            });
-        }).start();
     }
 
     // ---------------------------------------------------------------- престиж
     void confirmPrestige() {
         if (!economy.canPrestige()) return;
-        final double next = Economy.PRESTIGE_MULT[economy.prestige + 1];
+        final double next = Economy.prestigeMultAt(economy.prestige + 1);
         final int points = economy.nextPrestigePoints();
-        int a = ask("Получить престиж?", "Деньги и уровни всех способностей обнулятся. Доход навсегда станет ×" + GameView.fmtMult(next)
-                + ", и вы получите " + points + " очков престижа и случайную реликвию. Автоулучшения, фигуры, награды и реликвии останутся.", "Получить", "Отмена");
+        int a = ask(L.t("Получить престиж?"), L.f("Деньги, уровни и выбор перков обнулятся. Доход навсегда станет ×%s, и вы получите %s очков престижа и случайную реликвию. Всё остальное останется.", GameView.fmtMult(next), points),
+                L.t("Получить"), L.t("Отмена"));
         if (a != 0 || !economy.doPrestige()) return;
         int relic = economy.dropRelic(rnd);
-        stats.event("Престиж ×" + GameView.fmtMult(Economy.PRESTIGE_MULT[economy.prestige]));
+        stats.event("Престиж ×" + GameView.fmtMult(next));
         stats.save(prefs);
-        Store.save(prefs, economy);
-        String l2 = "Доход навсегда ×" + GameView.fmtMult(Economy.PRESTIGE_MULT[economy.prestige]) + ". Очков престижа: +" + points + ".";
-        if (economy.prestige == Economy.DARK_OPEN_AT) l2 += " Открыта «Тьма».";
-        l2 += relic >= 0 ? " Найдена реликвия «" + Content.RELIC_NAMES[relic] + "»." : " Все реликвии собраны: +5 очков.";
-        game.page = 0;
-        if (deskMode) desk.celebrate("Престиж ×" + GameView.fmtMult(Economy.PRESTIGE_MULT[economy.prestige]), l2);
-        else game.celebratePrestige("Престиж ×" + GameView.fmtMult(Economy.PRESTIGE_MULT[economy.prestige]), l2);
+        keep.changed(); keep.saveNow();
+        String l1 = L.f("Престиж ×%s", GameView.fmtMult(next)), l2 = L.f("Доход навсегда ×%s. Очков престижа: +%s.", GameView.fmtMult(next), points);
+        if (economy.prestige == Economy.DARK_OPEN_AT) l2 += " " + L.t("Открыта «Тьма».");
+        l2 += " " + (relic >= 0 ? L.f("Найдена реликвия «%s»", L.t(Content.RELIC_NAMES[relic])) + "." : L.t("Все реликвии собраны: +5 очков."));
+        if (deskMode) desk.celebrate(l1, l2); else game.celebratePrestige(l1, l2);
     }
 }

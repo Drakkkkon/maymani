@@ -77,8 +77,9 @@ final class DesktopView extends JPanel {
     private final long[] flash = new long[60];
 
     // окна поверх
-    private static final int OV_NONE = 0, OV_OFFLINE = 1, OV_DAILY = 2, OV_PRESTIGE = 3, OV_REBOOT = 4;
+    private static final int OV_NONE = 0, OV_OFFLINE = 1, OV_DAILY = 2, OV_PRESTIGE = 3, OV_REBOOT = 4, OV_GUEST = 5, OV_PERK = 6;
     private int overlay = OV_NONE;
+    private int askPerk = 0, knownPerks = 0, knownGuest = -1;
     private long overlayT0;
     private double offAmount, offSeconds;
     private long dailyDismissedDay = -1;
@@ -123,7 +124,7 @@ final class DesktopView extends JPanel {
         getActionMap().put("back", new AbstractAction() {
             public void actionPerformed(ActionEvent ev) {
                 if (overlay == OV_DAILY) { dailyDismissedDay = GameView.todayNumber(); overlay = OV_NONE; }
-                else if (overlay == OV_PRESTIGE) overlay = OV_NONE;
+                else if (overlay == OV_PRESTIGE || overlay == OV_GUEST || overlay == OV_PERK) overlay = OV_NONE;
                 else if (page == P_SETTINGS || page == P_STATS) page = 0;
                 repaint();
             }
@@ -138,35 +139,48 @@ final class DesktopView extends JPanel {
     // ---------------------------------------------------------------- жизненный цикл
     void resume() {
         if (running) return;
-        long nowMs = System.currentTimeMillis();
-        long old = prefs.getLong("time", nowMs);
-        double away = Math.max(0, (nowMs - old) / 1000.0);
-        if (overlay != OV_OFFLINE && away >= 60) {
-            offSeconds = Math.min(away, e.offlineMax());
-            offAmount = e.offlineAmount(away);
-            if (offAmount > 0) openOverlay(OV_OFFLINE);
-        }
+        comeBack(act.keep.awaySeconds());
+        e.weekGroup = GameView.weekGroup();
         if (overlay == OV_NONE) checkDaily();
-        knownReady = readyMask();
+        knownReady = readyMask(); knownPerks = e.perkWaiting(); knownGuest = e.guest;
         last = System.nanoTime() / 1000000L; lastCloud = last; lastSave = last; lastSample = last;
         running = true;
         timer.start();
         repaint();
     }
 
+    /** Игры не было away секунд: время идёт для печей и подарков, а за минуту и дольше начисляется доход. */
+    private void comeBack(double away) {
+        e.away(away);
+        if (overlay == OV_OFFLINE || away < 60) return;
+        offSeconds = Math.min(away, Economy.TAIL_SECONDS);
+        offAmount = e.offlineAmount(away);
+        if (offAmount > 0) openOverlay(OV_OFFLINE);
+        if (away >= 3600 && e.maxMoney >= 1000) e.callGuest();
+    }
+
+    /** Прогресс заменили целиком (файл, копия, облако). */
+    void reloaded(double away) {
+        overlay = OV_NONE; offAmount = 0; page = 0; e.weekGroup = GameView.weekGroup();
+        knownReady = readyMask(); knownChap = e.chapCount(); knownFur = 3; knownPerks = e.perkWaiting(); knownGuest = e.guest;
+        comeBack(away); last = System.nanoTime() / 1000000L; repaint();
+    }
+
     void pause() {
         if (!running) return;
         running = false; timer.stop();
-        if (overlay == OV_OFFLINE) { e.money += offAmount; offAmount = 0; overlay = OV_NONE; }
-        Store.save(prefs, e);
+        if (overlay == OV_OFFLINE) { e.claimOffline(offAmount); offAmount = 0; overlay = OV_NONE; }
+        act.keep.saveNow();
     }
 
-    boolean isRunning() { return running; }
+    /** Для снимков при сборке: страница, вкладка и окно (5 — гость, 6 — перк). */
+    void show(int pg, int sub, int ov, int perk) { page = pg; worldSub = prestSub = autoGroup = Math.min(sub, pg == Content.P_PREST ? 1 : sub); overlay = ov; askPerk = perk; overlayT0 = -100000; toastT0 = -100000; }
 
     private void openOverlay(int ov) { overlay = ov; overlayT0 = System.nanoTime() / 1000000L; act.sfx(GameView.S_OPEN); }
 
     private void checkDaily() {
         long today = GameView.todayNumber();
+        e.fixDay(today);
         if (e.dailyDay(today) != 0 && dailyDismissedDay != today) openOverlay(OV_DAILY);
     }
 
@@ -179,7 +193,7 @@ final class DesktopView extends JPanel {
     }
 
     void celebrate(String l1, String l2) {
-        cel1 = l1; cel2 = l2; page = 10; prestSub = 0; scroll[10] = 0;
+        cel1 = l1; cel2 = l2; page = Content.P_WORLD; worldSub = 0; prestSub = 0; scroll[10] = scroll[Content.P_WORLD] = 0;
         openOverlay(R() ? OV_REBOOT : OV_PRESTIGE);
         act.sfx(GameView.S_PRESTIGE);
         addLog(l1);
@@ -191,10 +205,12 @@ final class DesktopView extends JPanel {
     private void step() {
         now = System.nanoTime() / 1000000L;
         if (running) {
-            e.tick(Math.min(60, (now - last) / 1000.0));
+            double dt = Math.min(60, (now - last) / 1000.0), one = Math.max(0.2, Math.min(1, e.autoInterval()));
             last = now;
-            if (now - lastSave > 5000) { Store.save(prefs, e); lastSave = now; }
-            if (act.signedIn() && now - lastCloud > 60000) { lastCloud = now; act.cloudAuto(); }
+            while (dt > 0) { double d = Math.min(one, dt); e.tick(d); dt -= d; }   // длинный промежуток делится, как на телефоне
+            act.keep.frame();
+            if (now - lastSave > 10000) { act.keep.saveSoon(); lastSave = now; e.weekGroup = GameView.weekGroup(); }
+            if (act.keep.signedIn() && now - lastCloud > 60000) { lastCloud = now; act.keep.cloud(false); }
             if (now - lastSample > 2000) {
                 lastSample = now;
                 if (histN < hist.length) hist[histN++] = e.income(); else { System.arraycopy(hist, 1, hist, 0, hist.length - 1); hist[hist.length - 1] = e.income(); }
@@ -213,8 +229,12 @@ final class DesktopView extends JPanel {
             int cc = e.chapCount();
             if (knownChap < 0) knownChap = cc;
             else if (cc > knownChap) { knownChap = cc; toast("Новая глава: «" + Content.CHAP_NAMES[cc - 1] + "»"); act.sfx(GameView.S_REWARD); }
-            if (e.newTrial >= 0) { toast("Испытание «" + Content.TRIAL_NAMES[e.newTrial] + "» пройдено: автоулучшения ваши!"); act.sfx(GameView.S_REWARD); e.newTrial = -1; Store.save(prefs, e); }
-            int fr = e.furReadyCount(System.currentTimeMillis());
+            if (e.newTrial >= 0) { toast("Испытание «" + Content.TRIAL_NAMES[e.newTrial] + "» пройдено: доход навсегда +15%"); act.sfx(GameView.S_REWARD); e.newTrial = -1; act.keep.changed(); }
+            int pw = e.perkWaiting();
+            if (pw > knownPerks) { toast("Новый перк: выберите один из двух вариантов"); act.sfx(GameView.S_REWARD); }
+            knownPerks = pw;
+            if (e.guest != knownGuest) { if (e.guest >= 0) act.sfx(GameView.S_OPEN); knownGuest = e.guest; }
+            int fr = e.furReadyCount();
             if (fr > knownFur) { toast("Самоцвет готов: загляните в «Мир»"); act.sfx(GameView.S_REWARD); }
             knownFur = fr;
         }
@@ -285,11 +305,12 @@ final class DesktopView extends JPanel {
     private void hit(double x, double y, double w, double h, int snd, Runnable r) { hit(x, y, w, h, snd, false, r); }
 
     private boolean hover(double x, double y, double w, double h) {
-        if (overlay != OV_NONE) return false;
+        if (overlay != OV_NONE && !inOverlay) return false;
         double sy = y - ty;
         return mx >= x && mx <= x + w && my >= sy && my <= sy + h && (!scrolling || (my >= clipT && my <= clipB));
     }
 
+    private boolean inOverlay = false;
     private boolean R() { return th != null && th.retro; }
 
     /** Прямоугольник по границам пикселей экрана, без сглаживания: так выглядят рамки Windows 95. */
@@ -492,7 +513,7 @@ final class DesktopView extends JPanel {
             if (R()) drawRetro();
             else { drawSidebar(); drawMain(); if (aside) drawAside(); }
             drawToast();
-            if (overlay != OV_NONE) drawOverlay();
+            if (overlay != OV_NONE) { inOverlay = true; drawOverlay(); inOverlay = false; }
         } finally { g.dispose(); }
     }
 
@@ -565,8 +586,8 @@ final class DesktopView extends JPanel {
         treeRow("Статистика", "stats", y, 0, page == P_STATS, false, () -> goPage(P_STATS)); y += 29;
         treeRow("Настройки", "settings", y, 0, page == P_SETTINGS, false, () -> goPage(P_SETTINGS)); y += 29;
         treeRow("В маленькое окно", "mini", y, 0, false, false, act::toMini);
-        String acc = act.signedIn() ? act.email() : "Не вошли в аккаунт";
-        String sub = act.signedIn() ? (sh.cloudLine.isEmpty() ? "Облако включено" : sh.cloudLine) : "Прогресс только на этом компьютере";
+        String acc = act.keep.signedIn() ? act.keep.email() : "Не вошли в аккаунт";
+        String sub = act.keep.signedIn() ? (sh.cloudLine.isEmpty() ? "Облако включено" : sh.cloudLine) : "Прогресс только на этом компьютере";
         double ay = HB - 6 - 54;
         raised(12, ay, SB - 24, 46);
         text(acc, 22, ay + 20, 12, 0xff000000, true, 0, SB - 48);
@@ -626,20 +647,20 @@ final class DesktopView extends JPanel {
         Stats st = act.stats;
         long today = GameView.todayNumber();
         seg(x, y, new String[]{"7 дней", "30 дней", "Всё время"}, 104, statsPeriod, i -> statsPeriod = i);
-        text("Учёт ведётся с версии 0.3.0 на этом компьютере", x + w, y + 22, 12, th.muted, false, 2, w - 360);
+        text("График и таблица по дням: игра на этом компьютере", x + w, y + 22, 12, th.muted, false, 2, w - 360);
         y += 50;
         double gap = 16, cw = (w - gap) / 2;
         Stats.Day best = st.best();
         String[][] a = {
-            {"Заработано", GameView.fmt(st.totalEarned)},
-            {"Время в игре", st.playSeconds < 60 ? "меньше минуты" : GameView.fmtTime(st.playSeconds)},
+            {"Заработано", GameView.fmt(e.history.totalEarned)},
+            {"Время в игре", e.playSeconds < 60 ? "меньше минуты" : GameView.fmtTime(e.playSeconds)},
             {"Престижей", String.valueOf(e.prestige)},
             {"Всего уровней", String.valueOf(e.total())},
             {"Покупок", String.valueOf(e.buyCount)}};
         String[][] b = {
             {"Лучший день", best == null || best.earned <= 0 ? "—" : dateStr(best.day) + " · " + GameView.fmt(best.earned)},
-            {"Максимум дохода", GameView.fmt(Math.max(st.maxIncome, e.income())) + " /с"},
-            {"Серия дней", e.streakNow(today) + " дн."},
+            {"Максимум дохода", GameView.fmt(Math.max(e.history.maxIncome, e.income())) + " /с"},
+            {"Подарков из семи", e.streakNow(today) + " из 7"},
             {"Наград получено", e.achDoneCount() + " из " + Content.ACH_COUNT},
             {"Фигур собрано", Integer.bitCount(e.figDone) + " из 5"}};
         double h1 = groupBox(x, y, cw, "За всё время", a);
@@ -657,6 +678,7 @@ final class DesktopView extends JPanel {
             text(tr[i][1], cx, y + 56, 17, th.ink, true, 0, (w - 36) / 3 - 20);
         }
         y += 84 + gap;
+        y = drawReport(x, y, w, cw, gap);
         // выбор периода
         long start = statsPeriod == 0 ? today - 6 : statsPeriod == 1 ? today - 29 : today;
         java.util.ArrayList<Stats.Day> list = new java.util.ArrayList<>();
@@ -724,6 +746,31 @@ final class DesktopView extends JPanel {
         return y + tH + 8;
     }
 
+    /** Из чего складывается доход и дневник развития: те же данные, что на телефоне. */
+    private double drawReport(double x, double y, double w, double cw, double gap) {
+        double[] m = e.parts(); History hs = e.history;
+        int n = 1; for (double v : m) if (Math.abs(v - 1) > 1e-9) n++;
+        int ev = Math.min(hs.events, 9); double h = 46 + Math.max(n, Math.max(1, ev)) * 24 + 10;
+        card(x, y, cw, h, 16);
+        text("Из чего складывается доход", x + 18, y + 29, 14.5, th.ink, true, 0, cw - 36);
+        double yy = y + 56;
+        text("Способности", x + 18, yy, 12.5, th.muted, false, 0, cw * 0.6); text(GameView.fmt(e.partsBase()) + " /с", x + cw - 18, yy, 12.5, th.ink, true, 2, cw * 0.4);
+        for (int k = 0; k < m.length; k++) if (Math.abs(m[k] - 1) > 1e-9) {
+            yy += 24; text(Report.PART[k], x + 18, yy, 12.5, th.muted, false, 0, cw * 0.7);
+            text("×" + GameView.fmtMult(m[k]), x + cw - 18, yy, 12.5, m[k] > 1 ? th.softText : th.danger, true, 2, cw * 0.3);
+        }
+        double rx = x + cw + gap;
+        card(rx, y, cw, h, 16);
+        text("Дневник: что и когда случилось", rx + 18, y + 29, 14.5, th.ink, true, 0, cw - 36);
+        if (ev == 0) text("Первые события появятся скоро", rx + 18, y + 56, 12.5, th.muted, false, 0, cw - 36);
+        for (int i = 0; i < ev; i++) {
+            int q = hs.events - 1 - i;
+            text(Report.event(hs.evType[q], hs.evArg[q]), rx + 18, y + 56 + i * 24, 12.5, th.ink, hs.evType[q] == History.EV_PRESTIGE, 0, cw - 130);
+            text(GameView.fmtTime(hs.evAt[q]), rx + cw - 18, y + 56 + i * 24, 12, th.muted, false, 2, 100);
+        }
+        return y + h + gap;
+    }
+
     // ---------------------------------------------------------------- левое меню
     private void drawSidebar() {
         rr(0, 0, SB, H, 0, th.card);
@@ -751,12 +798,12 @@ final class DesktopView extends JPanel {
         by -= 38; navButton("Статистика", "stats", by, page == P_STATS, () -> goPage(P_STATS), false);
         by -= 38; navButton("В маленькое окно", "mini", by, false, act::toMini, false);
         // аккаунт
-        String acc = act.signedIn() ? act.email() : "Не вошли в аккаунт";
-        String sub = act.signedIn() ? (sh.cloudLine.isEmpty() ? "Облако включено" : sh.cloudLine) : "Прогресс только на этом компьютере";
+        String acc = act.keep.signedIn() ? act.keep.email() : "Не вошли в аккаунт";
+        String sub = act.keep.signedIn() ? (sh.cloudLine.isEmpty() ? "Облако включено" : sh.cloudLine) : "Прогресс только на этом компьютере";
         double ay = by - 56;
         rr(14, ay, SB - 28, 48, 12, th.tile);
-        disc(36, ay + 24, 12, act.signedIn() ? th.accent : th.muted);
-        text(act.signedIn() ? acc.substring(0, 1).toUpperCase() : "?", 36, ay + 29, 13, th.onAccent, true, 1, 0);
+        disc(36, ay + 24, 12, act.keep.signedIn() ? th.accent : th.muted);
+        text(act.keep.signedIn() ? acc.substring(0, 1).toUpperCase() : "?", 36, ay + 29, 13, th.onAccent, true, 1, 0);
         text(acc, 56, ay + 20, 11.5, th.ink, true, 0, SB - 80);
         text(sub, 56, ay + 36, 10, th.muted, false, 0, SB - 80);
         hit(14, ay, SB - 28, 48, GameView.S_NAV, () -> goPage(P_SETTINGS));
@@ -780,11 +827,14 @@ final class DesktopView extends JPanel {
 
 
     // ---------------------------------------------------------------- точки «можно купить»
+    /** Уровни способности покупает автоулучшение. У тёмных способностей автоулучшений нет. */
+    private boolean autoRuns(int i) { return i < Economy.COUNT && e.autoOwned[i] && e.autoOn[i]; }
+
     /** Можно купить хотя бы один уровень в группе (кроме способностей, которые покупает автоулучшение). */
     private boolean canBuyIn(int group) {
         for (int j = 0; j < 10; j++) {
             int i = group * 10 + j;
-            if (e.levels[i] >= e.cap(i) || (e.autoOwned[i] && e.autoOn[i])) continue;
+            if (e.levels[i] >= e.cap(i) || autoRuns(i)) continue;
             double[] q = e.quote(i, 1);
             if (q[1] > 0 && q[0] <= e.money) return true;
         }
@@ -797,7 +847,7 @@ final class DesktopView extends JPanel {
     }
 
     private boolean canBuyShop() {
-        for (int k = 0; k < 4; k++) if (!e.shopMaxed(k) && e.pts >= e.shopPrice(k)) return true;
+        for (int k = 0; k < Content.SHOP_COST.length; k++) if (!e.shopMaxed(k) && e.pts >= e.shopPrice(k)) return true;
         return false;
     }
 
@@ -818,7 +868,8 @@ final class DesktopView extends JPanel {
             case Content.P_ACH: return e.achReadyCount() > 0 ? 2 : 0;
             case Content.P_PREST: return e.canPrestige() ? 2 : canBuyShop() ? 1 : 0;
             case Content.P_RELICS: return canEquip() ? 1 : 0;
-            case Content.P_WORLD: return World.attention(e, System.currentTimeMillis()) > 0 ? 2 : 0;
+            case Content.P_WORLD: return World.attention(e) > 0 ? 2 : 0;
+            case Content.P_PERKS: return e.perkWaiting() > 0 ? 2 : 0;
             default: return 0;
         }
     }
@@ -874,7 +925,7 @@ final class DesktopView extends JPanel {
             if (page == 5) {
                 int slow = e.slowPercent();
                 text(slow > 0 ? "Остальные способности замедлены на " + slow + "%" : "Остальные способности без штрафа", r, top + 22, 12, th.muted, false, 2, w - 320);
-            } else text("Рубежи 10 · 25 · 50 · 100 · 250 · 500 уровня удваивают доход способности", r, top + 22, 12, th.muted, false, 2, w - 320);
+            } else text("Доход удваивают 10, 25, 50, 100 уровень и дальше каждые 50" + groupNote(), r, top + 22, 12, th.muted, false, 2, w - 320);
         } else if (page == 7) {
             for (int gI = 0; gI < 5; gI++) {
                 final int gg = gI;
@@ -896,6 +947,7 @@ final class DesktopView extends JPanel {
         else if (page == Content.P_WORLD) drawWorldTabs(x, top, w);
         boolean tools = abil || page == 7 || page == 10 || page == Content.P_WORLD;
         double cTop = tools ? top + 50 : top + 4, bottom = HB - 22;
+        if (page <= Content.P_WORLD) { bottom -= 46; drawStrip(x, HB - 22 - 34, w, 34); }
         beginScroll(cTop, bottom);
         double end;
         switch (page) {
@@ -914,7 +966,42 @@ final class DesktopView extends JPanel {
         endScroll(end, bottom);
     }
 
+    /** Полоска под страницей, как на телефоне: гость, выбор, действующий эффект или ближайшая цель. */
+    private void drawStrip(double x, double y, double w, double h) {
+        if (page == Content.P_AUTO) {
+            text("Автопокупка", x + 4, y + h / 2 + 5, 13, R() ? 0xff000000 : th.muted, true, 0, 120);
+            seg(x + 124, y - (34 - h) / 2, new String[]{"Тратить всё сразу", "Тратить бережно"}, 170, e.autoMode, i -> { e.autoMode = i; act.keep.changed(); });
+            return;
+        }
+        String left, right = "›"; int style; Runnable r; double frac = -1;
+        if (e.guest >= 0) { left = L.f("%s ждёт ответа", L.t(Content.GUEST_NAMES[e.guest])); style = 0; r = () -> openOverlay(OV_GUEST); }
+        else if (page == Content.P_PERKS && e.perkRepeatable() > 0) { left = "Выбрать перки как в прошлом забеге"; style = 0; r = () -> { e.repeatPerks(); knownPerks = e.perkWaiting(); act.keep.changed(); }; }
+        else if (e.prep) { left = "Новый забег: выберите школу и мир"; style = 1; r = () -> { worldSub = 0; goPage(Content.P_WORLD); }; }
+        else if (e.perkWaiting() > 0) { left = "Перк ждёт выбора"; style = 1; r = () -> goPage(Content.P_PERKS); }
+        else {
+            left = null; style = 2; r = null;
+            for (int b = 0; b < Economy.BUFFS && left == null; b++) if (b != Economy.B_TOUR && e.buff[b] > 0) { left = L.t(Content.BUFF_NAMES[b]) + (b == Economy.B_GROUP ? " · " + L.t(Content.TRIAL_GROUP[e.buffGroup]) : ""); right = Fmt.clock((long) e.buff[b]); style = 1; }
+            if (left == null) { Goals.Goal q = Goals.next(e); if (q == null) return; left = q.text; right = q.right; frac = q.frac; if (q.page >= 0) { final int pg = q.page; r = () -> goPage(pg); } }
+        }
+        boolean hv = r != null && hover(x, y, w, h);
+        if (R()) { raised(x, y, w, h); if (frac > 0) snap(x + 3, y + h - 7, (w - 6) * Math.min(1, frac), 4, th.bar); }
+        else {
+            rr(x, y, w, h, h / 2, style == 0 ? (hv ? Theme.mix(th.accent, 0xff000000, 0.12f) : th.accent) : style == 1 ? th.soft : th.tile);
+            if (frac > 0.02) { Shape old = g.getClip(); g.clip(new Rectangle2D.Double(x, y, w * Math.min(1, frac), h)); rr(x, y, w, h, h / 2, th.soft); g.setClip(old); }
+        }
+        int fg = R() ? 0xff000000 : style == 0 ? th.onAccent : style == 1 ? th.softText : th.ink;
+        text(left, x + 18, y + h / 2 + 4.5, 13, fg, style != 2, 0, w - 160);
+        text(right, x + w - 18, y + h / 2 + 4.5, 13, fg, true, 2, 130);
+        if (r != null) hit(x, y, w, h, GameView.S_NAV, r);
+    }
+
     private static int indexOf(int[] a, int v) { for (int i = 0; i < a.length; i++) if (a[i] == v) return i; return 0; }
+
+    /** Усиление группы школой, афишей недели или солистом. */
+    private String groupNote() {
+        double m = e.schoolMult(page) * (page == e.weekGroup ? 1.5 : 1) * (e.buff[Economy.B_GROUP] > 0 && page == e.buffGroup ? 3 : 1);
+        return m == 1 ? "" : " · сейчас группа ×" + GameView.fmtMult(m);
+    }
 
     private String subtitle() {
         switch (page) {
@@ -922,7 +1009,7 @@ final class DesktopView extends JPanel {
             case 7: return "Куплено " + countAuto() + " из " + Economy.COUNT;
             case 8: return Integer.bitCount(e.figDone) + " из 5 собрано";
             case 9: return e.achDoneCount() + " из " + Content.ACH_COUNT + " получено · доход +" + e.achPercent() + "%";
-            case 10: return "Бонус ×" + GameView.fmtMult(e.prestigeMult()) + " · получено " + e.prestige + " из " + Economy.PRESTIGE_MAX;
+            case 10: return "Бонус ×" + GameView.fmtMult(e.prestigeMult()) + " · получено " + e.prestige;
             case 11: { int used = 0; for (int k = 0; k < e.slots(); k++) if (e.equip[k] >= 0) used++; return used + " из " + e.slots() + " слотов занято"; }
             case Content.P_WORLD: return "Школа забега, миры, самоцветы, питомцы, главы и гардероб шара";
             case P_SETTINGS: return "Вид, звук, аккаунт и обновления";
@@ -1246,7 +1333,7 @@ final class DesktopView extends JPanel {
             }
         }
         double rx = ix + iw - 6;
-        rx -= 108; tbButton(rx, by1, 108, bh, "Облако", "cloud", true, false, () -> { if (act.signedIn()) act.cloudSaveManual(); else goPage(P_SETTINGS); setTab = 3; });
+        rx -= 108; tbButton(rx, by1, 108, bh, "Облако", "cloud", true, false, () -> { if (act.keep.signedIn()) act.keep.cloudSaveManual(); else goPage(P_SETTINGS); setTab = 3; });
         rx -= 152; boolean gift = e.dailyDay(GameView.todayNumber()) != 0;
         tbButton(rx, by1, 144, bh, "Подарок дня", "gift", gift, false, () -> openOverlay(OV_DAILY));
     }
@@ -1275,7 +1362,7 @@ final class DesktopView extends JPanel {
         sb.append("Заработано: ").append(GameView.fmt(st.totalEarned)).append('\n');
         sb.append("Время в игре: ").append(GameView.fmtTime(st.playSeconds)).append('\n');
         sb.append("Престижей: ").append(e.prestige).append('\n');
-        sb.append("Максимум дохода: ").append(GameView.fmt(Math.max(st.maxIncome, e.income()))).append(" /с\n\nДата\tПокупок\tЗаработано\tМакс. доход /с\tСобытие\n");
+        sb.append("Максимум дохода: ").append(GameView.fmt(Math.max(e.history.maxIncome, e.income()))).append(" /с\n\nДата\tПокупок\tЗаработано\tМакс. доход /с\tСобытие\n");
         java.util.ArrayList<Stats.Day> l = new java.util.ArrayList<>(st.days);
         java.util.Collections.sort(l, (a, b) -> Long.compare(b.day, a.day));
         for (Stats.Day d : l) sb.append(dayLabel(d.day)).append('\t').append(d.buys).append('\t').append(GameView.fmt(d.earned)).append('\t').append(GameView.fmt(d.maxInc)).append('\t').append(d.event).append('\n');
@@ -1299,7 +1386,7 @@ final class DesktopView extends JPanel {
             return;
         }
         double w4 = 130, w3 = 200, w2 = Math.min(360, w * 0.3), w1 = w - w2 - w3 - w4 - 9;
-        String cloud = act.signedIn() ? (sh.cloudLine.isEmpty() ? "Облако включено" : sh.cloudLine) : "Облако не подключено";
+        String cloud = act.keep.signedIn() ? (sh.cloudLine.isEmpty() ? "Облако включено" : sh.cloudLine) : "Облако не подключено";
         int nf = -1; for (int f = 0; f < 5; f++) if (!e.figDone(f)) { nf = f; break; }
         String fig = nf < 0 ? "Все фигуры собраны" : "Следующая фигура: " + Content.FIG_NAMES[nf] + ", " + e.figCount(nf) + " из 10";
         statusPanel(x, sy, w1, h, "Готово. " + cloud);
@@ -1349,6 +1436,7 @@ final class DesktopView extends JPanel {
 
     // ---------- содержимое справа
     private void retroPage(double x, double top, double w, double bottom) {
+        drawStrip(x, bottom - 30, w, 30); bottom -= 38;
         clipL = x; clipR = x + w; sbX = x + w - 6;
         boolean abil = page <= 5;
         double cTop = top;
@@ -1436,7 +1524,7 @@ final class DesktopView extends JPanel {
         if (!auto) {
             final double[] q = e.quote(i, mode);
             boolean maxed = l >= cp, ok = !maxed && q[1] > 0 && q[0] <= e.money;
-            if (!maxed && e.autoOwned[i] && e.autoOn[i]) {
+            if (!maxed && autoRuns(i)) {
                 raised(byx, byy, bwid, bhh); ring(byx - 1, byy - 1, bwid + 2, bhh + 2, 0, 1, 0xff0A0A0A);
                 sunken(byx + 10, byy + bhh / 2 - 7, 14, 14, 0xffFFFFFF); check(byx + 17, byy + bhh / 2, 0xff000000);
                 text("Автоулучшение", byx + 32, byy + bhh / 2 + 4.5, 12, 0xff000000, true, 0, bwid - 38);
@@ -1451,7 +1539,7 @@ final class DesktopView extends JPanel {
                 text(GameView.fmt(q[1] > 0 ? q[0] : e.price(i, l)), byx + bwid / 2, byy + bhh * 0.78, 11.5, fg, false, 1, bwid - 10);
             }
             if (hv) ring(byx + 4, byy + 4, bwid - 8, bhh - 8, 0, 1, 0xff808080);
-            if (ok) hit(byx, byy, bwid, bhh, GameView.S_BUY, true, () -> { if (e.buy(i, mode)) { flash[i] = now; Store.save(prefs, e); } });
+            if (ok) hit(byx, byy, bwid, bhh, GameView.S_BUY, true, () -> { if (e.buy(i, mode)) { flash[i] = now; act.keep.changed(); } });
         } else {
             boolean owned = e.autoOwned[i];
             if (!owned) {
@@ -1461,13 +1549,13 @@ final class DesktopView extends JPanel {
                 int fg = ok ? 0xff000000 : 0xff808080;
                 text("Купить", byx + bwid / 2, byy + bhh * 0.44, 13, fg, true, 1, bwid - 10);
                 text(GameView.fmt(price), byx + bwid / 2, byy + bhh * 0.78, 11.5, fg, false, 1, bwid - 10);
-                if (ok) hit(byx, byy, bwid, bhh, GameView.S_BUY, () -> { if (e.buyAuto(i)) { flash[i] = now; Store.save(prefs, e); } });
+                if (ok) hit(byx, byy, bwid, bhh, GameView.S_BUY, () -> { if (e.buyAuto(i)) { flash[i] = now; act.keep.changed(); } });
             } else {
                 boolean on = e.autoOn[i];
                 if (on) sunken(byx, byy, bwid, bhh, 0xffE0E0E0); else raised(byx, byy, bwid, bhh);
                 sunken(byx + 10, byy + bhh / 2 - 7, 14, 14, 0xffFFFFFF); if (on) check(byx + 17, byy + bhh / 2, 0xff000000);
                 text(on ? "Включено" : "Выключено", byx + 32, byy + bhh / 2 + 4.5, 12, 0xff000000, on, 0, bwid - 38);
-                hit(byx, byy, bwid, bhh, GameView.S_SWITCH, () -> { e.autoOn[i] = !e.autoOn[i]; Store.save(prefs, e); });
+                hit(byx, byy, bwid, bhh, GameView.S_SWITCH, () -> { e.autoOn[i] = !e.autoOn[i]; act.keep.changed(); });
             }
         }
     }
@@ -1497,11 +1585,11 @@ final class DesktopView extends JPanel {
         double lw = Math.min(332, w * 0.31);
         Stats.Day best = st.best();
         double yy = y;
-        String[][] a = {{"Заработано", GameView.fmt(st.totalEarned)}, {"Покупок", String.valueOf(e.buyCount)},
-            {"Время в игре", st.playSeconds < 60 ? "меньше минуты" : GameView.fmtTime(st.playSeconds)}, {"Престижей", String.valueOf(e.prestige)}, {"Куплено уровней", String.valueOf(e.total())}};
+        String[][] a = {{"Заработано", GameView.fmt(e.history.totalEarned)}, {"Покупок", String.valueOf(e.buyCount)},
+            {"Время в игре", e.playSeconds < 60 ? "меньше минуты" : GameView.fmtTime(e.playSeconds)}, {"Престижей", String.valueOf(e.prestige)}, {"Куплено уровней", String.valueOf(e.total())}};
         rowsBox(x, yy, lw, "За всё время", a, false); yy += boxH(5, false) + 8;
-        String[][] b = {{"Лучший день", best == null || best.earned <= 0 ? "—" : dayLabel(best.day)}, {"Максимум дохода /с", GameView.fmt(Math.max(st.maxIncome, e.income()))},
-            {"Самая длинная серия дней", String.valueOf(Math.max(st.maxStreak, e.streakNow(today)))}, {"Открыто наград", e.achDoneCount() + " из " + Content.ACH_COUNT}};
+        String[][] b = {{"Лучший день", best == null || best.earned <= 0 ? "—" : dayLabel(best.day)}, {"Максимум дохода /с", GameView.fmt(Math.max(e.history.maxIncome, e.income()))},
+            {"Принято гостей", String.valueOf(e.guestsMet)}, {"Открыто наград", e.achDoneCount() + " из " + Content.ACH_COUNT}};
         rowsBox(x, yy, lw, "Рекорды", b, false); yy += boxH(4, false) + 8;
         Stats.Day td = st.today0();
         String[][] c3 = {{"Покупок", String.valueOf(td.buys)}, {"Заработано", GameView.fmt(td.earned)}, {"Максимум дохода /с", GameView.fmt(Math.max(td.maxInc, e.income()))}};
@@ -1618,8 +1706,8 @@ final class DesktopView extends JPanel {
         java.util.ArrayList<Item> l = new java.util.ArrayList<>();
         switch (id) {
             case 0:
-                l.add(new Item("Сохранить в облако", () -> { if (act.signedIn()) act.cloudSaveManual(); else { setTab = 3; goPage(P_SETTINGS); } }, false));
-                l.add(new Item("Загрузить из облака", () -> { if (act.signedIn()) act.cloudLoadManual(); else { setTab = 3; goPage(P_SETTINGS); } }, false));
+                l.add(new Item("Сохранить в облако", () -> { if (act.keep.signedIn()) act.keep.cloudSaveManual(); else { setTab = 3; goPage(P_SETTINGS); } }, false));
+                l.add(new Item("Загрузить из облака", () -> { if (act.keep.signedIn()) act.keep.cloudLoadManual(); else { setTab = 3; goPage(P_SETTINGS); } }, false));
                 l.add(new Item("-", null, false));
                 l.add(new Item("В маленькое окно", act::toMini, false));
                 l.add(new Item("Свойства…", () -> { setTab = 0; goPage(P_SETTINGS); }, false));
@@ -1708,7 +1796,7 @@ final class DesktopView extends JPanel {
         text("Свойства: Клик", dx + 14, dy + 22, 13.5, 0xffFFFFFF, true, 0, dw - 100);
         raised(dx + dw - 26, dy + 7, 20, 20); text("×", dx + dw - 16, dy + 23, 15, 0xff000000, true, 1, 18);
         hit(dx + dw - 26, dy + 7, 20, 20, GameView.S_TAP, this::closeSettings);
-        String[] tabs = {"Оформление", "Сезоны", "Звуки", "Вход", "Обновление"};
+        String[] tabs = {"Оформление", "Сезоны", "Звуки", "Вход и копии", "Обновление"};
         double tx = dx + 12, ty0 = dy + 40, panelTop = ty0 + 26, panelH = dh - 40 - 26 - 48;
         raised(dx + 10, panelTop, dw - 20, panelH);
         for (int k = 0; k < 5; k++) {
@@ -1735,7 +1823,7 @@ final class DesktopView extends JPanel {
         double by = dy + dh - 38, bx = dx + dw - 12 - 3 * 100 - 12;
         dlgButton(bx, by, 96, "ОК", true, this::closeSettings);
         dlgButton(bx + 104, by, 96, "Отмена", false, this::closeSettings);
-        dlgButton(bx + 208, by, 96, "Применить", false, () -> { Store.save(prefs, e); toast("Применено"); });
+        dlgButton(bx + 208, by, 96, "Применить", false, () -> { act.keep.changed(); toast("Применено"); });
     }
 
     private void dlgTheme(double x, double y, double w) {
@@ -1778,7 +1866,7 @@ final class DesktopView extends JPanel {
         dlgButton(x + 14, yy + 52, 250, "Свернуть в маленькое окно", false, act::toMini);
         yy += 92 + 12;
         groupBox95(x, yy, w, 52, "Игра");
-        checkbox(x + 14, yy + 26, "Туман неизвестности: вкладки открываются по мере игры", e.fog(), () -> { e.flags ^= Economy.FLAG_NOFOG; Store.save(prefs, e); });
+        checkbox(x + 14, yy + 26, "Туман неизвестности: вкладки открываются по мере игры", e.fog(), () -> { e.flags ^= Economy.FLAG_NOFOG; act.keep.changed(); });
     }
 
     private void dlgSeasons(double x, double y, double w) {
@@ -1830,18 +1918,21 @@ final class DesktopView extends JPanel {
     }
 
     private void dlgAccount(double x, double y, double w) {
+        groupBox95(x, y + 182, w, 110, "Сохранение: файл и код подходят и телефону, и компьютеру");
+        dlgButton(x + 14, y + 208, 170, "Сохранить в файл", false, act::exportFile); dlgButton(x + 194, y + 208, 140, "Открыть файл", false, act::importFile);
+        dlgButton(x + 14, y + 248, 150, "Копировать код", false, act::copyCode); dlgButton(x + 174, y + 248, 140, "Вставить код", false, act::pasteCode); dlgButton(x + 324, y + 248, 150, "Вернуть копию", false, () -> act.keep.restoreBackup());
         groupBox95(x, y, w, 170, "Аккаунт и облако");
-        if (!act.signedIn()) {
+        if (!act.keep.signedIn()) {
             paragraph("Войдите, чтобы прогресс хранился в облаке и совпадал с телефоном. Аккаунт тот же, что на сайтах.", x + 14, y + 36, w - 28, 12.5, 0xff000000, 18, 3);
             dlgButton(x + 14, y + 110, 140, "Войти", true, () -> act.showAuth(false));
             dlgButton(x + 164, y + 110, 140, "Регистрация", false, () -> act.showAuth(true));
         } else {
-            text(act.email(), x + 14, y + 38, 13.5, 0xff000000, true, 0, w - 28);
+            text(act.keep.email(), x + 14, y + 38, 13.5, 0xff000000, true, 0, w - 28);
             text(sh.cloudLine.isEmpty() ? "Прогресс сохраняется в облако раз в минуту" : sh.cloudLine, x + 14, y + 60, 12.5, 0xff404040, false, 0, w - 28);
             text("Вход запоминается, повторно вводить пароль не нужно.", x + 14, y + 80, 12.5, 0xff404040, false, 0, w - 28);
-            dlgButton(x + 14, y + 110, 120, "Сохранить", true, act::cloudSaveManual);
-            dlgButton(x + 144, y + 110, 120, "Загрузить", false, act::cloudLoadManual);
-            dlgButton(x + 274, y + 110, 120, "Выйти", false, act::signOut);
+            dlgButton(x + 14, y + 110, 120, "Сохранить", true, act.keep::cloudSaveManual);
+            dlgButton(x + 144, y + 110, 120, "Загрузить", false, act.keep::cloudLoadManual);
+            dlgButton(x + 274, y + 110, 120, "Выйти", false, act.keep::signOut);
         }
     }
 
@@ -1914,7 +2005,7 @@ final class DesktopView extends JPanel {
             }
             final double[] q = e.quote(i, mode);
             boolean maxed = l >= cp, ok = !maxed && q[1] > 0 && q[0] <= e.money;
-            if (!maxed && e.autoOwned[i] && e.autoOn[i]) {
+            if (!maxed && autoRuns(i)) {
                 // автоулучшение включено: кнопки покупки нет, вместо неё спокойная плашка; уровни растут сами
                 if (R()) sunken(btnX, btnY, btnW, btnH, 0xffFFFFFF);
                 else { rr(btnX, btnY, btnW, btnH, 12, th.soft); ring(btnX, btnY, btnW, btnH, 12, 1, Theme.alpha(th.accent, 0.35f)); }
@@ -1932,7 +2023,7 @@ final class DesktopView extends JPanel {
                 text("+" + Math.max(1, (int) q[1]) + " ур.", btnX + btnW / 2, btnY + btnH * 0.42, 14.5, fg, true, 1, btnW - 10);
                 text(GameView.fmt(q[1] > 0 ? q[0] : e.price(i, l)), btnX + btnW / 2, btnY + btnH * 0.74, 12, fg, false, 1, btnW - 10);
             }
-            if (ok) hit(btnX, btnY, btnW, btnH, GameView.S_BUY, true, () -> { if (e.buy(i, mode)) { flash[i] = now; Store.save(prefs, e); } });
+            if (ok) hit(btnX, btnY, btnW, btnH, GameView.S_BUY, true, () -> { if (e.buy(i, mode)) { flash[i] = now; act.keep.changed(); } });
         } else {
             boolean owned = e.autoOwned[i];
             text(owned ? "Куплено · уровень " + l + " / " + e.cap(i) : "Сама докупает уровни", textX, y + h * 0.56, 12, th.muted, false, 0, barW);
@@ -1943,7 +2034,7 @@ final class DesktopView extends JPanel {
                 fg = pad(btnX, btnY, btnW, btnH, 12, bg, fg, hv, ok, false);
                 text("Купить", btnX + btnW / 2, btnY + btnH * 0.42, 14.5, fg, true, 1, btnW - 10);
                 text(GameView.fmt(price), btnX + btnW / 2, btnY + btnH * 0.74, 12, fg, false, 1, btnW - 10);
-                if (ok) hit(btnX, btnY, btnW, btnH, GameView.S_BUY, () -> { if (e.buyAuto(i)) { flash[i] = now; Store.save(prefs, e); } });
+                if (ok) hit(btnX, btnY, btnW, btnH, GameView.S_BUY, () -> { if (e.buyAuto(i)) { flash[i] = now; act.keep.changed(); } });
             } else {
                 boolean on = e.autoOn[i], hv = hover(btnX, btnY, btnW, btnH);
                 int bg = on ? th.accent : th.offBg, fg = on ? th.onAccent : th.offText;
@@ -1951,7 +2042,7 @@ final class DesktopView extends JPanel {
                 else rr(btnX, btnY, btnW, btnH, 12, hv ? Theme.mix(bg, on ? 0xff000000 : th.accent, 0.12f) : bg);
                 text(on ? "ВКЛ" : "ВЫКЛ", btnX + btnW / 2, btnY + btnH * 0.42, 14.5, fg, true, 1, btnW - 10);
                 text("авто", btnX + btnW / 2, btnY + btnH * 0.74, 12, fg, false, 1, btnW - 10);
-                hit(btnX, btnY, btnW, btnH, GameView.S_SWITCH, () -> { e.autoOn[i] = !e.autoOn[i]; Store.save(prefs, e); });
+                hit(btnX, btnY, btnW, btnH, GameView.S_SWITCH, () -> { e.autoOn[i] = !e.autoOn[i]; act.keep.changed(); });
             }
         }
     }
@@ -1970,21 +2061,83 @@ final class DesktopView extends JPanel {
 
     // ---------------------------------------------------------------- перки
     private double drawPerks(double x, double y, double w, double bottom) {
-        double gap = 14, cw = (w - gap) / 2, ch = clamp((bottom - y - gap * 3) / 4, 84, 118);
+        double gap = 14, cw = (w - gap) / 2, ch = clamp((bottom - y - gap * 3) / 4, 104, 128);
         for (int i = 0; i < 8; i++) {
-            int col = i / 4, row = i % 4;
+            final int k = i; int col = i / 4, row = i % 4, pick = e.perkPick[i];
             double px = x + col * (cw + gap), py = y + row * (ch + gap);
-            boolean on = e.total() >= Economy.PERK_NEED[i];
+            boolean on = e.perkOn(i), hv = hover(px, py, cw, ch);
             card(px, py, cw, ch, 16);
-            if (on) ring(px, py, cw, ch, 16, 1.5, Theme.alpha(th.accent, 0.5f));
-            iconTile("p" + (i + 1), px + 14, py + (ch - 56) / 2, 56, !on);
-            double tx = px + 14 + 56 + 16, rw = cw - (tx - px) - 18;
-            text(Content.PERKS[i], tx, py + ch * 0.34, 15.5, th.ink, true, 0, rw - 70);
-            text("×" + GameView.fmtMult(Economy.PERK_MULT[i]), px + cw - 18, py + ch * 0.34, 16, th.accent, true, 2, 80);
-            text(on ? "Активировано" : e.total() + " / " + Economy.PERK_NEED[i] + " общего уровня", tx, py + ch * 0.56, 12, on ? th.softText : th.muted, false, 0, rw);
-            bar(tx, py + ch * 0.74, rw, 6, (double) e.total() / Economy.PERK_NEED[i], th.accent);
+            if (on && pick == 0) ring(px, py, cw, ch, 16, 2, th.accent); else if (hv) ring(px, py, cw, ch, 16, 1.2, Theme.alpha(th.accent, 0.5f));
+            iconTile("p" + (i + 1), px + 14, py + 12, 40, !on);
+            text(Content.PERKS[i], px + 66, py + 28, 15, on ? th.ink : th.muted, true, 0, cw - 84);
+            text(!on ? Fmt.group(e.total()) + " из " + Fmt.group(Economy.PERK_NEED[i]) + " ур." : pick == 0 ? "выберите вариант" : "выбран до престижа", px + 66, py + 46, 12, on && pick == 0 ? th.softText : th.muted, false, 0, cw - 84);
+            double bw = (cw - 28 - 10) / 2, by = py + 60, bh = ch - 72;
+            for (int v = 1; v <= 2; v++) {
+                double bx = px + 14 + (v - 1) * (bw + 10);
+                boolean can = on && pick == 0, sel = on && pick == v;
+                if (R()) { if (sel) sunken(bx, by, bw, bh, 0xffFFFFFF); else raised(bx, by, bw, bh); } else rr(bx, by, bw, bh, 10, can ? th.accent : sel ? th.soft : th.offBg);
+                int fg = R() ? (can || sel ? 0xff000000 : 0xff808080) : can ? th.onAccent : sel ? th.softText : Theme.alpha(th.offText, on ? 0.6f : 1f);
+                String pt = Report.perk(i, v); double ps = Math.min(12, 12 * (bw - 12) / Math.max(1, textW(pt, 12 * sh.fs, can || sel)));
+                text(pt, bx + bw / 2, by + bh / 2 + 4.5, ps, fg, can || sel, 1, 0);
+            }
+            hit(px, py, cw, ch, GameView.S_TAP, () -> { askPerk = k; openOverlay(OV_PERK); });
         }
         return y + 4 * ch + 3 * gap;
+    }
+
+    private void drawPerkAsk(double x, double y, double w, double h) {
+        final int k = askPerk; boolean on = e.perkOn(k); int pick = e.perkPick[k];
+        iconTile("p" + (k + 1), x + 24, y + 22, 52, !on);
+        text(Content.PERKS[k], x + 92, y + 46, 22, th.ink, true, 0, w - 120);
+        text(!on ? "Откроется, когда всех уровней будет " + Fmt.group(Economy.PERK_NEED[k]) : pick == 0 ? "Выберите один вариант. Он действует до престижа." : "Выбор сделан и действует до престижа.", x + 92, y + 68, 13, th.muted, false, 0, w - 120);
+        double cw = (w - 48 - 14) / 2, cy = y + 94, ch = h - 94 - 84;
+        for (int v = 1; v <= 2; v++) {
+            final int vv = v; double cx = x + 24 + (v - 1) * (cw + 14);
+            boolean can = on && pick == 0, sel = on && pick == v;
+            card(cx, cy, cw, ch, 16);
+            if (sel) ring(cx, cy, cw, ch, 16, 2, th.accent);
+            paragraph(Report.perk(k, v), cx + 18, cy + 30, cw - 36, 15, th.ink, 20, 2);
+            text(Report.perkNow(e, k, v), cx + 18, cy + 74, 12.5, R() ? 0xff000080 : th.softText, true, 0, cw - 36);
+            paragraph(v == 1 ? Content.PERK_A_WHEN : Content.PERK_B_WHEN[k], cx + 18, cy + 98, cw - 36, 12.5, th.muted, 18, 5);
+            button(cx + 16, cy + ch - 54, cw - 32, 40, sel ? "Выбрано" : pick != 0 ? "Не выбрано" : on ? "Выбрать" : "Пока закрыт", can ? 0 : sel ? 1 : 2, GameView.S_BUY, !can ? null : () -> {
+                if (!e.pickPerk(k, vv)) return;
+                knownPerks = e.perkWaiting(); overlay = OV_NONE; toast(L.f("Перк «%s» выбран", L.t(Content.PERKS[k]))); act.stats.event("Перк: " + Content.PERKS[k]); act.keep.changed();
+            });
+        }
+        button(x + 24, y + h - 66, w - 48, 44, "Закрыть", 1, GameView.S_TAP, () -> overlay = OV_NONE);
+    }
+
+    // ---------------------------------------------------------------- гость
+    private void drawGuest(double x, double y, double w, double h) {
+        int gi = e.guest;
+        if (gi < 0) { overlay = OV_NONE; return; }
+        skinBall(x + w / 2, y + 54, 30, GameView.GUEST_SKIN[gi]);
+        text(Content.GUEST_NAMES[gi], x + w / 2, y + 116, 22, th.ink, true, 1, w - 48);
+        paragraph(Content.GUEST_TEXT[gi], x + 40, y + 142, w - 80, 13, th.muted, 19, 2);
+        for (int v = 0; v < 2; v++) {
+            final int vv = v; boolean can = e.guestCan(v);
+            double bx = x + 28, bw = w - 56, bh = 66, by = y + 190 + v * (bh + 12);
+            String eff = Content.GUEST_EFFECT[gi][v];
+            if (gi == 5 && v == 0 && !can) eff = e.allRelics() ? "Все реликвии уже собраны" : L.f("Нужно 6 самоцветов, у вас %s", e.gemsTotal());
+            if (gi == 3 && v == 1 && !can) eff = "Все питомцы уже выросли";
+            if (gi == 1 && v == 1) eff = L.f("Уровней последней способности: +%s", e.tunerLevels());
+            boolean hv = can && hover(bx, by, bw, bh);
+            int bg = !can ? th.offBg : v == 0 ? th.accent : th.soft, fg = pad(bx, by, bw, bh, 14, bg, !can ? th.offText : v == 0 ? th.onAccent : th.softText, hv, can, false);
+            text(Content.GUEST_BTN[gi][v], bx + bw / 2, by + 28, 16, fg, true, 1, bw - 30);
+            text(eff, bx + bw / 2, by + 48, 12.5, fg, false, 1, bw - 30);
+            if (can) hit(bx, by, bw, bh, -1, () -> answer(vv));
+        }
+        text("Гость подождёт, если вы ещё не решили", x + w / 2, y + h - 18, 12, th.muted, false, 1, w - 40);
+    }
+
+    private void answer(int v) {
+        int gi = e.guest, up = gi == 1 ? e.tunerLevels() : 0, res = e.answerGuest(v, rnd);
+        knownGuest = -1; overlay = OV_NONE; act.sfx(GameView.S_REWARD); act.keep.changed();
+        act.stats.event("Гость: " + Content.GUEST_NAMES[gi]);
+        if (gi == 5 && v == 0) toast(L.f("Найдена реликвия «%s»", res >= 0 ? Content.RELIC_NAMES[res] : "?"));
+        else if (gi == 2 && v == 1) toast(L.f("Получен самоцвет: %s", Content.GEM_NAMES[Math.max(0, res)]));
+        else if (gi == 1 && v == 1) toast(L.f("Уровней последней способности: +%s", up));
+        else toast(Content.GUEST_EFFECT[gi][v]);
     }
 
     // ---------------------------------------------------------------- фигуры
@@ -2033,6 +2186,9 @@ final class DesktopView extends JPanel {
     }
 
     // ---------------------------------------------------------------- награды
+    /** Своих значков у новых наград нет: берём подходящие из остальных. */
+    private static final String[] ACH_ICON = {"a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10", "a11", "a12", "a13", "a14", "world", "perks", "p7", "figs", "relics", "r_shard", "p4", "p5", "prest", "prest", "p7", "p8", "f_comb", "r_seal", "world", "dark"};
+
     private double drawAchievements(double x, double y, double w, double bottom) {
         int[] order = new int[Content.ACH_COUNT]; int n = 0;
         for (int a = 0; a < Content.ACH_COUNT; a++) if (e.achReady(a)) order[n++] = a;
@@ -2045,7 +2201,7 @@ final class DesktopView extends JPanel {
             boolean done = e.achDone(a), ready = e.achReady(a);
             card(px, py, cw, ch, 16);
             if (ready) ring(px, py, cw, ch, 16, 1.6, th.accent);
-            iconTile("a" + (a + 1), px + 12, py + (ch - 54) / 2, 54, !done && !ready);
+            iconTile(ACH_ICON[a], px + 12, py + (ch - 54) / 2, 54, !done && !ready);
             if (done) { disc(px + 60, py + ch / 2 + 20, 9, th.accent); check(px + 60, py + ch / 2 + 20, th.onAccent); }
             double tx = px + 78, right = ready ? 124 : 70;
             double tw = cw - (tx - px) - right;
@@ -2059,7 +2215,7 @@ final class DesktopView extends JPanel {
             if (ready) {
                 double bw = 108, bh = 40, bx = px + cw - 14 - bw, by = py + (ch - bh) / 2;
                 button(bx, by, bw, bh, "Забрать +" + Content.ACH_PCT[a] + "%", 0, GameView.S_REWARD, () -> {
-                    if (e.claimAch(a)) { toast("Награда «" + Content.ACH_NAMES[a] + "»: доход +" + Content.ACH_PCT[a] + "%"); act.stats.event("Награда: " + Content.ACH_NAMES[a]); Store.save(prefs, e); }
+                    if (e.claimAch(a)) { toast("Награда «" + Content.ACH_NAMES[a] + "»: доход +" + Content.ACH_PCT[a] + "%"); act.stats.event("Награда: " + Content.ACH_NAMES[a]); act.keep.changed(); }
                 });
             } else text("+" + Content.ACH_PCT[a] + "%", px + cw - 18, py + ch / 2 + 5, 14, done ? th.softText : th.muted, true, 2, 60);
         }
@@ -2069,57 +2225,63 @@ final class DesktopView extends JPanel {
     // ---------------------------------------------------------------- престиж
     private double drawPrestige(double x, double y, double w, double bottom) {
         double gap = 14, lw = Math.min(w * 0.58, 640), rx = x + lw + gap, rw = w - lw - gap;
+        int maxed = e.maxedCount(), need = e.breaksNeeded(), broken = e.brokenCount();
         card(x, y, lw, 100, 16);
         text("Бонус престижа", x + 20, y + 28, 12, th.muted, false, 0, 200);
         text("×" + GameView.fmtMult(e.prestigeMult()), x + 20, y + 74, 38, th.ink, true, 0, 200);
-        if (e.prestige < Economy.PRESTIGE_MAX) {
-            text("Следующий", x + lw - 20, y + 28, 12, th.muted, false, 2, 200);
-            text("×" + GameView.fmtMult(Economy.PRESTIGE_MULT[e.prestige + 1]), x + lw - 20, y + 70, 32, th.accent, true, 2, 200);
-        } else text("Максимум", x + lw - 20, y + 62, 22, th.accent, true, 2, 200);
-        double yy = y + 100 + gap;
-        int maxed = e.maxedCount();
-        card(x, yy, lw, 104, 16);
-        text("Условие", x + 20, yy + 28, 12, th.muted, false, 0, 200);
-        text("Все способности на 500 уровне", x + 20, yy + 52, 15, th.ink, true, 0, lw - 40);
-        bar(x + 20, yy + 64, lw - 40, 8, (double) maxed / Economy.PRESTIGE_NEED, th.accent);
-        text(maxed + " из " + Economy.PRESTIGE_NEED, x + lw - 20, yy + 92, 12.5, th.muted, false, 2, 200);
-        yy += 104 + gap;
-        card(x, yy, lw, 124, 16);
-        for (int k = 1; k <= 3; k++) {
-            double ly = yy + 18 + (k - 1) * 34;
+        text("Следующий", x + lw - 20, y + 28, 12, th.muted, false, 2, 200);
+        text("×" + GameView.fmtMult(Economy.prestigeMultAt(e.prestige + 1)), x + lw - 20, y + 70, 32, th.accent, true, 2, 200);
+        double yy = y + 100 + gap, h2 = need > 0 ? 128 : 84;
+        card(x, yy, lw, h2, 16);
+        text("Все способности на 500 уровне", x + 20, yy + 30, 15, th.ink, true, 0, lw - 160);
+        text(maxed + " из " + Economy.PRESTIGE_NEED, x + lw - 20, yy + 30, 12.5, th.muted, true, 2, 120);
+        bar(x + 20, yy + 44, lw - 40, 8, (double) maxed / Economy.PRESTIGE_NEED, th.accent);
+        if (need > 0) {
+            text("Сломать предел: «Мир», вкладка «Вызов»", x + 20, yy + 84, 15, th.ink, true, 0, lw - 160);
+            text(broken + " из " + need, x + lw - 20, yy + 84, 12.5, th.muted, true, 2, 120);
+            bar(x + 20, yy + 98, lw - 40, 8, Math.min(1, (double) broken / need), th.accent);
+        }
+        yy += h2 + gap;
+        card(x, yy, lw, 158, 16);
+        int from = Math.max(1, e.prestige - 1);
+        for (int q = 0; q < 4; q++) {
+            int k = from + q; double ly = yy + 18 + q * 34;
             boolean done = e.prestige >= k, next = e.prestige + 1 == k;
             if (done) { disc(x + 32, ly + 14, 9, th.accent); check(x + 32, ly + 14, th.onAccent); }
             else { g.setColor(c(next ? th.accent : th.muted)); g.setStroke(new BasicStroke(1.8f)); g.draw(new Ellipse2D.Double(x + 23, ly + 5, 18, 18)); }
-            text("Престиж " + k + " — ×" + GameView.fmtMult(Economy.PRESTIGE_MULT[k]) + (k == Economy.DARK_OPEN_AT ? " · открывает «Тьму»" : ""), x + 54, ly + 19, 14, th.ink, done || next, 0, lw - 190);
+            String name = k > Economy.PRESTIGE_MAX ? L.f("Бис %s — ×%s", k - Economy.PRESTIGE_MAX, GameView.fmtMult(Economy.prestigeMultAt(k))) : L.f("Престиж %s — ×%s", k, GameView.fmtMult(Economy.prestigeMultAt(k)));
+            text(name + (k == Economy.DARK_OPEN_AT ? " · открывает «Тьму»" : ""), x + 54, ly + 19, 14, th.ink, done || next, 0, lw - 190);
             text(done ? "получен" : next ? "следующий" : "позже", x + lw - 20, ly + 19, 12, done ? th.softText : th.muted, false, 2, 100);
         }
         // справа: пояснение и кнопка
-        double ph = 100 + gap + 104 + gap + 124;
+        double ph = yy + 158 - y;
         card(rx, y, rw, ph, 16);
         icon("prest", rx + rw / 2 - 36, y + 22, 72);
-        double ty0 = paragraph("Престиж обнуляет деньги и уровни способностей. Остаются автоулучшения, фигуры, награды и реликвии. За каждый престиж даются очки для магазина и реликвия.", rx + 24, y + 128, rw - 48, 13, th.muted, 19, 6);
+        paragraph(e.prestige >= Economy.PRESTIGE_MAX ? "Бис — престиж после третьего. Каждый бис прибавляет к множителю 5, и цены растут почти вровень с ним. Бис нужен ради очков, наград и рекордов."
+                : "Престиж обнуляет деньги, уровни и выбор перков. Остаются автоулучшения, фигуры, награды, самоцветы, питомцы и реликвии. За престиж дают очки для магазина.", rx + 24, y + 128, rw - 48, 13, th.muted, 19, 8);
         double bh = 52, by = y + ph - bh - 20;
-        if (e.canPrestige()) button(rx + 20, by, rw - 40, bh, "Получить престиж ×" + GameView.fmtMult(Economy.PRESTIGE_MULT[e.prestige + 1]) + " · +" + e.nextPrestigePoints() + " оч.", 0, GameView.S_OPEN, act::confirmPrestige);
-        else if (e.prestige >= Economy.PRESTIGE_MAX) button(rx + 20, by, rw - 40, bh, "Максимальный престиж", 2, -1, null);
-        else button(rx + 20, by, rw - 40, bh, "Нужно ещё " + (Economy.PRESTIGE_NEED - maxed) + " способн. на 500 ур.", 2, -1, null);
+        if (e.canPrestige()) button(rx + 20, by, rw - 40, bh, L.f("Получить престиж ×%s · +%s оч.", GameView.fmtMult(Economy.prestigeMultAt(e.prestige + 1)), e.nextPrestigePoints()), 0, GameView.S_OPEN, act::confirmPrestige);
+        else if (maxed < Economy.PRESTIGE_NEED) button(rx + 20, by, rw - 40, bh, "Нужно ещё " + (Economy.PRESTIGE_NEED - maxed) + " способн. на 500 ур.", 2, -1, null);
+        else button(rx + 20, by, rw - 40, bh, L.f("Осталось сломать предел: %s", need - broken), 2, -1, null);
         return y + ph;
     }
 
     private double drawShop(double x, double y, double w, double bottom) {
-        double gap = 14, cw = (w - gap) / 2, ch = 152;
-        String[] shopIcons = {"auto", "tag", "r_clock", "relics"};
-        for (int k = 0; k < 4; k++) {
+        double gap = 14, cw = (w - gap) / 2, ch = clamp((bottom - y - 30 - gap * 3) / 3, 128, 152);
+        String[] shopIcons = {"auto", "tag", "r_clock", "relics", "figs", "ach"};
+        int n = Content.SHOP_COST.length;
+        for (int k = 0; k < n; k++) {
             final int kk = k;
             double px = x + (k % 2) * (cw + gap), py = y + (k / 2) * (ch + gap);
             card(px, py, cw, ch, 16);
-            iconTile(shopIcons[k], px + 16, py + 16, 56, false);
-            text(Content.SHOP_NAMES[k], px + 88, py + 38, 16, th.ink, true, 0, cw - 110);
-            text(Content.SHOP_DESC[k], px + 88, py + 58, 12, th.muted, false, 0, cw - 110);
-            for (int sIdx = 0; sIdx < Content.SHOP_MAX[k]; sIdx++) rr(px + 88 + sIdx * 22, py + 78, 18, 6, 3, sIdx < e.shop[k] ? th.accent : th.track);
+            iconTile(shopIcons[k], px + 16, py + 14, 50, false);
+            text(Content.SHOP_NAMES[k], px + 82, py + 34, 16, th.ink, true, 0, cw - 104);
+            text(Content.SHOP_DESC[k], px + 82, py + 53, 12, th.muted, false, 0, cw - 104);
+            for (int sIdx = 0; sIdx < Content.SHOP_MAX[k]; sIdx++) rr(px + 82 + sIdx * 22, py + 64, 18, 6, 3, sIdx < e.shop[k] ? th.accent : th.track);
             boolean maxed = e.shopMaxed(k), ok = !maxed && e.pts >= e.shopPrice(k);
-            button(px + 16, py + ch - 54, cw - 32, 38, maxed ? "MAX" : "Купить за " + e.shopPrice(k) + " оч.", ok ? 0 : 2, GameView.S_BUY, ok ? () -> { if (e.shopBuy(kk)) Store.save(prefs, e); } : null);
+            button(px + 16, py + ch - 48, cw - 32, 36, maxed ? "MAX" : "Купить за " + e.shopPrice(k) + " оч.", ok ? 0 : 2, GameView.S_BUY, ok ? () -> { if (e.shopBuy(kk)) act.keep.changed(); } : null);
         }
-        double yy = y + 2 * (ch + gap);
+        double yy = y + (n + 1) / 2 * (ch + gap);
         text("Очки даются за каждый престиж. Улучшения остаются навсегда.", x, yy + 14, 12.5, th.muted, false, 0, w);
         return yy + 30;
     }
@@ -2151,7 +2313,7 @@ final class DesktopView extends JPanel {
                 text(Content.RARITY_NAMES[Content.RELIC_RARITY[r]], px + sw / 2, y + 110, 11.5, rarityColor(Content.RELIC_RARITY[r]), true, 1, sw - 20);
                 text(Content.RELIC_EFFECT[r], px + sw / 2, y + 134, 11.5, th.muted, false, 1, sw - 24);
                 if (hover(px, y, sw, sh2)) text("снять", px + sw - 14, y + 20, 11, th.muted, false, 2, 80);
-                hit(px, y, sw, sh2, GameView.S_TAP, () -> { e.unequip(slot); Store.save(prefs, e); });
+                hit(px, y, sw, sh2, GameView.S_TAP, () -> { e.unequip(slot); act.keep.changed(); });
             }
         }
         double yy = y + sh2 + 22;
@@ -2169,12 +2331,12 @@ final class DesktopView extends JPanel {
             text(Content.RELIC_NAMES[r], px + 78, py + 28, 14.5, th.ink, true, 0, cw - 78 - 130);
             text(Content.RARITY_NAMES[Content.RELIC_RARITY[r]], px + 78, py + 46, 11.5, rarityColor(Content.RELIC_RARITY[r]), true, 0, 120);
             text(Content.RELIC_EFFECT[r], px + 78, py + 63, 11.5, th.muted, false, 0, cw - 78 - 130);
-            button(px + cw - 14 - 104, py + (ch - 40) / 2, 104, 40, "Надеть", freeSlot ? 0 : 2, GameView.S_REWARD, freeSlot ? () -> { if (e.equipRelic(rel)) Store.save(prefs, e); } : null);
+            button(px + cw - 14 - 104, py + (ch - 40) / 2, 104, 40, "Надеть", freeSlot ? 0 : 2, GameView.S_REWARD, freeSlot ? () -> { if (e.equipRelic(rel)) act.keep.changed(); } : null);
             shown++;
         }
         if (shown == 0) {
             card(x, yy, w, 78, 16);
-            text(Integer.bitCount(e.relicOwned) == 0 ? "Пока ни одной реликвии. Их дарят за 7-й день подарка и за каждый престиж." : "Все найденные реликвии уже надеты.", x + w / 2, yy + 44, 13.5, th.muted, false, 1, w - 40);
+            text(Integer.bitCount(e.relicOwned) == 0 ? "Пока ни одной реликвии. Их дарят седьмой подарок дня и каждый престиж." : "Все найденные реликвии уже надеты.", x + w / 2, yy + 44, 13.5, th.muted, false, 1, w - 40);
             return yy + 92;
         }
         return yy + ((shown + 1) / 2) * (ch + gap);
@@ -2257,7 +2419,21 @@ final class DesktopView extends JPanel {
         disc(sliderX + sliderW * sh.volume / 100.0, yy + 96.5, 9, sh.soundOn ? th.accent : th.muted);
         }
         text(sh.volume + "%", lx + cw - 20, yy + 101, 12.5, th.muted, true, 2, 50);
-        double leftEnd = yy + 126;
+        yy += 126 + gap;
+        card(lx, yy, cw, 92, 16);
+        text("Большие числа", lx + 20, yy + 30, 15, th.ink, true, 0, 180);
+        seg(lx + 20, yy + 44, new String[]{"1,23 трлн", "1,23e12"}, (cw - 46) / 2, Fmt.scientific ? 1 : 0, i -> act.setScientific(i == 1));
+        yy += 92 + gap;
+        card(lx, yy, cw, 178, 16);
+        text("Сохранение", lx + 20, yy + 30, 15, th.ink, true, 0, cw - 40);
+        text("Файл и код подходят и телефону, и компьютеру.", lx + 20, yy + 52, 12, th.muted, false, 0, cw - 40);
+        double b2 = (cw - 40 - 12) / 2, b3 = (cw - 40 - 24) / 3;
+        button(lx + 20, yy + 66, b2, 42, "Сохранить в файл", 0, GameView.S_TAP, act::exportFile);
+        button(lx + 32 + b2, yy + 66, b2, 42, "Открыть файл", 1, GameView.S_TAP, act::importFile);
+        button(lx + 20, yy + 118, b3, 42, "Копировать код", 1, GameView.S_TAP, act::copyCode);
+        button(lx + 32 + b3, yy + 118, b3, 42, "Вставить код", 1, GameView.S_TAP, act::pasteCode);
+        button(lx + 44 + 2 * b3, yy + 118, b3, 42, "Вернуть копию", 1, GameView.S_TAP, () -> act.keep.restoreBackup());
+        double leftEnd = yy + 178;
         // --- правый столбец: окно, аккаунт, обновления
         yy = y;
         card(rx, yy, cw, 150, 16);
@@ -2269,24 +2445,24 @@ final class DesktopView extends JPanel {
         card(rx, yy, cw, 92, 16);
         text("Туман неизвестности", rx + 20, yy + 30, 15, th.ink, true, 0, cw - 40);
         text(e.fog() ? "Вкладки и способности открываются по мере игры" : "Всё открыто с самого начала", rx + 20, yy + 66, 13, th.muted, false, 0, cw - 120);
-        toggle(rx + cw - 64, yy + 50, e.fog(), () -> { e.flags ^= Economy.FLAG_NOFOG; Store.save(prefs, e); });
+        toggle(rx + cw - 64, yy + 50, e.fog(), () -> { e.flags ^= Economy.FLAG_NOFOG; act.keep.changed(); });
         yy += 92 + gap;
-        double ah = act.signedIn() ? 176 : 164;
+        double ah = act.keep.signedIn() ? 176 : 164;
         card(rx, yy, cw, ah, 16);
         text("Аккаунт и облако", rx + 20, yy + 30, 15, th.ink, true, 0, cw - 40);
-        if (!act.signedIn()) {
+        if (!act.keep.signedIn()) {
             paragraph("Войдите, чтобы прогресс хранился в облаке и совпадал с телефоном. Аккаунт тот же, что на сайтах.", rx + 20, yy + 56, cw - 40, 12.5, th.muted, 18, 3);
             double bw = (cw - 52) / 2;
             button(rx + 20, yy + ah - 62, bw, 42, "Войти", 0, GameView.S_TAP, () -> act.showAuth(false));
             button(rx + 32 + bw, yy + ah - 62, bw, 42, "Регистрация", 1, GameView.S_TAP, () -> act.showAuth(true));
         } else {
-            text(act.email(), rx + 20, yy + 58, 14, th.ink, true, 0, cw - 40);
+            text(act.keep.email(), rx + 20, yy + 58, 14, th.ink, true, 0, cw - 40);
             text(sh.cloudLine.isEmpty() ? "Прогресс сохраняется в облако раз в минуту" : sh.cloudLine, rx + 20, yy + 78, 12, th.muted, false, 0, cw - 40);
             text("Вход запоминается, повторно вводить пароль не нужно.", rx + 20, yy + 98, 12, th.muted, false, 0, cw - 40);
             double bw = (cw - 40 - 24) / 3;
-            button(rx + 20, yy + ah - 62, bw, 42, "Сохранить", 0, GameView.S_TAP, act::cloudSaveManual);
-            button(rx + 32 + bw, yy + ah - 62, bw, 42, "Загрузить", 1, GameView.S_TAP, act::cloudLoadManual);
-            button(rx + 44 + 2 * bw, yy + ah - 62, bw, 42, "Выйти", 1, GameView.S_TAP, act::signOut);
+            button(rx + 20, yy + ah - 62, bw, 42, "Сохранить", 0, GameView.S_TAP, act.keep::cloudSaveManual);
+            button(rx + 32 + bw, yy + ah - 62, bw, 42, "Загрузить", 1, GameView.S_TAP, act.keep::cloudLoadManual);
+            button(rx + 44 + 2 * bw, yy + ah - 62, bw, 42, "Выйти", 1, GameView.S_TAP, act.keep::signOut);
         }
         yy += ah + gap;
         double uh = sh.updateAvailable ? 150 : 118;
@@ -2380,25 +2556,23 @@ final class DesktopView extends JPanel {
     private void drawWorldTabs(double x, double top, double w) {
         double iw = Math.min(100, (w - 12) / 7.0);
         seg(x, top, Content.WORLD_TABS, iw, worldSub, i -> { worldSub = i; scroll[Content.P_WORLD] = 0; });
-        long nowMs = System.currentTimeMillis();
         for (int i = 0; i < 7; i++) {
-            boolean dot = (i == 1 && e.furReadyCount(nowMs) > 0) || (i == 3 && e.chapUnread() > 0);
+            boolean dot = (i == 1 && e.furReadyCount() > 0) || (i == 3 && e.chapUnread() > 0);
             if (dot) drawDot((R() ? x + i * (iw + 2) : x + 3 + i * iw) + iw - 10, top + 9, 2);
         }
         text("Мир: " + Content.WORLD_NAMES[e.world] + " · школа: " + (e.school < 0 ? "нет" : Content.SCHOOL_NAMES[e.school]), x + w, top + 22, 12.5, R() ? 0xff000000 : th.muted, true, 2, Math.max(0, w - iw * 7 - 24));
     }
 
     private double drawWorld(double x, double y, double w, double bottom) {
-        long nowMs = System.currentTimeMillis();
         double yy = y;
-        for (World.Row r : World.rows(e, worldSub, nowMs)) yy = worldRow(r, x, yy, w);
+        for (World.Row r : World.rows(e, worldSub)) yy = worldRow(r, x, yy, w);
         return yy + 8;
     }
 
     private void runWorldAct(World.Row r) {
         String msg = r.act.run();
         if (msg != null) toast(msg);
-        Store.save(prefs, e);
+        act.keep.changed();
     }
 
     private double worldRow(final World.Row r, double x, double y, double w) {
@@ -2415,15 +2589,17 @@ final class DesktopView extends JPanel {
             text(r.sub, x + w / 2, y + 84, 12.5, muted, false, 1, w - 40);
             return y + 112;
         }
-        double h = 68;
+        boolean noted = !r.note.isEmpty();
+        double h = noted ? 80 : 68;
         card(x, y, w, h, 16);
         if (r.sel) ring(x, y, w, h, 16, 2, R() ? 0xff000080 : th.accent);
         worldIcon(r, x + 38, y + h / 2);
         double btnW = 132, btnX = x + w - 14 - btnW, tx = x + 74;
         boolean hasBtn = !r.btn.isEmpty();
         double tw = (hasBtn ? btnX : x + w - 130) - 12 - tx;
-        text(r.title, tx, y + h * (r.frac >= 0 ? 0.34 : 0.42), 14.5, r.dim ? muted : ink, true, 0, tw);
-        text(r.sub, tx, y + h * (r.frac >= 0 ? 0.56 : 0.70), 12, muted, false, 0, tw);
+        text(r.title, tx, noted ? y + 27 : y + h * (r.frac >= 0 ? 0.34 : 0.42), 14.5, r.dim ? muted : ink, true, 0, tw);
+        text(r.sub, tx, noted ? y + 46 : y + h * (r.frac >= 0 ? 0.56 : 0.70), 12, muted, false, 0, tw);
+        if (noted) text(r.note, tx, y + 64, 12, R() ? 0xff000080 : th.softText, false, 0, tw);
         if (r.frac >= 0) bar(tx, R() ? y + h - 22 : y + h - 19, tw, 6, Math.min(1, r.frac), r.on ? th.accent : th.muted);
         if (hasBtn) {
             double bh = h - 24, by = y + 12;
@@ -2521,7 +2697,7 @@ final class DesktopView extends JPanel {
         int day = e.dailyDay(today), streak = e.streakNow(today);
         card(x, y, w, 150, 16);
         text("Подарок дня", x + 18, y + 28, 12, th.muted, false, 0, 120);
-        text("Серия: " + streak + " дн.", x + w - 18, y + 28, 12, th.muted, false, 2, 120);
+        text(streak + " из 7", x + w - 18, y + 28, 12, th.muted, false, 2, 120);
         double pw = (w - 36 - 6 * 5) / 7.0;
         for (int d = 1; d <= 7; d++) {
             double px = x + 18 + (d - 1) * (pw + 5);
@@ -2563,17 +2739,20 @@ final class DesktopView extends JPanel {
         double t = clamp((now - overlayT0) / 280.0, 0, 1);
         rr(0, 0, W, H, 0, Theme.alpha(th.scrim, (float) ease(t)));
         if (overlay == OV_REBOOT) { drawReboot(); return; }
-        final Runnable dismiss = overlay == OV_DAILY ? () -> { dailyDismissedDay = GameView.todayNumber(); overlay = OV_NONE; } : overlay == OV_PRESTIGE ? () -> overlay = OV_NONE : () -> { };
+        final Runnable dismiss = overlay == OV_DAILY ? () -> { dailyDismissedDay = GameView.todayNumber(); overlay = OV_NONE; } : overlay == OV_PRESTIGE || overlay == OV_GUEST || overlay == OV_PERK ? () -> overlay = OV_NONE : () -> { };
         hit(0, 0, W, H, -1, dismiss);
         if (overlay == OV_PRESTIGE) { drawCelebrate(t); return; }
-        double k = 0.94 + 0.06 * ease(t), cw = 480, ch = overlay == OV_OFFLINE ? 340 : 400;
+        double k = 0.94 + 0.06 * ease(t), cw = overlay == OV_PERK ? 680 : 480, ch = overlay == OV_OFFLINE ? 340 : overlay == OV_PERK ? 420 : 400;
         double cx = W / 2, cy = H / 2;
         AffineTransform old = g.getTransform();
         g.translate(cx, cy); g.scale(k, k); g.translate(-cx, -cy);
         double x = cx - cw / 2, y = cy - ch / 2;
         card(x, y, cw, ch, 22);
         hit(x, y, cw, ch, -1, () -> { });
-        if (overlay == OV_OFFLINE) drawOffline(x, y, cw, ch); else drawDaily(x, y, cw, ch);
+        if (overlay == OV_OFFLINE) drawOffline(x, y, cw, ch);
+        else if (overlay == OV_GUEST) drawGuest(x, y, cw, ch);
+        else if (overlay == OV_PERK) drawPerkAsk(x, y, cw, ch);
+        else drawDaily(x, y, cw, ch);
         g.setTransform(old);
     }
 
@@ -2584,15 +2763,14 @@ final class DesktopView extends JPanel {
         text("+" + GameView.fmt(offAmount * cc), x + 28, y + 140, 38, th.accent, true, 0, w - 56);
         int bonus = e.offlineBonusPercent();
         text("Доход " + GameView.fmt(e.income()) + " /с" + (bonus > 0 ? " · бонус отсутствия +" + bonus + "%" : " · половина обычного"), x + 28, y + 168, 12.5, th.muted, false, 0, w - 56);
-        text("Накоплено " + GameView.fmtTime(offSeconds) + " из " + (e.offlineMax() / 3600) + " ч", x + 28, y + 204, 12, th.muted, false, 0, w - 56);
-        bar(x + 28, y + 214, w - 56, 8, offSeconds / e.offlineMax() * cc, th.accent);
+        text("Первые " + (e.offlineMax() / 3600) + " ч доход полный, потом медленнее, до трёх суток", x + 28, y + 204, 12, th.muted, false, 0, w - 56);
+        bar(x + 28, y + 214, w - 56, 8, Math.min(1, offSeconds / e.offlineMax()) * cc, th.accent);
         button(x + 28, y + h - 78, w - 56, 52, "Забрать", 0, GameView.S_REWARD, this::claimOffline);
     }
 
     private void claimOffline() {
-        e.money += offAmount; offAmount = 0;
-        if (e.money > e.maxMoney) e.maxMoney = e.money;
-        Store.save(prefs, e);
+        e.claimOffline(offAmount); offAmount = 0;
+        act.keep.saveLater();
         overlay = OV_NONE;
         checkDaily();
     }
@@ -2601,7 +2779,7 @@ final class DesktopView extends JPanel {
         long today = GameView.todayNumber();
         int day = e.dailyDay(today), streak = e.streakNow(today);
         text("Ежедневный подарок", x + 28, y + 52, 24, th.ink, true, 0, w - 56);
-        text("Серия: " + streak + " дн. Сегодня — " + day + "-й день.", x + 28, y + 80, 13, th.muted, false, 0, w - 56);
+        text("Забрано подарков: " + streak + " из 7", x + 28, y + 80, 13, th.muted, false, 0, w - 56);
         double gx = x + 28, gw = (w - 56 - 3 * 10) / 4.0, gy = y + 104, gh = 88;
         for (int d = 1; d <= 7; d++) {
             int row = d <= 4 ? 0 : 1, col = d <= 4 ? d - 1 : d - 5;
@@ -2609,13 +2787,13 @@ final class DesktopView extends JPanel {
             boolean done = d <= streak, cur = d == day;
             rr(px, py, pw, gh, 14, done ? th.soft : th.tile);
             if (cur) ring(px, py, pw, gh, 14, 2, th.accent);
-            text(cur ? "Сегодня" : "День " + d, px + pw / 2, py + 22, 11.5, th.muted, true, 1, pw - 8);
+            text(cur ? "Сегодня" : "Подарок " + d, px + pw / 2, py + 22, 11.5, th.muted, true, 1, pw - 8);
             if (done) check(px + pw / 2, py + 46, th.accent);
             else if (d == 7) icon("relics", px + pw / 2 - 12, py + 33, 24);
             else { g.setColor(c(th.accent)); g.setStroke(new BasicStroke(1.8f)); g.draw(new Ellipse2D.Double(px + pw / 2 - 10, py + 36, 20, 20)); g.draw(new Line2D.Double(px + pw / 2 - 4.5, py + 46, px + pw / 2 + 4.5, py + 46)); g.draw(new Line2D.Double(px + pw / 2, py + 41.5, px + pw / 2, py + 50.5)); }
             text(Content.DAILY_LABEL[d - 1], px + pw / 2, py + 76, 12.5, th.ink, true, 1, pw - 8);
         }
-        text("Пропустите день, и серия начнётся заново. На 7-й день выпадает реликвия.", x + 28, gy + 2 * gh + 34, 12, th.muted, false, 0, w - 56);
+        text("Дни можно пропускать: следующий подарок подождёт. Седьмой приносит реликвию.", x + 28, gy + 2 * gh + 34, 12, th.muted, false, 0, w - 56);
         button(x + 28, y + h - 78, w - 56, 52, "Забрать +" + GameView.fmt(e.dailyAmount(Math.max(1, day))), 0, -1, this::claimDaily);
     }
 
@@ -2625,7 +2803,7 @@ final class DesktopView extends JPanel {
         double amount = day == 0 ? 0 : e.dailyAmount(day);
         int relic = e.claimDaily(today, rnd);
         if (relic == -2) { overlay = OV_NONE; return; }
-        Store.save(prefs, e);
+        act.keep.changed();
         act.stats.event("Подарок дня");
         overlay = OV_NONE;
         String msg = "Подарок дня: +" + GameView.fmt(amount);

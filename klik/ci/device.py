@@ -56,6 +56,15 @@ def monkey(seed):
 
 def tap(x, y):                                                           # логические координаты телефона: ширина 360
     s = W / 360; sh(f'input tap {int(x * s)} {int(y * s)}'); time.sleep(0.9)
+def ui():
+    sh('uiautomator dump /data/local/tmp/ui.xml >/dev/null'); return adb('exec-out', 'cat', '/data/local/tmp/ui.xml', bin=True).decode('utf8', 'replace')
+def press(rx, xml=None, wait=1.2):                                       # нажать элемент по тексту или описанию, как это делает TalkBack
+    m = re.search(r'<node[^>]*(?:text|content-desc)="(?:' + rx + r')"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml or ui())
+    if not m: return False
+    x = list(map(int, m.groups())); sh(f'input tap {(x[0] + x[2]) // 2} {(x[1] + x[3]) // 2}'); time.sleep(wait); return True
+def craft(src, **kv):                                                    # сохранение с изменёнными полями
+    b = open(f'{HERE}/saves/{src}.sav', encoding='utf8').read().split('\n', 1)[1]; o = json.loads(b); g = json.loads(o['game']); g.update(kv); o['game'] = json.dumps(g, ensure_ascii=False)
+    b = json.dumps(o, ensure_ascii=False); f = '/tmp/craft.sav'; open(f, 'w', encoding='utf8').write(f'KLIK2 {zlib.crc32(b.encode()):x}\n{b}'); return f
 def nav(i): L = H / (W / 360); tap(12 + (i % 7) * 48 + 24, L - 94 + 3 + (i // 7) * 40 + 20)
 
 adb('wait-for-device'); adb('root'); time.sleep(4); adb('wait-for-device')
@@ -115,7 +124,7 @@ sh(f'date @{now + 30}')
 
 # ---------- снимки
 def scene(save, lang, theme=0):
-    stop(); sh(f'rm -f {DATA}/files/*'); put(f'{HERE}/saves/{save}.sav', DATA + '/files/klik.sav')
+    stop(); sh(f'rm -f {DATA}/files/*'); put(save if save.startswith('/') else f'{HERE}/saves/{save}.sav', DATA + '/files/klik.sav')
     open('/tmp/p.xml', 'w').write(f"<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map><int name=\"lang\" value=\"{lang}\" /><int name=\"theme\" value=\"{theme}\" /><boolean name=\"sound\" value=\"false\" /></map>")
     put('/tmp/p.xml', DATA + '/shared_prefs/klik.xml'); start(); time.sleep(4)
 for lang, l in ((1, 'ru'), (2, 'en')):
@@ -144,6 +153,46 @@ if KIND == 'phone':
     scene('late', 1); tap(332, 21)
     for _ in range(6): sh('input swipe 360 1200 360 200 250')
     tap(100, 321); time.sleep(4); f = sh('dumpsys window windows | grep mCurrentFocus'); shot('ru_12_file'); check('сохранение в файл открывает системное окно', 'documentsui' in f, f); sh('input keyevent 4'); time.sleep(1); sh('input keyevent 4')
+
+    # ---------- файл: сохранить системным окном, изменить прогресс, открыть обратно
+    scene('late', 1); tap(332, 21)
+    for _ in range(6): sh('input swipe 360 1200 360 200 250')
+    tap(100, 321); time.sleep(4); ok = press('SAVE|Save|СОХРАНИТЬ|Сохранить', wait=3); home(); f = sh('ls /sdcard/Download/*.klik'); check('файл сохранён', ok and '.klik' in f and 'No such' not in f, f)
+    scene('early', 1); tap(332, 21)
+    for _ in range(6): sh('input swipe 360 1200 360 200 250')
+    tap(261, 321); time.sleep(4); x = ui()
+    if not re.search(r'klik-\d{4}', x): press('Show roots|Показать корневые папки', x); press('Downloads|Загрузки|Скачанные файлы', wait=2); x = ui()
+    ok = press(r'klik-\d{4}[^"]*', x, 3); shot('ru_13_open_file'); ok = ok and press('ЗАГРУЗИТЬ|Загрузить', wait=2); home(); g = pull('klik.sav')
+    check('файл открыт обратно', ok and g and g['prestige'] == 7, g and g['prestige']); check('прежний прогресс остался в копии', (pull('klik.alt') or {}).get('prestige') == 0)
+
+    # ---------- престиж касаниями
+    scene(craft('late', levels=[500] * 50, trial=-1, prestige=2), 1); nav(10); time.sleep(1); shot('ru_14_prestige_ready')
+    tap(180, H / (W / 360) - 94 - 34 - 26 - 6); time.sleep(1.5); ok = press('ПОЛУЧИТЬ|Получить', wait=3); shot('ru_15_prestige_done'); home(); g = pull('klik.sav')
+    check('престиж получен касаниями', ok and g and g['prestige'] == 3 and sum(g['levels']) < 3000 and g['prep'], g and (g['prestige'], sum(g['levels'])))
+
+    # ---------- перк через окно выбора и гость
+    scene(craft('early', perkPick=[0] * 8, guest=-1), 1); nav(6); time.sleep(1); tap(180, 150); time.sleep(1); shot('ru_16_perk_ask'); x = ui(); ok = press('Выбрать: Цены[^"]*', x, 1.5); home(); g = pull('klik.sav')
+    check('программа чтения с экрана видит кнопки', len(re.findall('content-desc="[^"]+"', x)) >= 3 and 'Выберите один вариант' in x, re.findall('content-desc="([^"]+)"', x)); check('перк выбран через доступность', ok and g and g['perkPick'][0] == 2, g and g['perkPick'])
+    scene('early', 1); x = ui(); shot('ru_17_access'); open(f'{OUT}/access.xml', 'w').write(x)
+    check('главный экран описан для программ чтения', 'Настройки' in x and 'Деньги' in x and 'Купить уровней' in x and x.count('class="android.widget.Button"') >= 18, x.count('class="android.widget.Button"'))
+
+    # ---------- крупный текст системы
+    stop(); sh('settings put system font_scale 1.3'); scene('day', 1); shot('ru_18_large_text'); nav(6); time.sleep(1); shot('ru_19_large_perks'); sh('settings put system font_scale 1.0')
+
+    # ---------- перезагрузка: доход за время отсутствия и часы
+    scene('day', 1); time.sleep(5); home(); h1 = pull('klik.sav')['hist']; time.sleep(1); adb('reboot'); time.sleep(20); adb('wait-for-device', t=300)
+    for _ in range(90):
+        if sh('getprop sys.boot_completed') == '1': break
+        time.sleep(2)
+    adb('root'); time.sleep(4); adb('wait-for-device'); time.sleep(15); sh('input keyevent 82'); time.sleep(45)
+    start(); time.sleep(5); shot('ru_20_after_reboot'); home(); h2 = pull('klik.sav')['hist']; got = (h2['earned'] - h1['earned']) / h2['max']
+    check('доход после перезагрузки', got > 25, f'{got:.0f} секунд дохода')
+
+# ---------- обновление с beta1
+if os.path.exists('beta1.apk'):
+    adb('uninstall', PKG); a = adb('install', '-r', 'beta1.apk'); start(); time.sleep(4); stop(); put(f'{HERE}/saves/day.sav', DATA + '/files/klik.sav'); start(); time.sleep(8); home(); a = pull('klik.sav'); stop()
+    out = adb('install', '-r', NEW); start(); time.sleep(5); shot('from_beta1'); home(); b = pull('klik.sav')
+    check('прогресс beta1 перенесён', 'Success' in out and a and b and all(y >= x for x, y in zip(a['levels'], b['levels'])) and a['prestige'] == b['prestige'] and a['gems'] == b['gems'] and 'furLeft' in b, a and b and (sum(a['levels']), sum(b['levels'])))
 
 # ---------- долгий сеанс и случайные нажатия
 scene('day', 1); time.sleep(20); m1 = pss()

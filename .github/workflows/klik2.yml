@@ -1,12 +1,13 @@
 name: Klik 2.0
-# Тесты, сборка и проверка на эмуляторах телефона и планшета. Ничего не публикует.
+# Тесты, сборка, облако на эмуляторе Firebase, проверка на эмуляторах телефона и планшета, сборка для Windows. Ничего не публикует.
 on:
   workflow_dispatch:
   push:
     branches: [klik-2.0]
-    paths: ['klik/**', '.github/workflows/klik2.yml']
+    paths: ['klik/**', 'klikwin/**', '.github/workflows/klik2.yml']
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: klik2
   cancel-in-progress: true
@@ -26,6 +27,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.14.3' }
       - run: gradle --no-daemon -p klik testSiteReleaseUnitTest lintSiteRelease lintPlayRelease
+      - name: Облако на эмуляторе Firebase с предлагаемыми правилами
+        run: |
+          curl -fsSL -o db.jar https://storage.googleapis.com/firebase-preview-drop/emulator/firebase-database-emulator-v4.11.2.jar
+          java -jar db.jar --host 127.0.0.1 --port 9000 > emulator.log 2>&1 &
+          for i in $(seq 30); do curl -s http://127.0.0.1:9000/ > /dev/null && break; sleep 1; done
+          KLIK_EMULATOR=http://127.0.0.1:9000 gradle --no-daemon -p klik testSiteReleaseUnitTest --tests '*CloudTest*' --rerun-tasks
       - run: gradle --no-daemon -p klik assembleSiteRelease assemblePlayRelease bundlePlayRelease
       - run: find klik/app/build/outputs -name '*.apk' -o -name '*.aab' | xargs sha256sum
       - uses: actions/upload-artifact@v4
@@ -35,6 +42,7 @@ jobs:
             klik/app/build/outputs/**/*.apk
             klik/app/build/outputs/**/*.aab
             klik/app/build/outputs/mapping/*/mapping.txt
+          retention-days: 7
   device:
     needs: build
     runs-on: ubuntu-latest
@@ -52,11 +60,17 @@ jobs:
           sparse-checkout: klik
       - uses: actions/download-artifact@v4
         with: { name: klik-apk, path: apk }
+      - name: beta1 из её проверенной сборки
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with: { name: klik-apk, path: beta1, run-id: 51591389865, github-token: '${{ github.token }}' }
       - name: Прошлая версия 0.4.2 и доступ к KVM
         run: |
           curl -fsSL -o old.apk https://raw.githubusercontent.com/Drakkkkon/maymani/archives/klik/Klik_v0.4.2-alpha.apk
           echo "6c2e16440b8f6631cbe236c773ea46c29db14fc820cac5452ec64c7fbca9d32f  old.apk" | sha256sum -c
           find apk -name 'Klik_v*.apk' -exec cp {} new.apk \;
+          find beta1 -name 'Klik_v*.apk' -exec cp {} beta1.apk \; || true
+          ls -la *.apk
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
@@ -74,3 +88,49 @@ jobs:
         with:
           name: device-${{ matrix.kind }}${{ matrix.mode }}
           path: out
+          retention-days: 7
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            klik
+            klikwin
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Сборка
+        run: |
+          mkdir -p klikwin/lib
+          curl -fsSL -o klikwin/lib/json.jar https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
+          bash klikwin/build.sh
+          jlink --add-modules java.base,java.desktop,java.naming,jdk.crypto.ec --strip-debug --no-header-files --no-man-pages --compress=2 --output klikwin/rt
+          mkdir -p klikwin/app && cp klikwin/out/klik.jar klikwin/app/
+          jpackage --type app-image --name Klik --app-version 2.0.0 --vendor Drakkkkon --description "Klik" \
+            --input klikwin/app --main-jar klik.jar --main-class kz.klik.game.WinMain \
+            --runtime-image klikwin/rt --icon klikwin/klik.ico --dest klikwin/dist --java-options "-Dfile.encoding=UTF-8"
+          cp klikwin/README_for_zip.txt klikwin/dist/Klik/README.txt
+      - name: Самопроверка урезанной Java
+        run: klikwin/dist/Klik/runtime/bin/java.exe -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp klikwin/dist/Klik/app/klik.jar kz.klik.game.WinMain --selftest
+      - name: Прошлая версия 0.4.2
+        run: |
+          curl -fsSL -o old.zip https://github.com/Drakkkkon/maymani/raw/archives/klik/Klik_Windows_v0.4.2-alpha.zip
+          echo "6e303162c9f9eb50976563b469a4c52c7cceb1bab425a304c1dc42e7339549b9  old.zip" | sha256sum -c
+          unzip -q old.zip -d old
+      - name: Настоящий Klik.exe - обновление с 0.4.2, сохранения, снимки
+        env: { PYTHONUTF8: '1' }
+        run: |
+          pip install -q pillow
+          powershell -Command "Set-DisplayResolution -Width 1920 -Height 1080 -Force" || true
+          python klikwin/ci/window.py klikwin/dist/Klik/Klik.exe "$(find old -name Klik.exe | head -1)" winshots
+      - name: Архив
+        shell: pwsh
+        run: Compress-Archive -Path klikwin/dist/Klik -DestinationPath Klik_Windows_v2.0.0-beta2.zip
+      - run: sha256sum Klik_Windows_v2.0.0-beta2.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: klik-windows, path: Klik_Windows_v2.0.0-beta2.zip, retention-days: 7 }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: device-windows, path: winshots, retention-days: 7 }
