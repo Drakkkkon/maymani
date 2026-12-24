@@ -21,7 +21,7 @@ static class Program
 {
     public const string Name = "Мое_лента", Version = "2.0.0";
     public static string Data; public static bool Hidden, Test;
-    public static int ShowMessage;
+    public static int ShowMessage; public static string Port = "";
 
     [STAThread]
     static int Main(string[] args)
@@ -31,6 +31,7 @@ static class Program
         {
             if (args[i] == "--hidden") Hidden = true;
             if (args[i] == "--data" && i + 1 < args.Length) { Data = Path.GetFullPath(args[++i]); Test = true; }
+            if (args[i] == "--port" && i + 1 < args.Length) Port = int.Parse(args[++i]).ToString(); // только для проверок, вместе с --data
         }
         ShowMessage = Native.RegisterWindowMessage("MoeLenta.Show");
         bool first;

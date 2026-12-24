@@ -106,7 +106,7 @@ class MainWindow : Form
         {
             CoreWebView2Environment.SetLoaderDllFolderPath(app);
             web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = BackColor }; Controls.Add(web); var made = web.Handle;
-            var opt = new CoreWebView2EnvironmentOptions { Language = "ru" };
+            var opt = new CoreWebView2EnvironmentOptions { Language = "ru" }; if (Program.Test && Program.Port != "") opt.AdditionalBrowserArguments = "--remote-debugging-port=" + Program.Port;
             var env = await CoreWebView2Environment.CreateAsync(null, PathOf("web"), opt); await web.EnsureCoreWebView2Async(env);
             var c = web.CoreWebView2; var s = c.Settings;
             s.AreDevToolsEnabled = false; s.IsStatusBarEnabled = false; s.IsZoomControlEnabled = false; s.AreBrowserAcceleratorKeysEnabled = false; s.IsGeneralAutofillEnabled = false; s.IsPasswordAutosaveEnabled = false; s.AreHostObjectsAllowed = false; s.IsPinchZoomEnabled = false; s.IsSwipeNavigationEnabled = false;

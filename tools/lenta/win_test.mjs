@@ -6,7 +6,7 @@ const S = await start(), B = S.url, sleep = ms => new Promise(r => setTimeout(r,
 const ps = s => { try { return execFileSync('powershell', ['-NoProfile', '-Command', s], {encoding: 'utf8', timeout: 60000}).trim(); } catch (e) { return 'ps: ' + e.message.slice(0, 300); } };
 async function launch(extra = []) {
   fs.rmSync(path.join(data, 'ready.txt'), {force: true}); port++;
-  proc = spawn(exe, ['--data', data, ...extra], {env: {...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=' + port}, detached: true, stdio: 'ignore'});
+  proc = spawn(exe, ['--data', data, '--port', String(port), ...extra], {detached: true, stdio: 'ignore'});
   for (let i = 0; i < 300 && !fs.existsSync(path.join(data, 'ready.txt')); i++) await sleep(100); await sleep(300);
   const ready = fs.existsSync(path.join(data, 'ready.txt')) ? fs.readFileSync(path.join(data, 'ready.txt'), 'utf8') : 'нет';
   browser = await chromium.connectOverCDP('http://127.0.0.1:' + port); page = browser.contexts()[0].pages().find(p => p.url().includes('lenta.example')); page.setDefaultTimeout(20000); return ready;

@@ -5,10 +5,9 @@ on:
     branches: [lenta-2.0]
     paths: ['rss/**', 'tools/lenta/**', '.github/workflows/lenta-windows.yml']
   workflow_dispatch:
-    inputs: {soak: {description: 'Длительная проверка, минут', default: '0'}}
 permissions:
   contents: read
-concurrency: {group: 'lenta-${{ github.ref }}-${{ github.event_name }}', cancel-in-progress: true}
+concurrency: {group: 'lenta-${{ github.ref }}-${{ github.event_name }}', cancel-in-progress: false}
 jobs:
   build:
     runs-on: windows-latest
@@ -49,9 +48,10 @@ jobs:
         with: {name: results, path: res}
   soak:
     needs: build
-    if: github.event_name == 'workflow_dispatch' && inputs.soak != '0'
+    if: contains(github.event.head_commit.message, '[долгая проверка]')
     runs-on: windows-latest
     timeout-minutes: 350
+    strategy: {fail-fast: false, matrix: {min: [60, 180]}}
     steps:
       - uses: actions/checkout@v4
         with: {sparse-checkout: "rss\ntools/lenta"}
@@ -63,4 +63,4 @@ jobs:
         run: |
           mkdir pw | Out-Null; cd pw; '{}' | Set-Content package.json; npm i --silent playwright-core@1.66; cd ..
           $env:PW = "$pwd\pw\package.json"; [Console]::OutputEncoding = [Text.Encoding]::UTF8; copy rss\windows\app.config setup\MoeLenta.exe.config
-          node tools/lenta/win_test.mjs "$pwd\setup\MoeLenta.exe" "$pwd\res" soak ${{ inputs.soak }}
+          node tools/lenta/win_test.mjs "$pwd\setup\MoeLenta.exe" "$pwd\res" soak ${{ matrix.min }}
