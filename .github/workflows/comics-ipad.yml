@@ -107,5 +107,6 @@ jobs:
           else gh release create "$TAG" $FILES --prerelease --title "iPad Comics ${VER} (iPad 1)" --notes "iPad Comics ${VER} для iPad 1 (iOS 5.1.1, джейлбрейк): читалка CBZ, PDF и папок с картинками, книги с компьютера по Wi-Fi через Мое_станция. Не проверено на настоящем iPad."; fi
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 1
           name: iPadComics_v${{ env.VER }}
           path: comics-info.json

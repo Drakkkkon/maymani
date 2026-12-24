@@ -115,5 +115,6 @@ jobs:
           else gh release create "$TAG" $FILES --prerelease --title "Мое_ретро ${VER} (iPad 1)" --notes "Мое_ретро ${VER} для iPad 1 (iOS 5.1.1, джейлбрейк): ядра libretro внутри. Не проверено на настоящем iPad."; fi
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 1
           name: MoeRetro_v${{ env.VER }}
           path: retro-info.json

@@ -9,6 +9,7 @@ on:
     paths: ['bookplus/android/**', '.github/workflows/bookplus-android.yml']
   workflow_dispatch:
 
+concurrency: {group: 'bookplus-android', cancel-in-progress: false}
 permissions:
   contents: write
 
@@ -48,7 +49,4 @@ jobs:
           else
             gh release create "$TAG" "BookPlus_Android_v${VER}.apk" --title "Book Plus Android ${VER}" --notes "Book Plus Android ${VER}. APK подписан отладочным ключом."
           fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: BookPlus_Android_v${{ env.VER }}
-          path: BookPlus_Android_v${{ env.VER }}.apk
+      # Артефакта нет намеренно: тот же файл уже лежит в релизе.

@@ -105,5 +105,6 @@ jobs:
           else gh release create "$TAG" $FILES --prerelease --title "Мое_ютуб для iPad 1 ${VER}" --notes "Мое_ютуб ${VER} для iPad 1 (iOS 5.1.1, джейлбрейк): поиск, подписки, скачивание на iPad, «Позже», только звук. Работает через Мое_станция на ПК. Не проверено на настоящем iPad."; fi
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 1
           name: MoeYoutube_ipad_v${{ env.VER }}
           path: youtube-ipad-info.json

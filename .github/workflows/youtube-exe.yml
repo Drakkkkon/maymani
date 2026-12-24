@@ -170,6 +170,7 @@ jobs:
           echo "Установка и удаление прошли"
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: Moe_youtube_windows_v${{ env.VER }}
           path: |
             dist/Moe_youtube_server_v*.exe

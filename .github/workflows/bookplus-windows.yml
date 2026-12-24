@@ -9,6 +9,7 @@ on:
     paths: ['bookplus/windows/**', 'bookplus/VERSION', '.github/workflows/bookplus-windows.yml']
   workflow_dispatch:
 
+concurrency: {group: 'bookplus-windows', cancel-in-progress: false}
 permissions:
   contents: write
 
@@ -75,7 +76,4 @@ jobs:
           else
             gh release create "$TAG" "BookPlus_Windows_v${VER}.zip" --title "Book Plus Windows ${VER}" --notes "Book Plus Windows ${VER}. Распаковать архив и открыть BookPlus.exe."
           fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: BookPlus_Windows_v${{ env.VER }}
-          path: BookPlus_Windows_v${{ env.VER }}.zip
+      # Артефакта нет намеренно: тот же файл уже лежит в релизе.

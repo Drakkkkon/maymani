@@ -24,7 +24,7 @@ jobs:
           Remove-Item -Recurse -Force shots/data -ErrorAction SilentlyContinue
           Copy-Item mashinka/windows/out/PechatnayaMashinka.exe shots/
       - uses: actions/upload-artifact@v4
-        with: { name: win, path: shots }
+        with: { retention-days: 1, name: win, path: shots }
   android:
     runs-on: ubuntu-latest
     steps:
@@ -47,7 +47,7 @@ jobs:
           script: sh mashinka/tools/emulator.sh
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: android, path: shots }
+        with: { retention-days: 1, name: android, path: shots }
   publish:
     needs: [windows, android]
     if: always()
