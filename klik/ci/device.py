@@ -112,6 +112,20 @@ for lang, l in ((1, 'ru'), (2, 'en')):
 if KIND == 'phone':
     stop(); sh(f'rm -rf {DATA}/files/* {DATA}/shared_prefs/*'); start(); time.sleep(4); shot('first_run')
 
+# ---------- перенос прогресса кодом и файлом
+if KIND == 'phone':
+    scene('late', 1); tap(332, 21)
+    for _ in range(6): sh('input swipe 360 1200 360 200 250')
+    time.sleep(1); shot('ru_10_saving')
+    tap(73, 369); tap(180, 369); time.sleep(1.5); shot('ru_11_import')
+    ui = sh('uiautomator dump /data/local/tmp/ui.xml >/dev/null; cat /data/local/tmp/ui.xml')
+    m = re.search(r'text="(?:ЗАГРУЗИТЬ|Загрузить)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', ui)
+    if m: x = list(map(int, m.groups())); sh(f'input tap {(x[0] + x[2]) // 2} {(x[1] + x[3]) // 2}'); time.sleep(2)
+    home(); g = pull('klik.sav'); check('код скопирован и принят обратно', m and g and g['prestige'] == 7, m and g['prestige'])
+    scene('late', 1); tap(332, 21)
+    for _ in range(6): sh('input swipe 360 1200 360 200 250')
+    tap(100, 321); time.sleep(4); f = sh('dumpsys window windows | grep mCurrentFocus'); shot('ru_12_file'); check('сохранение в файл открывает системное окно', 'documentsui' in f, f); sh('input keyevent 4'); time.sleep(1); sh('input keyevent 4')
+
 # ---------- долгий сеанс и случайные нажатия
 scene('day', 1); time.sleep(20); m1 = pss()
 mk = sh(f'monkey -p {PKG} --pct-touch 80 --pct-motion 18 --pct-majornav 2 --pct-syskeys 0 --throttle 40 --ignore-security-exceptions 6000', t=900)

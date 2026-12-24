@@ -99,7 +99,7 @@ final class GameView extends View {
     GameView(MainActivity act, Economy e, SharedPreferences prefs) {
         super(act);
         this.act = act; this.e = e; this.prefs = prefs;
-        setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        p.setHinting(Paint.HINTING_OFF);   // иначе на Android 8 мелкие буквы слипаются
     }
 
     // ---------------------------------------------------------------- жизненный цикл
