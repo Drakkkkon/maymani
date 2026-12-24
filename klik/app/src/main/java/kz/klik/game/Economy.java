@@ -17,14 +17,19 @@ public final class Economy {
     public static final int[] MIL_EXTRA = {600, 700, 800};
     /** Испытания: по одному на группу фигур; награда — бесплатные автоулучшения всей группы. */
     public static final int TRIALS = 5;
-    /** Отметки уровней: на каждой доход способности удваивается. */
-    public static final int[] MILESTONES = {10, 25, 50, 100, 250, 500};
+    /** Отметки уровней: на каждой доход способности удваивается. С 2.0 после сотни отметка стоит каждые 50 уровней. */
+    public static final int[] MILESTONES = {10, 25, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500};
     /** «Перки»: при таком общем уровне всех способностей включается бонус ко всему доходу. */
     public static final int[] PERK_NEED = {25, 100, 250, 500, 1000, 2500, 5000, 10000};
     public static final double[] PERK_MULT = {1.15, 1.2, 1.25, 1.35, 1.5, 2, 2, 2};
-    /** Престиж: после первого ×2, после второго ×5, после третьего ×10 к доходу. */
+    /** Перк на выбор: A — прибавка к доходу (PERK_MULT), B — особое свойство (Content.PERK_B). Пока выбор не сделан, действует A. */
+    public static final int PERKS = 8;
+    /** Престиж: после первого ×2, после второго ×5, после третьего ×10 к доходу. Дальше идут «бисы»: каждый прибавляет ещё 5. */
     public static final double[] PRESTIGE_MULT = {1, 2, 5, 10};
     public static final int PRESTIGE_MAX = 3;
+    public static final double ENCORE_ADD = 5;
+    /** Для n-го биса нужно сломать предел 10·n раз, но не больше 100 (всего сломов бывает 150). */
+    public static final int ENCORE_BREAKS = 10;
     /** Сколько способностей должны стоять на 500 уровне, чтобы дали престиж. */
     public static final int PRESTIGE_NEED = COUNT;
     /** «Тьма» открывается после второго престижа. */
@@ -37,17 +42,27 @@ public final class Economy {
     /** Самоцветы: время варки в секундах. */
     public static final int[] GEM_SEC = {300, 600, 900, 1500};
     /** Главы открываются по рекорду денег. */
-    public static final double[] CHAP_AT = {0, 1e3, 1e6, 1e10, 1e18, 1e30, 1e50, 1e80};
+    public static final double[] CHAP_AT = {0, 1e3, 1e6, 1e10, 1e16, 1e22, 1e28, 1e34};
     private static final double MONEY_CAP = 1e300;
 
-    private static final double[] RATE_BASE = new double[ALL];
-    private static final double[] PRICE_BASE = new double[ALL];
-    private static final double[] PRICE_GROW = new double[ABS_MAX + 1];
-    static {
-        for (int i = 0; i < COUNT; i++) { RATE_BASE[i] = Math.pow(2.1, i); PRICE_BASE[i] = 10 * Math.pow(2.4, i); }
+    /**
+     * Баланс 2.0. До 2.0 последний уровень стоил в 5·10^15 раз дороже первого, и первый престиж был недостижим.
+     * Теперь каждая следующая способность дороже предыдущей в 2,9 раза в начале и в 2,1 раза в конце, а цена уровня растёт всё медленнее: круто до 100 уровня, полого после 250; предел 500 достижим за несколько дней.
+     * Числа подобраны симулятором (klik/sim).
+     */
+    static double PRICE_STEP = 2.9, PRICE_STEP_END = 2.1, RATE_STEP = 2.1, G1 = 1.075, G2 = 1.04, G3 = 1.024, G4 = 1.032, ENC = 1.8;
+    static double[] RATE_BASE, PRICE_BASE;
+    /** Накопленная цена уровней: SUM[l] — первые l уровней при базовой цене 1; SUM_M — то же с «Зеркальной монетой» (каждый 10-й уровень бесплатен). */
+    private static double[] GROW, SUM, SUM_M;
+    static { rebuild(); }
+    static void rebuild() {
+        RATE_BASE = new double[ALL]; PRICE_BASE = new double[ALL]; GROW = new double[ABS_MAX + 1]; SUM = new double[ABS_MAX + 1]; SUM_M = new double[ABS_MAX + 1];
+        for (int i = 0; i < COUNT; i++) { RATE_BASE[i] = Math.pow(RATE_STEP, i); PRICE_BASE[i] = i == 0 ? 10 : PRICE_BASE[i - 1] * (PRICE_STEP + (PRICE_STEP_END - PRICE_STEP) * (i - 1) / (COUNT - 2.0)); }
         // тёмные способности дороже, но каждая сильнее самой сильной обычной
-        for (int j = 0; j < DARK; j++) { RATE_BASE[COUNT + j] = 1e12 * Math.pow(3, j); PRICE_BASE[COUNT + j] = 1e17 * Math.pow(3.3, j); }
-        for (int l = 0; l <= ABS_MAX; l++) PRICE_GROW[l] = Math.pow(1.075, l);
+        for (int j = 0; j < DARK; j++) { RATE_BASE[COUNT + j] = RATE_BASE[COUNT - 1] * 4 * Math.pow(RATE_STEP, j * 0.5); PRICE_BASE[COUNT + j] = PRICE_BASE[COUNT - 1] * 200 * Math.pow(PRICE_STEP_END, j * 0.6); }
+        GROW[0] = 1;
+        for (int l = 1; l <= ABS_MAX; l++) GROW[l] = GROW[l - 1] * (l <= 100 ? G1 : l <= 250 ? G2 : l <= 500 ? G3 : G4);
+        for (int l = 0; l < ABS_MAX; l++) { SUM[l + 1] = SUM[l] + GROW[l]; SUM_M[l + 1] = SUM_M[l] + ((l + 1) % 10 == 0 ? 0 : GROW[l]); }
     }
 
     public final int[] levels = new int[ALL];
@@ -57,7 +72,7 @@ public final class Economy {
     public int prestige = 0;
     /** Очки престижа и купленные улучшения магазина (по четыре пункта из Content.SHOP_*). */
     public int pts = 0;
-    public final int[] shop = new int[4];
+    public final int[] shop = new int[Content.SHOP_COST.length];
     public int relicOwned = 0;
     public final int[] equip = {-1, -1, -1};
     public int figDone = 0, achClaimed = 0, flags = 0;
@@ -82,8 +97,45 @@ public final class Economy {
     public int trial = -1, trialDone = 0;
     /** Только что пройденное испытание — интерфейс заберёт и покажет сообщение. −1 если нет. */
     public int newTrial = -1;
+    // ---- 2.0
+    /** Выбор перков в этом забеге: 0 — ещё не выбран (действует A), 1 — A, 2 — B. */
+    public final int[] perkPick = new int[PERKS];
+    /** Подготовка к забегу после престижа: автоулучшения ждут, пока игрок выберет школу и мир. */
+    public boolean prep = false;
+    /** Как тратят деньги автоулучшения: 0 — всё сразу, 1 — бережно (покупка не дороже десятой части денег). */
+    public int autoMode = 0;
+    /** Гость, который ждёт ответа (−1 нет), и сколько секунд игры осталось до следующего. */
+    public int guest = -1;
+    public double guestIn = 240;
+    public int guestsMet = 0;
+    /** Временные эффекты: осталось секунд. Группа — для эффекта «Солист». */
+    public final double[] buff = new double[BUFFS];
+    public int buffGroup = 0;
+    /** «Долгая репетиция»: сколько денег придёт, когда закончится. */
+    public double rehearsal = 0;
+    /** Афиша недели: группа фигур с доходом ×1,5 (−1 — нет). Ставит интерфейс по дате. */
+    public int weekGroup = -1;
+    public double playSeconds = 0;
+    /** История для страницы «Итоги». */
+    public final History history = new History();
+    public static final int B_INCOME = 0, B_PRICE = 1, B_GROUP = 2, B_REHEARSE = 3, B_TOUR = 4, BUFFS = 5;
     /** Новая собранная фигура (номер) — интерфейс заберёт и покажет сообщение. -1 если нет. */
     public int newFigure = -1;
+
+    void copyFrom(Economy o) {
+        System.arraycopy(o.levels, 0, levels, 0, ALL);
+        System.arraycopy(o.autoOwned, 0, autoOwned, 0, COUNT); System.arraycopy(o.autoOn, 0, autoOn, 0, COUNT);
+        System.arraycopy(o.shop, 0, shop, 0, shop.length); System.arraycopy(o.equip, 0, equip, 0, 3);
+        System.arraycopy(o.gems, 0, gems, 0, 4); System.arraycopy(o.furType, 0, furType, 0, 3); System.arraycopy(o.furEnd, 0, furEnd, 0, 3);
+        System.arraycopy(o.petLvl, 0, petLvl, 0, 3); System.arraycopy(o.petXp, 0, petXp, 0, 3); System.arraycopy(o.brk, 0, brk, 0, COUNT);
+        System.arraycopy(o.perkPick, 0, perkPick, 0, PERKS); System.arraycopy(o.buff, 0, buff, 0, BUFFS);
+        money = o.money; prestige = o.prestige; pts = o.pts; relicOwned = o.relicOwned; figDone = o.figDone; achClaimed = o.achClaimed; flags = o.flags;
+        bought = o.bought; maxMoney = o.maxMoney; bestLevel = o.bestLevel; dayStreak = o.dayStreak; buyCount = o.buyCount; lastDay = o.lastDay;
+        school = o.school; world = o.world; chapRead = o.chapRead; seen = o.seen; skin = o.skin; trial = o.trial; trialDone = o.trialDone;
+        prep = o.prep; autoMode = o.autoMode; guest = o.guest; guestIn = o.guestIn; guestsMet = o.guestsMet; buffGroup = o.buffGroup; rehearsal = o.rehearsal;
+        playSeconds = o.playSeconds; autoTimer = 0; newFigure = -1; newTrial = -1;
+        history.copyFrom(o.history);
+    }
 
     public int cap(int i) { return i < COUNT ? MAX_LEVEL + BRK_STEP * brk[i] : MAX_LEVEL; }
 
@@ -97,11 +149,29 @@ public final class Economy {
 
     public double perkBonus() {
         double b = 1; int t = total();
-        for (int i = 0; i < PERK_NEED.length; i++) if (t >= PERK_NEED[i]) b *= PERK_MULT[i];
+        for (int i = 0; i < PERK_NEED.length; i++) if (t >= PERK_NEED[i]) {
+            if (perkPick[i] != 2) b *= PERK_MULT[i];
+            else if (i == 4) b *= 1 + 0.14 * Integer.bitCount(figDone & 31);
+            else if (i == 5) b *= 1 + 0.03 * countAt(250);
+            else if (i == 7) b *= 1 + 0.05 * countAt(500);
+        }
         return chapterOn(6) ? b * 1.1 : b;
     }
 
-    public double prestigeMult() { return PRESTIGE_MULT[Math.max(0, Math.min(PRESTIGE_MAX, prestige))] + (has(3) ? 1 : 0); }
+    public int countAt(int level) { int n = 0; for (int i = 0; i < COUNT; i++) if (levels[i] >= level) n++; return n; }
+    public boolean perkOn(int k) { return total() >= PERK_NEED[k]; }
+    public boolean perkB(int k) { return perkPick[k] == 2 && perkOn(k); }
+    /** Сколько активных перков ждут выбора. */
+    public int perkWaiting() { int n = 0, t = total(); for (int k = 0; k < PERKS; k++) if (t >= PERK_NEED[k] && perkPick[k] == 0) n++; return n; }
+    public boolean pickPerk(int k, int variant) {
+        if (!perkOn(k) || perkPick[k] != 0 || variant < 1 || variant > 2) return false;
+        perkPick[k] = variant;
+        return true;
+    }
+
+    /** Множитель за n престижей: ×1, ×2, ×5, ×10, а дальше за каждый бис +5. */
+    public static double prestigeMultAt(int n) { return n <= PRESTIGE_MAX ? PRESTIGE_MULT[Math.max(0, n)] : PRESTIGE_MULT[PRESTIGE_MAX] + ENCORE_ADD * (n - PRESTIGE_MAX); }
+    public double prestigeMult() { return prestigeMultAt(prestige) + (has(3) ? 1 : 0); }
 
     public double figMult() {
         double m = 1;
@@ -120,6 +190,9 @@ public final class Economy {
     /** Общий множитель дохода (без перков он уже включён). */
     public double bonus() {
         double b = trial == 3 ? perkBonus() * extraMult() : perkBonus() * prestigeMult() * figMult() * (1 + achPercent() / 100.0) * relicMult() * extraMult();
+        b *= 1 + 0.15 * trialsDoneCount();
+        if (buff[B_INCOME] > 0) b *= 2;
+        if (buff[B_REHEARSE] > 0) b *= 0.5;
         if (trial == 1) b *= 0.5;
         if (trial == 4) b *= 0.6;
         return b;
@@ -138,6 +211,9 @@ public final class Economy {
 
     private static int mil(int l) { int m = 1; for (int x : MILESTONES) if (l >= x) m *= 2; for (int x : MIL_EXTRA) if (l >= x) m *= 2; return m; }
 
+    /** Доход способности без каких-либо бонусов. */
+    double plainRate(int i) { int l = levels[i]; return l == 0 ? 0 : l * RATE_BASE[i] * mil(l); }
+
     private double rawRate(int i) { int l = levels[i]; return l == 0 ? 0 : l * RATE_BASE[i] * mil(l) * groupMult(i); }
 
     // ---------------------------------------------------------------- 0.4.0: школы, миры, самоцветы, питомцы, главы
@@ -145,7 +221,10 @@ public final class Economy {
     public double groupMult(int i) {
         if (i >= COUNT) return 1;
         double m = 1;
-        if (school >= 0) { int g = i / 10; if (g == SCHOOL_UP[school]) m *= 3; else if (g == SCHOOL_DOWN[school]) m *= 0.5; }
+        int g = i / 10;
+        if (school >= 0) { if (g == SCHOOL_UP[school]) m *= 3; else if (g == SCHOOL_DOWN[school]) m *= 0.5; }
+        if (g == weekGroup) m *= 1.5;
+        if (buff[B_GROUP] > 0 && g == buffGroup) m *= 3;
         if (chapterOn(2)) {
             int j = i % 10, n = 0;
             if (j > 0 && levels[i - 1] >= 25) n++;
@@ -165,9 +244,11 @@ public final class Economy {
     public static double petNeed(int level) { return 600.0 * level; }
 
     public boolean worldOpen(int w) { return prestige >= w; }
-    /** Выбор школы и мира возможен, пока в забеге ничего не куплено. */
-    public boolean canPickRun() { return total() == 0; }
-    public boolean setSchool(int s) { if (!canPickRun() || s < -1 || s > 2) return false; school = s; return true; }
+    /** Мир выбирают, пока в забеге ничего не куплено. Школу можно выбрать и позже, но один раз за забег. */
+    public boolean canPickRun() { return prep || total() == 0; }
+    public boolean canPickSchool() { return trial < 0 && (school < 0 || canPickRun()); }
+    public boolean setSchool(int s) { if (!canPickSchool() || s < -1 || s > 2) return false; school = s; return true; }
+    public void startRun() { prep = false; }
     public boolean setWorld(int w) { if (!canPickRun() || w < 0 || w > 3 || !worldOpen(w)) return false; world = w; return true; }
 
     /** Общие бонусы 0.4.0 к доходу: главы, рубины, искра-питомец, мир. */
@@ -203,25 +284,27 @@ public final class Economy {
     public boolean pageOpen(int pg) {
         if (!fog() || prestige > 0) return true;
         switch (pg) {
-            case 1: return maxMoney >= 3e4;
-            case 2: return maxMoney >= 2e8;
-            case 3: return maxMoney >= 1e12;
-            case 4: return maxMoney >= 6e15;
+            case 1: case 2: case 3: case 4: return maxMoney >= pageMoney(pg) || levels[pg * 10] > 0 || levels[pg * 10 - 1] > 0;
             case 6: return maxMoney >= 500;
             case 7: return maxMoney >= 5000;
             case 8: return bestLevel >= 50;
             case 9: return bought >= 3;
             case 10: return bestLevel >= 200;
             case 11: return relicOwned != 0 || maxMoney >= 1e9;
-            case 12: return maxMoney >= 1e6;
+            case 12: return maxMoney >= 1e5;
+            case 13: return playSeconds >= 120 || bought >= 25;
             default: return true;
         }
     }
+    /** Сколько денег надо накопить, чтобы открылась страница фигур: половина цены её первой способности. */
+    public double pageMoney(int pg) { return PRICE_BASE[pg * 10] / 2; }
     public String pageHint(int pg) {
         switch (pg) {
-            case 1: return "накопить 30 000"; case 2: return "накопить 200 млн"; case 3: return "накопить 1 трлн"; case 4: return "накопить 6 квадрлн";
-            case 6: return "накопить 500"; case 7: return "накопить 5 000"; case 8: return "довести способность до 50 ур."; case 9: return "купить 3 уровня";
-            case 10: return "довести способность до 200 ур."; case 11: return "накопить 1 млрд"; case 12: return "накопить 1 млн"; default: return "";
+            case 1: case 2: case 3: case 4: return L.f("накопить %s", Fmt.num(pageMoney(pg)));
+            case 6: return L.f("накопить %s", Fmt.num(500)); case 7: return L.f("накопить %s", Fmt.num(5000));
+            case 8: return L.t("довести способность до 50 ур."); case 9: return L.t("купить 3 уровня");
+            case 10: return L.t("довести способность до 200 ур."); case 11: return L.f("накопить %s", Fmt.num(1e9));
+            case 12: return L.f("накопить %s", Fmt.num(1e5)); case 13: return L.t("поиграть две минуты"); default: return "";
         }
     }
     public boolean abilityShown(int i) { return !fog() || ((seen >> i) & 1L) != 0; }
@@ -249,33 +332,56 @@ public final class Economy {
     }
 
     // ---------------------------------------------------------------- покупки
-    public double priceMult() { return (has(1) ? 1.05 : 1) * (1 - 0.02 * shop[1]) * (1 - 0.01 * Math.min(30, gems[1])) * (1 - 0.01 * petLevel(2)) * (world == 1 ? 0.88 : 1) * (trial == 2 ? 2 : trial == 4 ? 1.5 : 1); }
+    public double priceMult() {
+        double m = (has(1) ? 1.05 : 1) * (1 - 0.02 * shop[1]) * (1 - 0.01 * Math.min(30, gems[1])) * (1 - 0.01 * petLevel(2)) * (world == 1 ? 0.88 : 1) * (trial == 2 ? 2 : trial == 4 ? 1.5 : 1);
+        if (perkB(0)) m *= 0.86;
+        if (perkB(3)) m *= 0.74;
+        if (perkB(6)) m *= 0.5;
+        if (buff[B_PRICE] > 0) m *= 0.75;
+        if (prestige > PRESTIGE_MAX) m *= Math.pow(ENC, Math.min(10, prestige - PRESTIGE_MAX));   // первые десять бисов каждый дороже предыдущего
+        return m;
+    }
 
-    public double price(int i, int level) { return Math.ceil(PRICE_BASE[i] * PRICE_GROW[level] * priceMult()); }
+    private double[] sums() { return has(2) ? SUM_M : SUM; }
+
+    public double price(int i, int level) {
+        if (has(2) && (level + 1) % 10 == 0) return 0;
+        return Math.ceil(PRICE_BASE[i] * GROW[level] * priceMult());
+    }
 
     /** Сколько стоит и сколько уровней даст покупка: mode = 1, 10, 25 или 0 (MAX — на все деньги). Возвращает {цена, уровни}. */
-    public double[] quote(int i, int mode) {
-        double c = 0; int n = 0;
-        while (levels[i] + n < cap(i) && (mode == 0 || n < mode)) {
-            double p = price(i, levels[i] + n);
-            if (mode == 0 && c + p > money) break;
-            c += p; n++;
+    public double[] quote(int i, int mode) { return quote(i, mode, money); }
+
+    private double[] quote(int i, int mode, double budget) {
+        double[] sum = sums();
+        double unit = PRICE_BASE[i] * priceMult();
+        int l = levels[i], room = cap(i) - l, n;
+        if (room <= 0) return new double[]{0, 0};
+        if (mode > 0) n = Math.min(room, mode);
+        else {
+            int lo = 0, hi = room;   // самый большой набор уровней, на который хватает денег
+            while (lo < hi) { int m = (lo + hi + 1) >>> 1; if (Math.ceil(unit * (sum[l + m] - sum[l])) <= budget) lo = m; else hi = m - 1; }
+            n = lo;
         }
-        return new double[]{c, n};
+        return new double[]{Math.ceil(unit * (sum[l + n] - sum[l])), n};
     }
 
     public boolean buy(int i, int mode) {
-        double[] q = quote(i, mode);
+        if (!pay(i, quote(i, mode))) return false;
+        prep = false;
+        return true;
+    }
+
+    private boolean pay(int i, double[] q) {
         if (q[1] == 0 || q[0] > money) return false;
         money -= q[0]; levels[i] += (int) q[1];
         bought += q[1]; if (levels[i] > bestLevel) bestLevel = levels[i];
         buyCount++;
-        if (has(2) && buyCount % 10 == 0) money += q[0];   // «Зеркальная монета»: каждая десятая покупка бесплатна
         return true;
     }
 
     /** Автоулучшение способности стоит дорого: примерно как 1000 её первых уровней. */
-    public double autoPrice(int i) { return Math.ceil(1e4 * Math.pow(2.4, i)); }
+    public double autoPrice(int i) { return Math.ceil(PRICE_BASE[i] * 1000); }
 
     public boolean buyAuto(int i) {
         if (autoOwned[i] || money < autoPrice(i)) return false;
@@ -288,33 +394,115 @@ public final class Economy {
     /** Как часто срабатывают автоулучшения, в секундах: магазин престижа ускоряет. */
     public double autoInterval() { return Math.max(0.25, 1.0 - 0.15 * shop[0]) * (world == 2 ? 2 : 1); }
 
-    /** Автоулучшения тратят деньги на уровни: способности по порядку, каждая на всё, что может купить. */
+    /** Автоулучшения тратят деньги на уровни: способности по порядку. В бережном режиме — не больше десятой части денег за раз. */
     public void autoBuy() {
-        if (trial == 0) return;   // испытание «Тишина»
-        for (int i = 0; i < COUNT; i++) if (autoOwned[i] && autoOn[i] && levels[i] < cap(i)) buy(i, 0);
+        if (trial == 0 || prep) return;   // испытание «Тишина» или подготовка к забегу
+        for (int i = 0; i < COUNT; i++) if (autoOwned[i] && autoOn[i] && levels[i] < cap(i)) pay(i, quote(i, 0, autoMode == 1 ? money / 10 : money));
     }
 
     public void tick(double seconds) {
         seconds = Math.max(0, seconds);
         money = Math.min(MONEY_CAP, money + income() * seconds);
         if (has(5)) money *= Math.pow(0.98, seconds / 60.0);   // «Дырявый кошелёк»
+        playSeconds += seconds;
+        history.tick(this, seconds);
+        tickGuests(seconds);
         autoTimer += seconds;
         if (autoTimer >= autoInterval()) { autoTimer = 0; autoBuy(); }
         if (money > maxMoney) maxMoney = money;
+        noDeadEnd();
         updateFigures();
         checkTrial();
         updateSeen();
         for (int k = 0; k < 3; k++) {
             if (!petOpen(k) || petLvl[k] >= 10) continue;
-            petXp[k] += seconds;
-            while (petLvl[k] < 10 && petXp[k] >= petNeed(petLvl[k])) { petXp[k] -= petNeed(petLvl[k]); petLvl[k]++; }
+            addPetXp(k, seconds);
         }
+    }
+
+    // ---------------------------------------------------------------- 2.0: гости и временные эффекты
+    /** Гости приходят, пока игра открыта, и ждут ответа сколько угодно: пропустить их нельзя. */
+    public double guestPause() { return 600 * (perkB(2) ? 0.65 : 1) * (1 - 0.08 * shop[5]); }
+
+    private void tickGuests(double sec) {
+        for (int b = 0; b < BUFFS; b++) {
+            if (b == B_TOUR || buff[b] <= 0) continue;
+            buff[b] = Math.max(0, buff[b] - sec);
+            if (b == B_REHEARSE && buff[b] == 0) { gain(rehearsal); rehearsal = 0; }
+        }
+        if (guest >= 0 || maxMoney < 1000) return;
+        guestIn -= sec;
+        if (guestIn <= 0) callGuest();
+    }
+
+    /** Кто придёт: по кругу со сдвигом, чтобы гости не повторялись подряд. */
+    public void callGuest() {
+        if (guest >= 0) return;
+        guest = (guestsMet * 5 + 2 * (guestsMet / Content.GUESTS)) % Content.GUESTS;
+        guestIn = guestPause();
+    }
+
+    private void gain(double v) { money = Math.min(MONEY_CAP, money + v); if (money > maxMoney) maxMoney = money; }
+
+    /** Деньги от гостя: несколько минут текущего дохода (без временных эффектов). */
+    public double guestMoney(double minutes) {
+        double inc = income() / (buff[B_INCOME] > 0 ? 2 : 1) * (buff[B_REHEARSE] > 0 ? 2 : 1);
+        return Math.max(200, inc * 60 * minutes);
+    }
+
+    /** Самая сильная группа фигур (для «Солиста»). */
+    public int topGroup() {
+        int best = 0; double bv = -1;
+        for (int g = 0; g < 5; g++) { double v = 0; for (int j = 0; j < 10; j++) v += rawRate(g * 10 + j); if (v > bv) { bv = v; best = g; } }
+        return best;
+    }
+
+    public int gemsTotal() { return gems[0] + gems[1] + gems[2] + gems[3]; }
+    public boolean allRelics() { return Integer.bitCount(relicOwned & ((1 << Content.RELICS) - 1)) >= Content.RELICS; }
+    public static final int TRADE_GEMS = 6;
+    /** Можно ли выбрать вариант гостя. Нельзя только обмен у торговца, если не хватает самоцветов или реликвии кончились. */
+    public boolean guestCan(int variant) { return guest >= 0 && !(guest == 5 && variant == 0 && (gemsTotal() < TRADE_GEMS || allRelics())); }
+
+    /** Ответ гостю: variant 0 или 1. Возвращает номер найденной реликвии, самоцвета или −1. */
+    public int answerGuest(int variant, Random rnd) {
+        if (!guestCan(variant)) return -1;
+        int g = guest, res = -1;
+        guest = -1; guestsMet++;
+        switch (g * 2 + variant) {
+            case 0: gain(guestMoney(5)); break;                                     // скрипач: сейчас
+            case 1: buff[B_INCOME] = 480; break;                                    //          или дольше
+            case 2: buff[B_PRICE] = 600; break;                                     // настройщик: скидка
+            case 3: { int i = lastOpened(); levels[i] = Math.min(cap(i), levels[i] + 5); bought += 5; if (levels[i] > bestLevel) bestLevel = levels[i]; break; }
+            case 4: gain(guestMoney(6)); break;                                     // меценат: деньги
+            case 5: { int t = rnd.nextInt(4); gems[t] = Math.min(99, gems[t] + 1); res = t; break; }
+            case 6: buffGroup = topGroup(); buff[B_GROUP] = 360; break;             // дирижёр: солист
+            case 7: for (int k = 0; k < 3; k++) if (petOpen(k)) addPetXp(k, 900); break;
+            case 8: rehearsal = guestMoney(12); buff[B_REHEARSE] = 300; break;      // репетиция
+            case 9: gain(guestMoney(5)); break;
+            case 10: {                                                              // торговец: 6 самоцветов за реликвию
+                for (int n = 0; n < TRADE_GEMS; n++) { int m = 0; for (int k = 1; k < 4; k++) if (gems[k] > gems[m]) m = k; gems[m]--; }
+                res = dropRelic(rnd); break;
+            }
+            case 11: gain(guestMoney(5)); break;
+            case 12: buff[B_TOUR] = 1; break;                                       // гастроли: следующее отсутствие ×1,5
+            default: buff[B_INCOME] = 480; break;
+        }
+        return res;
+    }
+
+    /** Самая дальняя из купленных способностей, у которой ещё есть запас уровней. */
+    private int lastOpened() { for (int i = COUNT - 1; i >= 0; i--) if (levels[i] > 0 && levels[i] < cap(i)) return i; return 0; }
+
+    private void addPetXp(int k, double sec) {
+        if (petLvl[k] >= 10) return;
+        petXp[k] += sec;
+        while (petLvl[k] < 10 && petXp[k] >= petNeed(petLvl[k])) { petXp[k] -= petNeed(petLvl[k]); petLvl[k]++; }
     }
 
     // ---------------------------------------------------------------- 0.5.0: сломать предел и испытания
     public boolean breakOpen() { return prestige >= 1; }
     /** Цена слома: примерно как десять уровней сверху, и дороже с каждым сломом. */
-    public double breakCost(int i) { return Math.ceil(price(i, Math.min(ABS_MAX, cap(i))) * 10 * (brk[i] + 1)); }
+    public double breakCost(int i) { return Math.ceil(PRICE_BASE[i] * GROW[Math.min(ABS_MAX, cap(i))] * priceMult() * 10 * (brk[i] + 1)); }
     public boolean breakReady(int i) { return breakOpen() && i < COUNT && brk[i] < BRK_MAX && levels[i] >= cap(i); }
     public boolean breakLimit(int i) {
         if (!breakReady(i) || money < breakCost(i)) return false;
@@ -330,9 +518,24 @@ public final class Economy {
     /** Начало испытания сбрасывает забег, как престиж, но без наград. Реликвии, самоцветы и всё остальное остаются. */
     public boolean startTrial(int t) {
         if (!trialOpen() || trial >= 0 || t < 0 || t >= TRIALS || trialIsDone(t)) return false;
-        for (int i = 0; i < ALL; i++) levels[i] = 0;
-        money = START_MONEY; autoTimer = 0; school = -1; trial = t;
+        trial = t; prep = false; resetRun();
         return true;
+    }
+    private void resetRun() {
+        for (int i = 0; i < ALL; i++) levels[i] = 0;
+        for (int k = 0; k < PERKS; k++) perkPick[k] = 0;
+        for (int b = 0; b < BUFFS; b++) if (b != B_TOUR) buff[b] = 0;
+        rehearsal = 0; autoTimer = 0; school = -1;
+        // «Разогрев»: точки начинают забег не с нуля
+        for (int i = 0; i < 10; i++) levels[i] = 10 * shop[4];
+        money = START_MONEY;
+        noDeadEnd();
+    }
+    /** Без купленных способностей денег всегда хватает хотя бы на первую: иначе при ценах выше обычных забег не начался бы никогда. */
+    private void noDeadEnd() {
+        if (levels[0] > 0 || total() > 0) return;
+        double need = Math.ceil(PRICE_BASE[0] * priceMult());
+        if (money < need) money = need;
     }
     public boolean quitTrial() { if (trial < 0) return false; trial = -1; return true; }
     private void checkTrial() {
@@ -375,10 +578,27 @@ public final class Economy {
             case 10: return (flags & FLAG_CLOUD) != 0 ? 1 : 0;
             case 11: return darkOpen() ? 1 : 0;
             case 12: return (flags & FLAG_WEEK) != 0 ? 1 : 0;
-            default: return Math.min(Integer.bitCount(relicOwned), 3);
+            case 13: return Math.min(Integer.bitCount(relicOwned), 3);
+            case 14: return Math.min(guestsMet, 10);
+            case 15: return perksPicked();
+            case 16: return Math.min(countAt(500), 1) == 1 || bestLevel >= 500 ? 1 : 0;
+            case 17: return Integer.bitCount(figDone & 31);
+            case 18: return Math.min(gemsTotal(), 10);
+            case 19: return Math.min(gemsTotal(), 60);
+            case 20: return Math.min(trialsDoneCount(), 1);
+            case 21: return trialsDoneCount();
+            case 22: return Math.min(prestige, 3);
+            case 23: return Math.min(prestige, 8);
+            case 24: return Math.min(brokenCount(), 10);
+            case 25: return Math.min(brokenCount(), 100);
+            case 26: { int m = 0; for (int k = 0; k < 3; k++) if (petLvl[k] >= 10) m++; return m; }
+            case 27: return Integer.bitCount(relicOwned & ((1 << Content.RELICS) - 1));
+            case 28: return Math.min(guestsMet, 100);
+            default: { int m = 0; for (int j = 0; j < DARK; j++) if (levels[COUNT + j] >= 100) m++; return m; }
         }
     }
 
+    public int perksPicked() { int n = 0; for (int x : perkPick) if (x != 0) n++; return Math.min(n, 5); }
     public boolean achDone(int a) { return (achClaimed & (1 << a)) != 0; }
     public boolean achReady(int a) { return !achDone(a) && achCur(a) >= Content.ACH_GOAL[a]; }
     public int achReadyCount() { int n = 0; for (int a = 0; a < Content.ACH_COUNT; a++) if (achReady(a)) n++; return n; }
@@ -414,25 +634,30 @@ public final class Economy {
     }
 
     // ---------------------------------------------------------------- отсутствие и подарок дня
-    public int offlineBonusPercent() { return shop[2] * 10 + (has(4) ? 20 : 0) + 4 * Math.min(25, gems[2]) + 5 * petLevel(1); }
+    public int offlineBonusPercent() { return (perkB(1) ? 30 : 0) + (buff[B_TOUR] > 0 ? 50 : 0) + shop[2] * 10 + (has(4) ? 20 : 0) + 4 * Math.min(25, gems[2]) + 5 * petLevel(1); }
     public int offlineMax() { return chapterOn(4) ? 12 * 3600 : OFFLINE_MAX_SECONDS; }
 
     /** Сколько накопилось, пока игры не было: половина обычного дохода, не больше 8 часов. */
     public double offlineAmount(double seconds) {
         double s = Math.min(Math.max(0, seconds), offlineMax());
-        return income() * s * 0.5 * (1 + offlineBonusPercent() / 100.0) * (world == 3 ? 2 : 1);
+        // временные эффекты в отсутствие не работают
+        double inc = income() / (buff[B_INCOME] > 0 ? 2 : 1) * (buff[B_REHEARSE] > 0 ? 2 : 1);
+        return inc * s * 0.5 * (1 + offlineBonusPercent() / 100.0) * (world == 3 ? 2 : 1);
     }
 
-    /** Номер сегодняшнего дня серии (1–7) или 0, если подарок сегодня уже забран. */
+    /** Забирает накопленное за отсутствие. */
+    public void claimOffline(double amount) { gain(amount); history.earned(amount); buff[B_TOUR] = 0; }
+
+    /** Номер сегодняшнего дня серии (1–7) или 0, если подарок сегодня уже забран (или часы переведены назад). */
     public int dailyDay(long today) {
-        if (lastDay == today) return 0;
+        if (lastDay >= today || bought < 10) return 0;   // в самом начале подарок только мешал бы первым шагам
         int s = (lastDay == today - 1 && dayStreak < 7) ? dayStreak : 0;
         return s + 1;
     }
 
     /** Сколько дней серии уже забрано (для показа). */
     public int streakNow(long today) {
-        if (lastDay == today) return dayStreak;
+        if (lastDay >= today) return dayStreak;
         return (lastDay == today - 1 && dayStreak < 7) ? dayStreak : 0;
     }
 
@@ -453,20 +678,22 @@ public final class Economy {
     // ---------------------------------------------------------------- престиж
     public int maxedCount() { int n = 0; for (int i = 0; i < COUNT; i++) if (levels[i] >= MAX_LEVEL) n++; return n; }
 
-    public boolean canPrestige() { return prestige < PRESTIGE_MAX && maxedCount() >= PRESTIGE_NEED; }
+    /** Сколько сломов предела нужно для следующего престижа (0 для первых трёх). */
+    public int breaksNeeded() { return prestige < PRESTIGE_MAX ? 0 : Math.min(100, ENCORE_BREAKS * (prestige - PRESTIGE_MAX + 1)); }
+    public boolean canPrestige() { return maxedCount() >= PRESTIGE_NEED && brokenCount() >= breaksNeeded() && trial < 0; }
 
     /** Очки престижа за ближайший престиж. */
-    public int nextPrestigePoints() { return (int) Math.round(12 * (prestige + 1) * (1 + 0.03 * Math.min(30, gems[3]))); }
+    public int nextPrestigePoints() { return (int) Math.round((prestige < PRESTIGE_MAX ? 12 * (prestige + 1) : 24) * (1 + 0.03 * Math.min(30, gems[3]))); }
 
     /** Сброс денег и уровней ради постоянного множителя и очков. Автоулучшения, фигуры, награды и реликвии остаются. */
     public boolean doPrestige() {
         if (!canPrestige()) return false;
         updateFigures();
+        history.prestige(this);
         pts += nextPrestigePoints();
         prestige++;
-        school = -1; trial = -1;
-        for (int i = 0; i < ALL; i++) levels[i] = 0;
-        money = START_MONEY; autoTimer = 0;
+        trial = -1;
+        resetRun(); prep = true;
         return true;
     }
 }

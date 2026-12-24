@@ -1,0 +1,6 @@
+<resources>
+    <style name="Klik" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash</item>
+        <item name="android:colorAccent">#2F5BEA</item>
+    </style>
+</resources>

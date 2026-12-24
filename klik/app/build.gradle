@@ -2,18 +2,18 @@ plugins { id 'com.android.application' }
 
 android {
     namespace 'kz.klik.game'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId 'kz.klik.game'
         minSdk 23
-        targetSdk 32
-        versionCode 6
-        versionName '0.4.2-alpha'
+        targetSdk 36
+        versionCode 20
+        versionName '2.0.0-beta1'
     }
 
-    // Один и тот же отладочный ключ для всех сборок (как в Medieval Idle): новая версия ставится поверх старой.
-    // Это публичный ключ «Android Debug», не секрет; для магазина приложений понадобится свой.
+    // Публичный отладочный ключ «Android Debug», не секрет. Им подписаны все версии 0.2–0.4.2, поэтому 2.0 ставится поверх них с сохранением прогресса.
+    // Для Google Play он не годится: см. SIGNING.md.
     signingConfigs {
         debug {
             storeFile file('debug.keystore')
@@ -23,10 +23,42 @@ android {
         }
     }
 
-    compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+    // site — раздаётся с сайта «Мое_Сайты»: есть вход в аккаунт, облако и проверка новой версии.
+    // play — для Google Play: без интернета вообще (нет разрешения INTERNET), перенос прогресса файлом или кодом.
+    flavorDimensions 'store'
+    productFlavors {
+        site { dimension 'store'; buildConfigField 'boolean', 'CLOUD', 'true' }
+        play { dimension 'store'; buildConfigField 'boolean', 'CLOUD', 'false' }
     }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        }
+    }
+    applicationVariants.configureEach { v ->
+        // сборка для сайта подписывается прежним ключом, сборка для Google Play остаётся неподписанной
+        if (v.buildType.name == 'release' && v.flavorName == 'site') v.outputs.configureEach { outputFileName = "Klik_v${v.versionName}.apk" }
+    }
+    androidResources { localeFilters += ['en', 'ru'] }
+    buildFeatures { buildConfig true }
+    sourceSets { test { java.srcDirs += '../sim' } }   // симулятор баланса проверяется вместе с тестами
+    dependenciesInfo { includeInApk false }
+    lint { abortOnError true; checkReleaseBuilds false }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}
+android.productFlavors.site.signingConfig = android.signingConfigs.debug
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
 }
 
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.withType(Test).configureEach { testLogging { events 'failed'; exceptionFormat 'full'; showStandardStreams = true } }

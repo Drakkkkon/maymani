@@ -1,0 +1,75 @@
+name: Klik 2.0
+# Тесты, сборка и проверка на эмуляторах телефона и планшета. Ничего не публикует.
+on:
+  workflow_dispatch:
+  push:
+    branches: [klik-2.0]
+    paths: ['klik/**', '.github/workflows/klik2.yml']
+permissions:
+  contents: read
+concurrency:
+  group: klik2
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: klik
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - name: Android SDK
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)"
+          yes | "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.14.3' }
+      - run: gradle --no-daemon -p klik testSiteReleaseUnitTest lintSiteRelease lintPlayRelease
+      - run: gradle --no-daemon -p klik assembleSiteRelease assemblePlayRelease bundlePlayRelease
+      - run: find klik/app/build/outputs -name '*.apk' -o -name '*.aab' | xargs sha256sum
+      - uses: actions/upload-artifact@v4
+        with:
+          name: klik-apk
+          path: |
+            klik/app/build/outputs/**/*.apk
+            klik/app/build/outputs/**/*.aab
+            klik/app/build/outputs/mapping/*/mapping.txt
+  device:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kind: phone, api: 26, arch: x86, ram: 2048M }
+          - { kind: tablet, api: 34, arch: x86_64, ram: 4096M }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: klik
+      - uses: actions/download-artifact@v4
+        with: { name: klik-apk, path: apk }
+      - name: Прошлая версия 0.4.2 и доступ к KVM
+        run: |
+          curl -fsSL -o old.apk https://raw.githubusercontent.com/Drakkkkon/maymani/archives/klik/Klik_v0.4.2-alpha.apk
+          echo "6c2e16440b8f6631cbe236c773ea46c29db14fc820cac5452ec64c7fbca9d32f  old.apk" | sha256sum -c
+          find apk -name 'Klik_v*.apk' -exec cp {} new.apk \;
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: ${{ matrix.arch }}
+          target: default
+          cores: 2
+          ram-size: ${{ matrix.ram }}
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 klik/ci/device.py ${{ matrix.kind }} old.apk new.apk out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: device-${{ matrix.kind }}
+          path: out

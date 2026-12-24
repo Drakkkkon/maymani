@@ -4,11 +4,29 @@ import android.content.SharedPreferences;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Сохранение игры: на телефоне (SharedPreferences «klik») и в виде JSON для облака. Настройки вида и звука — только на телефоне. */
+/**
+ * Состояние игры в виде JSON: этот же текст лежит в файле сохранения (SaveFile), в облаке и в коде экспорта.
+ * Версии 0.1–0.4.2 хранили прогресс россыпью ключей в SharedPreferences: loadLegacy читает их и переводит на баланс 2.0.
+ */
 final class Store {
     private Store() {}
 
+    /** Версия записи. У сохранений до 2.0 её нет. */
+    static final int VER = 2;
+
+    /** Для Windows-версии: сохранение лежит одной строкой в её файле настроек. */
     static void load(SharedPreferences pr, Economy e) {
+        String j = pr.getString("json2", "");
+        if (j.isEmpty() || !applyJson(e, j)) loadLegacy(pr, e);
+    }
+
+    static void save(SharedPreferences pr, Economy e) {
+        pr.edit().putString("json2", toJson(e)).putLong("time", System.currentTimeMillis()).apply();
+    }
+
+    static boolean hasLegacy(SharedPreferences pr) { return pr.getLong("time", 0) != 0; }
+
+    static void loadLegacy(SharedPreferences pr, Economy e) {
         e.money = sane(Double.longBitsToDouble(pr.getLong("money", Double.doubleToLongBits(Economy.START_MONEY))));
         for (int i = 0; i < Economy.ALL; i++) e.levels[i] = clamp(pr.getInt("l" + i, 0));
         for (int i = 0; i < Economy.COUNT; i++) {
@@ -49,42 +67,41 @@ final class Store {
         e.skin = pr.getInt("skin", 0);
         if (!e.skinOpen(e.skin)) e.skin = 0;
         if (!e.worldOpen(e.world)) e.world = 0;
+        fromOldBalance(e);
     }
 
-    static void save(SharedPreferences pr, Economy e) {
-        SharedPreferences.Editor ed = pr.edit()
-                .putLong("money", Double.doubleToLongBits(e.money))
-                .putLong("time", System.currentTimeMillis())
-                .putInt("prestige", e.prestige)
-                .putInt("pts", e.pts)
-                .putInt("relics", e.relicOwned)
-                .putInt("fig", e.figDone).putInt("ach", e.achClaimed).putInt("flags", e.flags)
-                .putLong("bought", Double.doubleToLongBits(e.bought))
-                .putLong("maxm", Double.doubleToLongBits(e.maxMoney))
-                .putInt("best", e.bestLevel).putInt("streak", e.dayStreak).putLong("lastday", e.lastDay).putInt("bc", e.buyCount);
-        ed.putInt("school", e.school).putInt("world", e.world).putInt("chap", e.chapRead).putLong("seen", e.seen).putInt("skin", e.skin);
-        ed.putInt("trial", e.trial).putInt("td", e.trialDone);
-        for (int i = 0; i < Economy.COUNT; i++) ed.putInt("bk" + i, e.brk[i]);
-        for (int k = 0; k < 4; k++) ed.putInt("gem" + k, e.gems[k]);
-        for (int s = 0; s < 3; s++) {
-            ed.putInt("ft" + s, e.furType[s]).putLong("fe" + s, e.furEnd[s]).putInt("pl" + s, e.petLvl[s]).putLong("px" + s, Double.doubleToLongBits(e.petXp[s]));
+    /**
+     * Перевод прогресса на баланс 2.0. Уровни и всё собранное остаются; деньги пересчитываются так, чтобы их хватало
+     * на столько же секунд дохода, сколько и раньше.
+     */
+    static void fromOldBalance(Economy e) {
+        double was = 0, now = 0;
+        for (int i = 0; i < Economy.ALL; i++) {
+            int l = e.levels[i];
+            if (l == 0) continue;
+            double old = i < Economy.COUNT ? Math.pow(2.1, i) : 1e12 * Math.pow(3, i - Economy.COUNT);
+            for (int m : new int[]{10, 25, 50, 100, 250, 500, 600, 700, 800}) if (l >= m) old *= 2;
+            was += l * old;
+            now += e.plainRate(i);
         }
-        for (int k = 0; k < 4; k++) ed.putInt("shop" + k, e.shop[k]);
-        for (int s = 0; s < 3; s++) ed.putInt("eq" + s, e.equip[s]);
-        for (int i = 0; i < Economy.ALL; i++) ed.putInt("l" + i, e.levels[i]);
-        for (int i = 0; i < Economy.COUNT; i++) { ed.putBoolean("ao" + i, e.autoOwned[i]); ed.putBoolean("af" + i, e.autoOn[i]); }
-        ed.apply();
+        double k = was > 0 ? now / was : 1;
+        e.money = sane(e.money * k);
+        e.maxMoney = Math.max(e.money, sane(e.maxMoney * k));
+        if (e.playSeconds == 0) e.playSeconds = Math.min(e.bought * 2, 36000);   // раньше время не считалось: осторожная оценка
+        long today = System.currentTimeMillis() / 86400000L;
+        if (e.lastDay > today + 1) e.lastDay = today;
     }
 
     static String toJson(Economy e) {
         try {
             JSONObject o = new JSONObject();
+            o.put("ver", VER);
             o.put("money", sane(e.money));
             o.put("prestige", e.prestige);
             JSONArray lv = new JSONArray(), dk = new JSONArray(), ao = new JSONArray(), af = new JSONArray(), sh = new JSONArray(), eq = new JSONArray();
             for (int i = 0; i < Economy.COUNT; i++) { lv.put(e.levels[i]); ao.put(e.autoOwned[i] ? 1 : 0); af.put(e.autoOn[i] ? 1 : 0); }
             for (int j = 0; j < Economy.DARK; j++) dk.put(e.levels[Economy.COUNT + j]);
-            for (int k = 0; k < 4; k++) sh.put(e.shop[k]);
+            for (int k = 0; k < e.shop.length; k++) sh.put(e.shop[k]);
             for (int s = 0; s < 3; s++) eq.put(e.equip[s]);
             o.put("levels", lv); o.put("dark", dk); o.put("autoOwned", ao); o.put("autoOn", af);
             o.put("pts", e.pts); o.put("shop", sh); o.put("relics", e.relicOwned); o.put("equip", eq);
@@ -99,12 +116,27 @@ final class Store {
             for (int i = 0; i < Economy.COUNT; i++) bk.put(e.brk[i]);
             o.put("brk", bk); o.put("trial", e.trial); o.put("trialDone", e.trialDone);
             o.put("gems", gm); o.put("furType", ft); o.put("furEnd", fe); o.put("petLvl", pl); o.put("petXp", px);
+            JSONArray pk = new JSONArray(), bf = new JSONArray();
+            for (int x : e.perkPick) pk.put(x);
+            for (double x : e.buff) bf.put(Math.round(x * 10) / 10.0);
+            o.put("perkPick", pk); o.put("prep", e.prep); o.put("autoMode", e.autoMode);
+            o.put("guest", e.guest); o.put("guestIn", Math.round(e.guestIn)); o.put("guestsMet", e.guestsMet);
+            o.put("buff", bf); o.put("buffGroup", e.buffGroup); o.put("rehearsal", sane(e.rehearsal));
+            o.put("play", Math.round(e.playSeconds));
+            o.put("hist", history(e.history));
             return o.toString();
         } catch (Exception ex) { return "{}"; }
     }
 
-    /** Применяет снимок из облака. Возвращает false, если снимок повреждён (тогда игра не меняется). Снимки версии 0.2 тоже подходят. */
-    static boolean applyJson(Economy e, String json) {
+    /** Применяет снимок (файл, облако, импорт). Возвращает false, если снимок повреждён: тогда игра не меняется. Подходят и снимки 0.2–0.4.2. */
+    static boolean applyJson(Economy to, String json) {
+        Economy e = new Economy();
+        if (!read(e, json)) return false;
+        to.copyFrom(e);
+        return true;
+    }
+
+    private static boolean read(Economy e, String json) {
         try {
             JSONObject o = new JSONObject(json);
             JSONArray lv = o.getJSONArray("levels");
@@ -113,7 +145,7 @@ final class Store {
             JSONArray sh = o.optJSONArray("shop"), eq = o.optJSONArray("equip");
             double money = sane(o.getDouble("money"));
             e.money = money;
-            e.prestige = Math.max(0, Math.min(Economy.PRESTIGE_MAX, o.optInt("prestige", 0)));
+            e.prestige = Math.max(0, Math.min(100000, o.optInt("prestige", 0)));
             for (int i = 0; i < Economy.COUNT; i++) {
                 e.levels[i] = clamp(lv.getInt(i));
                 e.autoOwned[i] = ao != null && ao.optInt(i, 0) == 1;
@@ -121,14 +153,14 @@ final class Store {
             }
             for (int j = 0; j < Economy.DARK; j++) e.levels[Economy.COUNT + j] = dk == null ? 0 : clamp(dk.optInt(j, 0));
             e.pts = Math.max(0, o.optInt("pts", 0));
-            for (int k = 0; k < 4; k++) e.shop[k] = sh == null ? 0 : Math.max(0, Math.min(Content.SHOP_MAX[k], sh.optInt(k, 0)));
+            for (int k = 0; k < e.shop.length; k++) e.shop[k] = sh == null ? 0 : Math.max(0, Math.min(Content.SHOP_MAX[k], sh.optInt(k, 0)));
             e.relicOwned = o.optInt("relics", 0) & ((1 << Content.RELICS) - 1);
             for (int s = 0; s < 3; s++) e.equip[s] = eq == null ? -1 : eq.optInt(s, -1);
             fixEquip(e);
             e.figDone = o.optInt("fig", 0) & 31;
             e.achClaimed = o.optInt("ach", 0);
             e.flags = o.optInt("flags", 0);
-            e.bought = Math.max(0, o.optDouble("bought", 0));
+            e.bought = num(o.optDouble("bought", 0));
             e.maxMoney = Math.max(money, sane(o.optDouble("maxMoney", money)));
             e.bestLevel = clamp(o.optInt("best", 0));
             e.dayStreak = Math.max(0, Math.min(7, o.optInt("streak", 0)));
@@ -146,7 +178,7 @@ final class Store {
                 e.furType[s] = t >= 0 && t < 4 ? t : -1;
                 e.furEnd[s] = fe == null ? 0 : fe.optLong(s, 0);
                 e.petLvl[s] = pl == null ? 1 : Math.max(1, Math.min(10, pl.optInt(s, 1)));
-                e.petXp[s] = px == null ? 0 : Math.max(0, px.optDouble(s, 0));
+                e.petXp[s] = px == null ? 0 : num(px.optDouble(s, 0));
             }
             JSONArray bk = o.optJSONArray("brk");
             for (int i = 0; i < Economy.COUNT; i++) e.brk[i] = bk == null ? 0 : Math.max(0, Math.min(Economy.BRK_MAX, bk.optInt(i, 0)));
@@ -155,8 +187,39 @@ final class Store {
             for (int i = 0; i < Economy.ALL; i++) e.levels[i] = Math.min(e.levels[i], e.cap(i));
             if (!e.skinOpen(e.skin)) e.skin = 0;
             if (!e.worldOpen(e.world)) e.world = 0;
+            if (o.optInt("ver", 1) < 2) { fromOldBalance(e); return true; }
+            JSONArray pk = o.optJSONArray("perkPick"), bf = o.optJSONArray("buff");
+            for (int k = 0; k < Economy.PERKS; k++) e.perkPick[k] = pk == null ? 0 : range(pk.optInt(k, 0), 0, 2);
+            for (int k = 0; k < Economy.BUFFS; k++) e.buff[k] = bf == null ? 0 : Math.max(0, Math.min(3600, num(bf.optDouble(k, 0))));
+            e.prep = o.optBoolean("prep", false) && e.trial < 0;
+            e.autoMode = range(o.optInt("autoMode", 0), 0, 1);
+            e.guest = range(o.optInt("guest", -1), -1, Content.GUESTS - 1);
+            e.guestIn = Math.max(0, Math.min(3600, num(o.optDouble("guestIn", 240))));
+            e.guestsMet = Math.max(0, o.optInt("guestsMet", 0));
+            e.buffGroup = range(o.optInt("buffGroup", 0), 0, 4);
+            e.rehearsal = num(o.optDouble("rehearsal", 0));
+            e.playSeconds = Math.max(0, num(o.optDouble("play", 0)));
+            history(e.history, o.optJSONObject("hist"));
             return true;
         } catch (Exception ex) { return false; }
+    }
+
+    private static JSONObject history(History h) throws org.json.JSONException {
+        JSONArray t = new JSONArray(), v = new JSONArray(), r = new JSONArray();
+        for (int i = 0; i < h.n; i++) { t.put(Math.round(h.at[i])); v.put(Math.round(h.val[i] * 100)); }
+        for (int i = 0; i < h.runs; i++) r.put(Math.round(h.run[i]));
+        return new JSONObject().put("t", t).put("v", v).put("runs", r).put("start", Math.round(h.runStart)).put("earned", num(h.totalEarned)).put("max", num(h.maxIncome));
+    }
+
+    private static void history(History h, JSONObject o) {
+        h.n = 0; h.runs = 0;
+        if (o == null) return;
+        JSONArray t = o.optJSONArray("t"), v = o.optJSONArray("v"), r = o.optJSONArray("runs");
+        if (t != null && v != null) for (int i = 0; i < Math.min(History.LIMIT, Math.min(t.length(), v.length())); i++) {
+            h.at[h.n] = (float) num(t.optDouble(i, 0)); h.val[h.n] = (float) Math.min(300, num(v.optDouble(i, 0)) / 100); h.n++;
+        }
+        if (r != null) for (int i = 0; i < Math.min(History.RUNS, r.length()); i++) h.run[h.runs++] = (float) num(r.optDouble(i, 0));
+        h.runStart = num(o.optDouble("start", 0)); h.totalEarned = num(o.optDouble("earned", 0)); h.maxIncome = num(o.optDouble("max", 0));
     }
 
     /** Надеты могут быть только свои реликвии, не повторяясь и не больше открытых слотов. */
@@ -176,10 +239,12 @@ final class Store {
             JSONArray lv = o.getJSONArray("levels");
             int total = 0; for (int i = 0; i < lv.length(); i++) total += lv.getInt(i);
             int pr = o.optInt("prestige", 0);
-            return "престиж " + pr + " из " + Economy.PRESTIGE_MAX + ", уровней всего " + total;
-        } catch (Exception ex) { return "нет данных"; }
+            return L.f("престижей %s, уровней всего %s", pr, total);
+        } catch (Exception ex) { return L.t("нет данных"); }
     }
 
+    private static int range(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }
+    private static double num(double d) { return Double.isNaN(d) || Double.isInfinite(d) || d < 0 ? 0 : Math.min(d, 1e300); }
     private static int clamp(int l) { return Math.max(0, Math.min(Economy.ABS_MAX, l)); }
 
     private static double sane(double d) {

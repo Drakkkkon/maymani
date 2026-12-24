@@ -10,24 +10,24 @@ import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
 import java.util.ArrayList;
-import java.util.Locale;
 import java.util.Random;
 import java.util.TimeZone;
 
 /**
- * Весь экран игры, нарисованный на Canvas. Координаты «логические»: ширина всегда 360, высота подстраивается.
- * Страницы: 0–4 способности, 5 Тьма, 6 Перки, 7 Авто, 8 Фигуры, 9 Награды, 10 Престиж (путь и магазин), 11 Реликвии; плюс настройки
- * и всплывающие окна (возвращение, подарок дня, праздник престижа).
+ * Весь экран игры, нарисованный на Canvas. Координаты «логические»: ширина одной колонки всегда 360, высота подстраивается.
+ * На телефоне колонка одна, на планшете две или три рядом: способности, развитие и (если хватает места) итоги.
+ * Страницы: 0–4 способности, 5 Тьма, 6 Перки, 7 Авто, 8 Фигуры, 9 Награды, 10 Престиж (путь и магазин), 11 Реликвии, 12 Мир, 13 Итоги;
+ * плюс настройки и всплывающие окна (приветствие, возвращение, подарок дня, гость, праздник престижа).
  */
 final class GameView extends View {
     interface IntAction { void run(int index); }
 
     static final int S_NAV = 0, S_TAP = 1, S_BUY = 2, S_SWITCH = 3, S_OPEN = 4, S_REWARD = 5, S_PRESTIGE = 6, S_ERROR = 7;
-    private static final int OV_NONE = 0, OV_OFFLINE = 1, OV_DAILY = 2, OV_PRESTIGE = 3;
+    private static final int OV_NONE = 0, OV_OFFLINE = 1, OV_DAILY = 2, OV_PRESTIGE = 3, OV_GUEST = 4, OV_HELLO = 5;
 
     private static final class Hit { float x, y, w, h; int snd; Runnable run; }
 
-    private static final float W = 360f, LIST_TOP = 128f, NAV_H = 86f;
+    private static final float W = 360f, LIST_TOP = 128f, PITCH = 356f, STRIP_H = 26f;
     private static final Typeface BOLD = Typeface.create("sans-serif", Typeface.BOLD);
     private static final Typeface REG = Typeface.create("sans-serif", Typeface.NORMAL);
 
@@ -52,7 +52,24 @@ final class GameView extends View {
     int volume = 60, themeId = 0, accentId = 0;
     String cloudLine = "", updateText = "";
     private long last, lastSave, lastCloud, now;
-    private float scale = 1f, H = 640f;
+    private float scale = 1f, H = 640f, WT = 360f, ox = 0;
+    /** Сколько колонок помещается и какая рисуется сейчас. */
+    private int panes = 1, pane = 0;
+    private int pageL = 0, pageR = Content.P_PERKS;
+    /** Отступы системных панелей и выреза в пикселях, плотность экрана — задаёт окно. */
+    int padL, padT, padR, padB; float density = 1;
+    /** Полные анимации; в экономном режиме экран обновляется реже и ничего не покачивается. */
+    boolean animOn = true;
+    /** Верх экрана рисует отдельный слой (на телефоне): число денег бежит плавно, а остальной экран перерисовывается редко. */
+    boolean splitHead = false;
+    private long pageT = -10000;
+    private final float[] shown = new float[Economy.ALL];
+    private final int[] milSeen = new int[Economy.ALL];
+    private final long[] milT = new long[Economy.ALL];
+    private boolean rowsReady = false;
+    private int pressed = -1;
+    private long knownGuest = -1;
+    private int knownPerks = 0;
 
     // всплывающие окна
     private int overlay = OV_NONE;
@@ -67,13 +84,17 @@ final class GameView extends View {
     private int knownReady = 0;
 
     // прокрутка и ползунок
-    private float scrollY = 0, maxScroll = 0;
+    private final float[] scrolls = new float[3], maxScrolls = new float[3];
+    private int touchPane = 0;
     private boolean scrolling = false;
     private float clipT, clipB;
     /** На телефоне есть вибрация, на компьютере нет: тогда строка в настройках не рисуется. */
     boolean hasVibration = true;
     private boolean sliderOn = false, sliding = false, moved = false;
-    private float sliderX, sliderY, sliderW, downY, lastY;
+    private float sliderX, sliderY, sliderW, downX, downY, lastY;
+    /** График на странице «Итоги»: границы и палец на нём (−1 — нет). */
+    private float chX, chY, chW, chH, chTouch = -1;
+    private boolean charting = false;
 
     GameView(MainActivity act, Economy e, SharedPreferences prefs) {
         super(act);
@@ -89,26 +110,57 @@ final class GameView extends View {
 
     void resumeGame() {
         if (running) return;
-        long nowMs = System.currentTimeMillis();
-        long old = prefs.getLong("time", nowMs);
-        double away = Math.max(0, (nowMs - old) / 1000.0);
+        double away = act.awaySeconds();
         if (overlay != OV_OFFLINE && away >= 60) {
             offSeconds = Math.min(away, e.offlineMax());
             offAmount = e.offlineAmount(away);
             if (offAmount > 0) openOverlay(OV_OFFLINE);
+            if (away >= 3600 && e.maxMoney >= 1000) e.callGuest();
         }
+        setWeek();
+        if (overlay == OV_NONE && e.bought == 0 && e.prestige == 0) openOverlay(OV_HELLO);
         if (overlay == OV_NONE) checkDaily();
-        knownReady = readyMask();
+        knownReady = readyMask(); knownGuest = e.guest; knownPerks = e.perkWaiting(); knownChap = e.chapCount();
+        rowsReady = false;
         last = SystemClock.elapsedRealtime();
-        lastCloud = last;
+        lastCloud = last; lastSave = last;
         running = true;
-        invalidate();
+        redraw();
     }
+
+    /** Афиша недели: группа фигур меняется каждый понедельник. */
+    private void setWeek() { e.weekGroup = (int) Math.floorMod(Math.floorDiv(todayNumber() + 3, 7L), 5L); }
+
+    /** Прогресс заменили целиком (импорт, копия, облако). */
+    void reloaded() {
+        overlay = OV_NONE; page = pageL = 0; pageR = Content.P_PERKS; resetScroll(); rowsReady = false; setWeek();
+        knownReady = readyMask(); knownChap = e.chapCount(); knownFur = 3; knownGuest = e.guest; knownPerks = e.perkWaiting();
+        last = SystemClock.elapsedRealtime();
+        redraw();
+    }
+
+    /** Открывает окно гостя (кнопка полоски и проверочные снимки). */
+    void openGuest() { openOverlay(OV_GUEST); }
+
+    /** Кнопка «Назад»: закрывает окно или настройки. false — закрывать нечего. */
+    boolean closeTop() {
+        if (overlay == OV_OFFLINE) claimOffline();
+        else if (overlay == OV_DAILY) { dailyDismissedDay = todayNumber(); closeOverlay(); }
+        else if (overlay != OV_NONE) closeOverlay();
+        else if (settings) settings = false;
+        else if (panes == 1 && page != 0) go(0);
+        else return false;
+        redraw();
+        return true;
+    }
+
+    /** Перерисовать всё, вместе с верхним слоем. */
+    void redraw() { invalidate(); act.redrawHead(); }
 
     void pauseGame() {
         running = false;
-        if (overlay == OV_OFFLINE) { e.money += offAmount; offAmount = 0; overlay = OV_NONE; }
-        Store.save(prefs, e);
+        if (overlay == OV_OFFLINE) { e.claimOffline(offAmount); offAmount = 0; overlay = OV_NONE; }
+        act.saveNow();
     }
 
     private void openOverlay(int ov) { overlay = ov; overlayT0 = SystemClock.elapsedRealtime(); act.sfx(S_OPEN); }
@@ -118,10 +170,10 @@ final class GameView extends View {
         if (e.dailyDay(today) != 0 && dailyDismissedDay != today) openOverlay(OV_DAILY);
     }
 
-    void toast(String s) { toastText = s; toastT0 = SystemClock.elapsedRealtime(); invalidate(); }
+    void toast(String s) { toastText = L.t(s); toastT0 = SystemClock.elapsedRealtime(); invalidate(); }
 
     void celebratePrestige(String l1, String l2) {
-        celebrateLine1 = l1; celebrateLine2 = l2; page = Content.P_PREST; prestSub = 0; scrollY = 0;
+        celebrateLine1 = l1; celebrateLine2 = l2; go(Content.P_WORLD); worldSub = 0; prestSub = 0; e.newFigure = -1; rowsReady = false;
         openOverlay(OV_PRESTIGE);
         act.sfx(S_PRESTIGE);
         invalidate();
@@ -130,43 +182,20 @@ final class GameView extends View {
     private int readyMask() { int m = 0; for (int a = 0; a < Content.ACH_COUNT; a++) if (e.achReady(a)) m |= 1 << a; return m; }
 
     // ---------------------------------------------------------------- вспомогательное
-    static String fmt(double x) {
-        if (Double.isNaN(x) || x < 0) x = 0;
-        if (x < 1e6) return String.format(Locale.US, "%,d", Math.round(x)).replace(',', ' ');
-        if (x >= 1e18) return String.format(Locale.US, "%.2e", x).replace("e+", "e").replace('.', ',');
-        String unit; double d;
-        if (x >= 1e15) { d = 1e15; unit = "квадр."; } else if (x >= 1e12) { d = 1e12; unit = "трлн"; }
-        else if (x >= 1e9) { d = 1e9; unit = "млрд"; } else { d = 1e6; unit = "млн"; }
-        double q = x / d;
-        return String.format(Locale.US, q >= 100 ? "%.0f" : q >= 10 ? "%.1f" : "%.2f", q).replace('.', ',') + " " + unit;
-    }
+    static String fmt(double x) { return Fmt.num(x); }
+    static String fmtMult(double m) { return Fmt.mult(m); }
+    static String fmtTime(double sec) { return Fmt.time(sec); }
 
-    static String fmtMult(double m) {
-        if (m == Math.floor(m)) return String.valueOf((int) m);
-        return String.valueOf(m).replace('.', ',');
-    }
-
-    static String fmtTime(double sec) {
-        int s = (int) sec, h = s / 3600, m = (s % 3600) / 60;
-        if (h > 0) return h + " ч " + m + " мин";
-        return Math.max(1, m) + " мин";
-    }
-
-    /** Названия способностей: музыкальные составы латиницей. Группа указана на странице. */
-    static final String[] ENSEMBLE = {"Solo", "Duo", "Trio", "Quartet", "Quintet", "Sextet", "Septet", "Octet", "Nonet", "Decet"};
-
-    static String abilityName(int group, int n) {
-        return ENSEMBLE[Math.max(1, Math.min(10, n)) - 1];
-    }
+    static String abilityName(int group, int n) { return Content.ENSEMBLE[Math.max(1, Math.min(10, n)) - 1]; }
 
     private void hit(float x, float y, float w, float h, int snd, Runnable r) {
         if (scrolling) {
-            y -= scrollY;
+            y -= scrolls[pane];
             float t = Math.max(y, clipT), b = Math.min(y + h, clipB);
             if (b <= t) return;
             y = t; h = b - t;
         }
-        Hit t = new Hit(); t.x = x; t.y = y; t.w = w; t.h = h; t.snd = snd; t.run = r; hits.add(t);
+        Hit t = new Hit(); t.x = x + ox; t.y = y; t.w = w; t.h = h; t.snd = snd; t.run = r; hits.add(t);
     }
 
     private void hit(float x, float y, float w, float h, Runnable r) { hit(x, y, w, h, -1, r); }
@@ -189,11 +218,13 @@ final class GameView extends View {
     }
 
     private float measure(String s, float size, boolean bold) {
+        s = L.t(s);
         p.setTypeface(bold ? BOLD : REG); p.setTextSize(size * fs); return p.measureText(s);
     }
 
     /** Текст. maxW > 0 — при необходимости сжимается, чтобы не вылезти из места. */
     private void text(String s, float x, float y, float size, int color, boolean bold, Paint.Align al, float maxW) {
+        s = L.t(s);
         p.setStyle(Paint.Style.FILL); p.setColor(color); p.setTypeface(bold ? BOLD : REG);
         float sz = size * fs; p.setTextSize(sz); p.setTextAlign(al);
         if (maxW > 0) { float w = p.measureText(s); if (w > maxW) { sz *= maxW / w; p.setTextSize(sz); } }
@@ -203,7 +234,7 @@ final class GameView extends View {
     /** Текст в несколько строк по словам. Возвращает y следующей строки. */
     private float paragraph(String s, float x, float y, float maxW, float size, int color, float lineH, int maxLines) {
         p.setTypeface(REG); p.setTextSize(size * fs);
-        String[] words = s.split(" ");
+        String[] words = L.t(s).split(" ");
         StringBuilder line = new StringBuilder();
         int lines = 0;
         for (int i = 0; i < words.length; i++) {
@@ -221,7 +252,7 @@ final class GameView extends View {
 
     private float paragraphCentered(String s, float cx, float y, float maxW, float size, int color, float lineH, int maxLines) {
         p.setTypeface(REG); p.setTextSize(size * fs);
-        String[] words = s.split(" ");
+        String[] words = L.t(s).split(" ");
         ArrayList<String> lines = new ArrayList<>();
         StringBuilder line = new StringBuilder();
         for (String w : words) {
@@ -294,6 +325,11 @@ final class GameView extends View {
             path.moveTo(x - r * 0.8f, y - r * 0.3f); path.lineTo(x - r * 0.45f, y - r * 0.85f); path.lineTo(x + r * 0.45f, y - r * 0.85f);
             path.lineTo(x + r * 0.8f, y - r * 0.3f); path.lineTo(x, y + r * 0.95f); path.close();
             path.moveTo(x - r * 0.8f, y - r * 0.3f); path.lineTo(x + r * 0.8f, y - r * 0.3f);
+        } else if (kind == 14) {  // итоги: столбики
+            path.moveTo(x - r, y + r * 0.9f); path.lineTo(x + r, y + r * 0.9f);
+            path.moveTo(x - r * 0.65f, y + r * 0.9f); path.lineTo(x - r * 0.65f, y + r * 0.1f);
+            path.moveTo(x, y + r * 0.9f); path.lineTo(x, y - r * 0.4f);
+            path.moveTo(x + r * 0.65f, y + r * 0.9f); path.lineTo(x + r * 0.65f, y - r);
         } else {   // 10 — звезда, 12 — восьмиконечная звезда
             int pts = kind == 12 ? 8 : 5;
             for (int j = 0; j < pts * 2; j++) {
@@ -331,11 +367,12 @@ final class GameView extends View {
 
     private void segmented(float x, float y, float w, float h, String[] labels, int sel, IntAction action) {
         rr(x, y, w, h, 11, th.tile);
-        float sw = w / labels.length;
+        float sw = w / labels.length, size = 12;
+        for (String l : labels) { float m = measure(l, 12, true); if (m > sw - 8) size = Math.min(size, 12 * (sw - 8) / m); }   // все подписи одного размера
         for (int i = 0; i < labels.length; i++) {
             final int k = i;
             if (i == sel) rr(x + i * sw + 3, y + 3, sw - 6, h - 6, 9, th.accent);
-            text(labels[i], x + i * sw + sw / 2, y + h / 2 + 4f * fs, 12, i == sel ? th.onAccent : th.ink, true, Paint.Align.CENTER, sw - 8);
+            text(labels[i], x + i * sw + sw / 2, y + h / 2 + size / 3 * fs, size, i == sel ? th.onAccent : th.ink, true, Paint.Align.CENTER, sw - 8);
             hit(x + i * sw, y, sw, h, S_TAP, () -> action.run(k));
         }
     }
@@ -350,79 +387,138 @@ final class GameView extends View {
     private static float ease(float t) { t = Math.max(0, Math.min(1, t)); float u = 1 - t; return 1 - u * u * u; }
 
     // ---------------------------------------------------------------- кадр
+    private void layout() {
+        float w = Math.max(1, getWidth() - padL - padR), h = Math.max(1, getHeight() - padT - padB);
+        panes = 1;
+        for (int n = 3; n >= 2 && panes == 1; n--) {
+            float need = n * PITCH + 4, sc = Math.min(Math.min(w / need, h / (n == 3 ? 640f : 600f)), density * 1.5f);
+            if (sc >= density * 0.9f) { panes = n; scale = sc; }
+        }
+        if (panes == 1) scale = Math.min(w / W, h / 560f);
+        WT = w / scale; H = h / scale;
+    }
+
+    /** Двигает игру вперёд. Длинный промежуток делится, чтобы автоулучшения срабатывали с нужной частотой. */
+    private void advance() {
+        double dt = Math.min(60, (now - last) / 1000.0);
+        last = now;
+        double step = Math.max(0.2, Math.min(1, e.autoInterval()));
+        while (dt > 0) { double d = Math.min(step, dt); e.tick(d); dt -= d; }
+        if (now - lastSave > 10000) { act.saveSoon(); lastSave = now; setWeek(); }
+        if (act.signedIn() && now - lastCloud > 60000) { lastCloud = now; act.cloudAuto(); }
+        if (e.newFigure >= 0) {
+            int g = e.newFigure; e.newFigure = -1;
+            toast(L.f("Фигура «%s» собрана: доход ×%s", L.t(Content.FIG_NAMES[g]), fmtMult(Content.FIG_MULT[g])));
+            act.sfx(S_REWARD);
+        }
+        int rd = readyMask(), fresh = rd & ~knownReady;
+        if (fresh != 0) { toast(L.f("Награда готова: «%s»", L.t(Content.ACH_NAMES[Integer.numberOfTrailingZeros(fresh)]))); act.sfx(S_REWARD); }
+        knownReady = rd;
+        if (e.newTrial >= 0) { toast(L.f("Испытание «%s» пройдено: доход навсегда +15%", L.t(Content.TRIAL_NAMES[e.newTrial]))); act.sfx(S_REWARD); e.newTrial = -1; act.changed(); }
+        int cc = e.chapCount();
+        if (knownChap < 0) knownChap = cc;
+        else if (cc > knownChap) { knownChap = cc; toast(L.f("Новая глава: «%s»", L.t(Content.CHAP_NAMES[cc - 1]))); act.sfx(S_REWARD); }
+        int fr = e.furReadyCount(System.currentTimeMillis());
+        if (fr > knownFur) { toast("Самоцвет готов: загляните в «Мир»"); act.sfx(S_REWARD); }
+        knownFur = fr;
+        int pw = e.perkWaiting();
+        if (pw > knownPerks) { toast("Новый перк: выберите один из двух вариантов"); act.sfx(S_REWARD); }
+        knownPerks = pw;
+        if (e.guest != knownGuest) { if (e.guest >= 0) act.sfx(S_OPEN); knownGuest = e.guest; }
+    }
+
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         now = SystemClock.elapsedRealtime();
-        if (running) {
-            e.tick(Math.min(60, (now - last) / 1000.0));
-            last = now;
-            if (now - lastSave > 5000) { Store.save(prefs, e); lastSave = now; }
-            if (act.signedIn() && now - lastCloud > 60000) { lastCloud = now; act.cloudAuto(); }
-            if (e.newFigure >= 0) {
-                int g = e.newFigure; e.newFigure = -1;
-                toast("Фигура «" + Content.FIG_NAMES[g] + "» собрана: доход ×" + fmtMult(Content.FIG_MULT[g]));
-                act.sfx(S_REWARD);
-            }
-            int rd = readyMask(), fresh = rd & ~knownReady;
-            if (fresh != 0) {
-                for (int a = 0; a < Content.ACH_COUNT; a++) if ((fresh & (1 << a)) != 0) { toast("Награда готова: «" + Content.ACH_NAMES[a] + "»"); break; }
-                act.sfx(S_REWARD);
-            }
-            knownReady = rd;
-            int cc = e.chapCount();
-            if (e.newTrial >= 0) { toast("Испытание «" + Content.TRIAL_NAMES[e.newTrial] + "» пройдено: автоулучшения ваши!"); act.sfx(S_REWARD); e.newTrial = -1; Store.save(prefs, e); }
-            if (knownChap < 0) knownChap = cc;
-            else if (cc > knownChap) { knownChap = cc; toast("Новая глава: «" + Content.CHAP_NAMES[cc - 1] + "»"); act.sfx(S_REWARD); }
-            int fr = e.furReadyCount(System.currentTimeMillis());
-            if (fr > knownFur) { toast("Самоцвет готов: загляните в «Мир»"); act.sfx(S_REWARD); }
-            knownFur = fr;
-        }
+        if (running) advance();
         cv = canvas;
-        scale = getWidth() / W; H = getHeight() / scale;
+        layout();
         hits.clear();
-        sliderOn = false; scrolling = false;
-        canvas.save();
-        canvas.scale(scale, scale);
+        sliderOn = false; scrolling = false; chW = 0; rowsMoving = false;
         canvas.drawColor(th.bg);
-        if (settings) drawSettings(); else drawMain();
+        canvas.save();
+        canvas.translate(padL, padT);
+        canvas.scale(scale, scale);
+        if (settings && panes == 1) { inPane(0, (WT - W) / 2); drawSettings(); outPane(); }
+        else drawMain();
+        inPane(0, (WT - W) / 2);
         drawToast();
         if (overlay != OV_NONE) drawOverlay();
+        outPane();
+        if (pressed >= 0 && pressed < hits.size() && now - downT < 1500) {
+            Hit t = hits.get(pressed);
+            if (t.w < 200 && t.h < 120) rr(t.x + 2, t.y + 2, t.w - 4, t.h - 4, 11, Theme.alpha(th.ink, 0.10f));
+        }
         canvas.restore();
-        boolean animating = overlay != OV_NONE || now - toastT0 < 3200 || now - bumpT < 300 || (page == Content.P_FIGS && !settings && anyFigDone());
-        if (running) postInvalidateDelayed(animating ? 16 : 100);
+        rowsReady = true;
+        if (!running) return;
+        boolean smooth = overlay != OV_NONE && now - overlayT0 < 2200 || now - toastT0 < 3200 && (now - toastT0 < 300 || now - toastT0 > 2500) || now - pageT < 220 || !splitHead && now - bumpT < 300;
+        boolean spin = animOn && (overlay == OV_PRESTIGE || page == Content.P_FIGS && !settings && anyFigDone());
+        long wait = smooth && animOn ? 16 : rowsMoving || spin ? 33 : splitHead ? 400 : animOn ? 100 : 400;
+        postInvalidateDelayed(wait);
+    }
+
+    private boolean rowsMoving = false;
+    private long downT = -10000;
+
+    /** Всё между inPane и outPane рисуется в своей колонке шириной 360. */
+    private void inPane(int i, float x) { pane = i; ox = x; cv.save(); cv.translate(x, 0); }
+    private void outPane() { cv.restore(); ox = 0; pane = 0; }
+
+    /** Верхний слой. Возвращает, через сколько миллисекунд его перерисовать (0 — не нужно). */
+    long drawHead(Canvas canvas) {
+        long t = SystemClock.elapsedRealtime();
+        if (settings && panes == 1 || overlay != OV_NONE) return running ? 200 : 0;
+        Canvas main = cv; long was = now;
+        cv = canvas; now = t;
+        canvas.save(); canvas.translate(padL, padT); canvas.scale(scale, scale); canvas.translate((WT - W) / 2, 0);
+        drawHeadArt();
+        canvas.restore();
+        cv = main; now = was;
+        return !running ? 0 : t - bumpT < 260 && animOn ? 16 : animOn ? 66 : 400;
     }
 
     private boolean anyFigDone() { return e.figDone != 0; }
 
+    private int paneAt(float x) { return panes == 1 ? 0 : Math.max(0, Math.min(panes - 1, (int) ((x - paneX(0)) / PITCH))); }
+    private float paneX(int i) { return (WT - (panes == 1 ? W : panes * PITCH + 4)) / 2 + i * PITCH; }
+
     @Override public boolean onTouchEvent(MotionEvent ev) {
-        float x = ev.getX() / scale, y = ev.getY() / scale;
+        float x = (ev.getX() - padL) / scale, y = (ev.getY() - padT) / scale;
         int a = ev.getAction();
         if (a == MotionEvent.ACTION_DOWN) {
-            downY = y; lastY = y; moved = false;
+            downX = x; downY = y; lastY = y; moved = false; touchPane = paneAt(x); downT = SystemClock.elapsedRealtime();
             sliding = sliderOn && x >= sliderX - 12 && x <= sliderX + sliderW + 12 && y >= sliderY - 16 && y <= sliderY + 16;
-            if (sliding) setSlider(x);
+            charting = !sliding && overlay == OV_NONE && chW > 0 && x >= chX && x <= chX + chW && y >= chY && y <= chY + chH;
+            if (charting) chTouch = x;
+            if (sliding) setSlider(x); else if (!charting) pressed = hitAt(x, y);
+            redraw();
             return true;
         }
         if (a == MotionEvent.ACTION_MOVE) {
             if (sliding) { setSlider(x); invalidate(); return true; }
-            if (!moved && Math.abs(y - downY) > 8) moved = true;
-            if (moved && maxScroll > 0) { scrollY = Math.max(0, Math.min(maxScroll, scrollY - (y - lastY))); invalidate(); }
+            if (charting && Math.abs(y - downY) <= 14) { chTouch = x; invalidate(); return true; }
+            if (!moved && (Math.abs(y - downY) > 8 || Math.abs(x - downX) > 16)) { moved = true; pressed = -1; charting = false; chTouch = -1; }
+            int k = touchPane;
+            if (moved && maxScrolls[k] > 0 && overlay == OV_NONE) { scrolls[k] = Math.max(0, Math.min(maxScrolls[k], scrolls[k] - (y - lastY))); invalidate(); }
             lastY = y;
             return true;
         }
+        pressed = -1;
         if (a == MotionEvent.ACTION_UP) {
             if (sliding) { sliding = false; act.setVolume(volume, true); invalidate(); return true; }
-            if (!moved) tap(x, y);
-            invalidate();
+            if (!moved && !charting) tap(x, y);
+            charting = false;
+            redraw();
             return true;
         }
-        sliding = false;
+        sliding = false; charting = false;
         return true;
     }
 
     /** Колесо мыши (для компьютера): положительное значение листает список вниз. */
     void wheel(float dy) {
-        if (maxScroll > 0 && overlay == OV_NONE) { scrollY = Math.max(0, Math.min(maxScroll, scrollY + dy / scale)); invalidate(); }
+        if (maxScrolls[0] > 0 && overlay == OV_NONE) { scrolls[0] = Math.max(0, Math.min(maxScrolls[0], scrolls[0] + dy / scale)); invalidate(); }
     }
 
     private void setSlider(float x) {
@@ -430,25 +526,38 @@ final class GameView extends View {
         act.setVolume(volume, false);
     }
 
-    private void tap(float x, float y) {
+    private int hitAt(float x, float y) {
         for (int i = hits.size() - 1; i >= 0; i--) {
             Hit t = hits.get(i);
-            if (x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h) {
-                if (t.snd >= 0) act.sfx(t.snd);
-                t.run.run();
-                return;
-            }
+            if (x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h) return i;
         }
+        return -1;
     }
 
-    private float navTop() { return H - NAV_H - 8; }
-    private float listBottom() { return navTop() - 8; }
+    private void tap(float x, float y) {
+        int i = hitAt(x, y);
+        if (i < 0) return;
+        Hit t = hits.get(i);
+        if (t.snd >= 0) act.sfx(t.snd);
+        t.run.run();
+    }
 
-    private void changePage(int pg) { if (page != pg) { page = pg; scrollY = 0; } }
+    private float navH() { return panes == 1 ? 86f : 46f; }
+    private float navTop() { return pane == 2 ? H : H - navH() - 8; }
+    private float listBottom() { return navTop() - 8 - (pane == 0 && !settings ? STRIP_H + 2 : 0); }
+
+    private void resetScroll() { scrolls[0] = scrolls[1] = 0; }
+    /** Открывает страницу: на телефоне в единственной колонке, на планшете в своей. */
+    void go(int pg) {
+        if (page != pg) { pageT = SystemClock.elapsedRealtime(); resetScroll(); chTouch = -1; rowsReady = false; }
+        page = pg;
+        if (pg <= Content.P_DARK) pageL = pg; else pageR = pg;
+        settings = false;
+    }
 
     // ---------------------------------------------------------------- прокрутка
     private void beginScroll(float top, float bottom) {
-        cv.save(); cv.clipRect(0, top, W, bottom); cv.translate(0, -scrollY);
+        cv.save(); cv.clipRect(0, top, W, bottom); cv.translate(0, -scrolls[pane]);
         scrolling = true; clipT = top; clipB = bottom;
     }
 
@@ -457,8 +566,10 @@ final class GameView extends View {
         cv.restore();
         scrolling = false;
         float view = clipB - clipT, content = contentBottom - clipT + 8;
-        maxScroll = Math.max(0, content - view);
-        if (scrollY > maxScroll) scrollY = maxScroll;
+        float maxScroll = Math.max(0, content - view), scrollY;
+        maxScrolls[pane] = maxScroll;
+        if (scrolls[pane] > maxScroll) scrolls[pane] = maxScroll;
+        scrollY = scrolls[pane];
         if (maxScroll > 0) {
             float th2 = Math.max(24, view * view / content);
             float ty = clipT + (view - th2) * (scrollY / maxScroll);
@@ -468,30 +579,101 @@ final class GameView extends View {
 
     // ---------------------------------------------------------------- главный экран
     private void drawMain() {
-        drawHeader();
-        maxScroll = 0;
-        if (page <= 4) drawAbilities();
-        else if (page == Content.P_DARK) drawDark();
-        else if (page == Content.P_PERKS) drawPerks();
-        else if (page == Content.P_AUTO) drawAuto();
-        else if (page == Content.P_FIGS) drawFigures();
-        else if (page == Content.P_ACH) drawAchievements();
-        else if (page == Content.P_PREST) drawPrestige();
-        else if (page == Content.P_WORLD) drawWorld();
-        else drawRelics();
-        drawNav();
+        maxScrolls[0] = maxScrolls[1] = maxScrolls[2] = 0;
+        inPane(0, (WT - W) / 2);
+        headHits();
+        if (!splitHead) drawHeadArt();
+        outPane();
+        if (panes == 1) {
+            inPane(0, paneX(0));
+            drawPage(page); drawStrip(); drawNav(0, Content.TABS.length, 7);
+            outPane();
+            return;
+        }
+        if (panes == 3 && pageR == Content.P_STATS) pageR = Content.P_PERKS;
+        inPane(0, paneX(0)); drawPage(pageL); drawStrip(); drawNav(0, 6, 6); outPane();
+        inPane(1, paneX(1));
+        if (settings) drawSettings(); else { drawPage(pageR); drawNav(6, panes == 3 ? 13 : 14, panes == 3 ? 7 : 8); }
+        outPane();
+        if (panes == 3) { inPane(2, paneX(2)); drawStats(); outPane(); }
     }
 
-    private void drawHeader() {
+    private void drawPage(int pg) {
+        float t = animOn ? ease((now - pageT) / 200f) : 1;
+        boolean slide = t < 1 && pg == page;
+        if (slide) { cv.save(); cv.translate((1 - t) * 26, 0); }
+        if (pg <= 4) drawAbilities(pg);
+        else if (pg == Content.P_DARK) drawDark();
+        else if (pg == Content.P_PERKS) drawPerks();
+        else if (pg == Content.P_AUTO) drawAuto();
+        else if (pg == Content.P_FIGS) drawFigures();
+        else if (pg == Content.P_ACH) drawAchievements();
+        else if (pg == Content.P_PREST) drawPrestige();
+        else if (pg == Content.P_WORLD) drawWorld();
+        else if (pg == Content.P_STATS) drawStats();
+        else drawRelics();
+        if (slide) cv.restore();
+    }
+
+    // ---------------------------------------------------------------- полоска под списком: гость, выбор или цель
+    private void drawStrip() {
+        float y = navTop() - 6 - STRIP_H, x = 8, w = 344, h = STRIP_H;
+        if (page == Content.P_AUTO && panes == 1) {
+            text("Автопокупка", 14, y + 17, 10.5f, th.muted, true, Paint.Align.LEFT, 90);
+            segmented(112, y - 1, 240, h, new String[]{"Всё сразу", "Бережно"}, e.autoMode, i -> { e.autoMode = i; act.changed(); toast(i == 0 ? "Автоулучшения тратят все деньги" : "Автоулучшения тратят не больше десятой части денег за раз"); });
+            return;
+        }
+        if (e.guest >= 0) {
+            rr(x, y, w, h, 13, th.accent);
+            drawBallAt(x + 15, y + h / 2, 8, GUEST_SKIN[e.guest]);
+            text(L.f("%s ждёт ответа", L.t(Content.GUEST_NAMES[e.guest])), x + 30, y + 17, 11.5f, th.onAccent, true, Paint.Align.LEFT, w - 60);
+            text("›", x + w - 14, y + 18, 16, th.onAccent, true, Paint.Align.CENTER, 0);
+            hit(x, y - 2, w, h + 4, -1, this::openGuest);
+            return;
+        }
+        String call = e.prep ? "Новый забег: выберите школу и мир" : e.perkWaiting() > 0 ? "Перк ждёт выбора" : null;
+        if (call != null) {
+            rr(x, y, w, h, 13, th.soft);
+            text(call, x + 14, y + 17, 11.5f, th.softText, true, Paint.Align.LEFT, w - 40);
+            text("›", x + w - 14, y + 18, 16, th.softText, true, Paint.Align.CENTER, 0);
+            boolean prep = e.prep;
+            hit(x, y - 2, w, h + 4, S_NAV, () -> { if (prep) { worldSub = 0; go(Content.P_WORLD); } else go(Content.P_PERKS); });
+            return;
+        }
+        for (int b = 0; b < Economy.BUFFS; b++) if (b != Economy.B_TOUR && e.buff[b] > 0) {
+            rr(x, y, w, h, 13, th.soft);
+            String s = L.t(Content.BUFF_NAMES[b]) + (b == Economy.B_GROUP ? " · " + L.t(Content.TRIAL_GROUP[e.buffGroup]) : "");
+            text(s, x + 14, y + 17, 11.5f, th.softText, true, Paint.Align.LEFT, w - 90);
+            text(Fmt.clock((long) e.buff[b]), x + w - 14, y + 17, 11.5f, th.softText, true, Paint.Align.RIGHT, 60);
+            return;
+        }
+        Goals.Goal g = Goals.next(e);
+        if (g == null) return;
+        rr(x, y, w, h, 13, th.tile);
+        if (g.frac > 0) { cv.save(); cv.clipRect(x, y, x + w * (float) Math.min(1, g.frac), y + h); rr(x, y, w, h, 13, th.soft); cv.restore(); }
+        text(g.text, x + 14, y + 17, 11, th.ink, false, Paint.Align.LEFT, w - 28 - (g.right.isEmpty() ? 0 : 76));
+        if (!g.right.isEmpty()) text(g.right, x + w - 14, y + 17, 11, th.muted, true, Paint.Align.RIGHT, 72);
+        int pg = g.page;
+        if (pg >= 0) hit(x, y - 2, w, h + 4, S_NAV, () -> go(pg));
+    }
+
+    /** Какой значок на шаре у каждого гостя. */
+    private static final int[] GUEST_SKIN = {1, 5, 7, 2, 4, 6, 3};
+
+    private void headHits() {
+        for (int k = 0; k < 3; k++) if (e.petOpen(k)) {
+            final int pk = k;
+            hit(214 + k * 28 - 12, 4, 24, 28, S_TAP, () -> toast(L.f("%s, ур. %s: %s", L.t(Content.PET_NAMES[pk]), e.petLvl[pk], L.t(Content.PET_EFFECT[pk]))));
+        }
+        hit(304, 0, 56, 46, S_OPEN, () -> { settings = !settings; resetScroll(); });
+    }
+
+    private void drawHeadArt() {
         p.setLetterSpacing(0.3f);
         text("КЛИК", 180, 21, 11, th.muted, true, Paint.Align.CENTER, 0);
         p.setLetterSpacing(0f);
-        drawBall(158, 17, 7, e.skin);
-        for (int k = 0; k < 3; k++) if (e.petOpen(k)) {
-            final int pk = k;
-            drawPet(k, 214 + k * 28, 18 + (float) Math.sin(now / 260.0 + k * 1.7) * 1.6f, 8);
-            hit(214 + k * 28 - 12, 4, 24, 28, S_TAP, () -> toast(Content.PET_NAMES[pk] + ", ур. " + e.petLvl[pk] + ": " + Content.PET_EFFECT[pk]));
-        }
+        drawBallAt(L.en ? 154 : 158, 17, 7, e.skin);
+        for (int k = 0; k < 3; k++) if (e.petOpen(k)) drawPet(k, 214 + k * 28, 18 + (animOn ? (float) Math.sin(now / 260.0 + k * 1.7) * 1.6f : 0), 8);
         if (e.prestige > 0) {
             shape(10, 18, 17, 6, th.accent, 1.4f);
             text("×" + fmtMult(e.prestigeMult()), 28, 21, 11.5f, th.accent, true, Paint.Align.LEFT, 0);
@@ -506,16 +688,18 @@ final class GameView extends View {
         }
         p.setStyle(Paint.Style.FILL);
         if (updateAvailable) { p.setColor(th.danger); cv.drawCircle(gx + 8, gy - 9, 3.4f, p); }
-        hit(304, 0, 56, 46, S_OPEN, () -> { settings = true; scrollY = 0; });
 
-        float bump = 1 + 0.06f * (1 - Math.min(1, (now - bumpT) / 220f));
+        double inc = e.income();
+        // между тактами игры число продолжает бежать
+        double money = e.money + (running && !e.prep ? inc * Math.max(0, Math.min(2000, now - last)) / 1000 : 0);
+        float bump = animOn ? 1 + 0.06f * (1 - Math.min(1, (now - bumpT) / 220f)) : 1;
         cv.save(); cv.translate(180, 61); cv.scale(bump, bump); cv.translate(-180, -61);
-        text(fmt(e.money), 180, 61, 30, th.ink, true, Paint.Align.CENTER, 330);
+        text(fmt(money), 180, 61, 30, th.ink, true, Paint.Align.CENTER, 330);
         cv.restore();
-        String inc = "+" + fmt(e.income()) + " /с";
-        float w = Math.min(300, measure(inc, 12.5f, true) + 24);
+        String is = L.f("+%s /с", fmt(inc));
+        float w = Math.min(300, measure(is, 12.5f, true) + 24);
         rr(180 - w / 2, 68, w, 20, 10, th.soft);
-        text(inc, 180, 82.5f, 12.5f, th.softText, true, Paint.Align.CENTER, w - 12);
+        text(is, 180, 82.5f, 12.5f, th.softText, true, Paint.Align.CENTER, w - 12);
     }
 
     private void title(String s) { text(s, 12, 113, 16, th.ink, true, Paint.Align.LEFT, 150); }
@@ -534,10 +718,15 @@ final class GameView extends View {
         }
     }
 
-    private void drawAbilities() {
-        title(Content.TABS[page]);
+    private void drawAbilities(int pg) {
+        title(Content.TABS[pg]);
+        float tw = measure(Content.TABS[pg], 16, true);
+        double gb = pg == e.weekGroup ? 1.5 : 1;
+        if (e.school >= 0) { if (pg == Economy.SCHOOL_UP[e.school]) gb *= 3; else if (pg == Economy.SCHOOL_DOWN[e.school]) gb *= 0.5; }
+        if (e.buff[Economy.B_GROUP] > 0 && pg == e.buffGroup) gb *= 3;
+        if (gb != 1) { float bx = 12 + Math.min(150, tw) + 6; rr(bx, 100, 40, 17, 8, th.soft); text("×" + fmtMult(gb), bx + 20, 112.5f, 10, th.softText, true, Paint.Align.CENTER, 36); }
         drawModeChips();
-        drawAbilityRows(page, false, false);
+        drawAbilityRows(pg, false, false);
     }
 
     private void drawDark() {
@@ -545,7 +734,7 @@ final class GameView extends View {
         if (!e.darkOpen()) { drawLocked(); return; }
         drawModeChips();
         int slow = e.slowPercent();
-        text(slow > 0 ? "Остальным −" + slow + "%" : "Остальным без штрафа", 70, 110, 10, th.muted, false, Paint.Align.LEFT, 116);
+        text(slow > 0 ? L.f("Остальным −%s%", slow) : "Остальным без штрафа", 70, 110, 10, th.muted, false, Paint.Align.LEFT, 116);
         drawAbilityRows(Economy.COUNT / 10, false, true);
     }
 
@@ -554,14 +743,14 @@ final class GameView extends View {
         card(8, y, 344, 150, 16);
         shape(5, 180, y + 40, 18, th.muted, 2f);
         text("Тьма закрыта", 180, y + 84, 16, th.ink, true, Paint.Align.CENTER, 300);
-        paragraphCentered("Откроется после " + Economy.DARK_OPEN_AT + "-го престижа. Сейчас престижей: " + e.prestige + ". Тёмные способности сильнее обычных, но замедляют остальные.", 180, y + 106, 300, 11, th.muted, 14, 3);
+        paragraphCentered(L.f("Откроется после престижа %s. Сейчас престижей: %s. Тёмные способности сильнее обычных, но замедляют остальные.", Economy.DARK_OPEN_AT, e.prestige), 180, y + 106, 300, 11, th.muted, 14, 3);
     }
 
     /**
      * Десять строк способностей: обычные покупки, автоулучшения (auto) или тёмная ветка (darkBranch, group = 5).
      */
     private void drawAbilityRows(int group, boolean auto, boolean darkBranch) {
-        float top = LIST_TOP, rh = (listBottom() - top) / 10f, ch = rh - 4f;
+        float top = LIST_TOP, rh = Math.min(64f, (listBottom() - top) / 10f), ch = rh - 4f;
         float k = Math.max(0.85f, Math.min(1f, ch / 46f));
         Theme base = th;
         if (darkBranch) th = dk;
@@ -587,12 +776,17 @@ final class GameView extends View {
             int l = e.levels[i];
             if (!auto) {
                 int cp = e.cap(i);
-                String sub = l + "/" + cp + " · +" + fmt(e.rate(i)) + "/с";
+                String sub = l + "/" + cp + " · " + L.f("+%s/с", fmt(e.rate(i)));
                 if (darkBranch && e.darkPenalty(j) > 0) sub += " · −" + e.darkPenalty(j) + "%";
                 text(sub, textX, y + ch * 0.62f, 9.5f * k, th.muted, false, Paint.Align.LEFT, barW);
-                float by = y + ch * 0.8f;
+                float by = y + ch * 0.8f, sl = showLevel(i);
+                float glow = milestoneGlow(i);
+                if (glow > 0) {
+                    ring(8, y, 344, ch, 12, 2f, Theme.alpha(th.accent, glow));
+                    text("×2", textX + barW - 4, y + ch * 0.38f - (1 - glow) * 6, 13, Theme.alpha(th.accent, glow), true, Paint.Align.RIGHT, 0);
+                }
                 rr(textX, by, barW, 3.5f, 2, th.track);
-                rr(textX, by, barW * l / cp, 3.5f, 2, th.accent);
+                rr(textX, by, barW * sl / cp, 3.5f, 2, th.accent);
                 for (int m : Economy.MILESTONES) rr(textX + barW * m / cp - 0.75f, by - 1.5f, 1.5f, 6.5f, 1, l >= m ? th.accent : th.muted);
                 for (int m : Economy.MIL_EXTRA) if (m <= cp) rr(textX + barW * m / cp - 0.75f, by - 1.5f, 1.5f, 6.5f, 1, l >= m ? th.accent : th.muted);
                 double[] q = e.quote(i, mode);
@@ -601,12 +795,12 @@ final class GameView extends View {
                 int fg = ok ? th.onAccent : th.offText;
                 if (maxed) text("MAX", btnX + btnW / 2, btnY + btnH / 2 + 4 * fs, 11.5f * k, fg, true, Paint.Align.CENTER, btnW - 6);
                 else {
-                    text("+" + Math.max(1, (int) q[1]) + " ур.", btnX + btnW / 2, btnY + btnH * 0.44f, 11.5f * k, fg, true, Paint.Align.CENTER, btnW - 6);
+                    text(L.f("+%s ур.", Math.max(1, (int) q[1])), btnX + btnW / 2, btnY + btnH * 0.44f, 11.5f * k, fg, true, Paint.Align.CENTER, btnW - 6);
                     text(fmt(q[1] > 0 ? q[0] : e.price(i, l)), btnX + btnW / 2, btnY + btnH * 0.8f, 9.5f * k, fg, false, Paint.Align.CENTER, btnW - 6);
                 }
-                if (ok) hit(btnX, y, 8 + 344 - btnX, ch, S_BUY, () -> { if (e.buy(i, mode)) { bumpT = now; Store.save(prefs, e); } });
+                if (ok) hit(btnX, y, 8 + 344 - btnX, ch, S_BUY, () -> { if (e.buy(i, mode)) { bumpT = now; act.changed(); } });
             } else {
-                String sub = e.autoOwned[i] ? "Куплено · ур. " + l + "/" + e.cap(i) : "Сама покупает уровни";
+                String sub = e.autoOwned[i] ? L.f("Куплено · ур. %s/%s", l, e.cap(i)) : "Сама покупает уровни";
                 text(sub, textX, y + ch * 0.64f, 10f * k, th.muted, false, Paint.Align.LEFT, barW);
                 if (!e.autoOwned[i]) {
                     boolean ok = e.money >= e.autoPrice(i);
@@ -614,39 +808,71 @@ final class GameView extends View {
                     int fg = ok ? th.onAccent : th.offText;
                     text("Купить", btnX + btnW / 2, btnY + btnH * 0.44f, 11.5f * k, fg, true, Paint.Align.CENTER, btnW - 6);
                     text(fmt(e.autoPrice(i)), btnX + btnW / 2, btnY + btnH * 0.8f, 9.5f * k, fg, false, Paint.Align.CENTER, btnW - 6);
-                    if (ok) hit(btnX, y, 8 + 344 - btnX, ch, S_BUY, () -> { if (e.buyAuto(i)) { bumpT = now; Store.save(prefs, e); } });
+                    if (ok) hit(btnX, y, 8 + 344 - btnX, ch, S_BUY, () -> { if (e.buyAuto(i)) { bumpT = now; act.changed(); } });
                 } else {
                     boolean on = e.autoOn[i];
                     rr(btnX, btnY, btnW, btnH, 10, on ? th.accent : th.offBg);
                     int fg = on ? th.onAccent : th.offText;
                     text(on ? "ВКЛ" : "ВЫКЛ", btnX + btnW / 2, btnY + btnH * 0.44f, 11.5f * k, fg, true, Paint.Align.CENTER, btnW - 6);
                     text("авто", btnX + btnW / 2, btnY + btnH * 0.8f, 9.5f * k, fg, false, Paint.Align.CENTER, btnW - 6);
-                    hit(btnX, y, 8 + 344 - btnX, ch, S_SWITCH, () -> { e.autoOn[i] = !e.autoOn[i]; Store.save(prefs, e); });
+                    hit(btnX, y, 8 + 344 - btnX, ch, S_SWITCH, () -> { e.autoOn[i] = !e.autoOn[i]; act.changed(); });
                 }
             }
         }
         th = base;
+        // на высоком экране под списком остаётся место для графика
+        float free = listBottom() - (top + 10 * rh);
+        if (free > 130 && panes < 3) drawChart(8, top + 10 * rh + 2, 344, Math.min(240, free - 4));
+    }
+
+    /** Уровень для полоски: догоняет настоящий плавно. */
+    private float showLevel(int i) {
+        float l = e.levels[i];
+        if (!animOn || !rowsReady || l < shown[i]) shown[i] = l;
+        else if (l - shown[i] > 0.3f) { shown[i] += (l - shown[i]) * 0.28f; rowsMoving = true; } else shown[i] = l;
+        return shown[i];
+    }
+
+    /** Вспышка на строке, когда способность проходит отметку: 1 сразу после, 0 через секунду. */
+    private float milestoneGlow(int i) {
+        int m = 0, l = e.levels[i];
+        for (int x : Economy.MILESTONES) if (l >= x) m++;
+        for (int x : Economy.MIL_EXTRA) if (l >= x) m++;
+        if (rowsReady && m > milSeen[i]) milT[i] = now;
+        milSeen[i] = m;
+        float g = 1 - (now - milT[i]) / 1000f;
+        if (g <= 0 || g > 1 || !animOn || milT[i] == 0) return 0;
+        rowsMoving = true;
+        return g;
     }
 
     private void drawPerks() {
         title("Перки");
-        text("Общий уровень " + e.total() + " · ×" + String.format(Locale.US, "%.2f", e.perkBonus()).replace('.', ','), W - 12, 112, 11, th.muted, false, Paint.Align.RIGHT, 230);
-        float top = LIST_TOP, ph = (listBottom() - top) / 8f, ch = ph - 4f;
-        for (int i = 0; i < 8; i++) {
-            float y = top + i * ph;
-            boolean on = e.total() >= Economy.PERK_NEED[i];
+        text(L.f("Общий уровень %s · ×%s", Fmt.group(e.total()), Fmt.dec(e.perkBonus(), 2)), W - 12, 112, 11, th.muted, false, Paint.Align.RIGHT, 230);
+        float top = LIST_TOP, ph = Math.min(84, (listBottom() - top) / 8f), ch = ph - 4f;
+        for (int i = 0; i < Economy.PERKS; i++) {
+            final int kk = i;
+            float y = top + i * ph, hh = Math.max(18, ch * 0.44f), cy = y + ch - hh - 5, cw = 159;
+            boolean on = e.perkOn(i);
+            int pick = e.perkPick[i];
             card(8, y, 344, ch, 12);
-            text(Content.PERKS[i], 20, y + ch * 0.36f, 13, th.ink, true, Paint.Align.LEFT, 230);
-            text("×" + fmtMult(Economy.PERK_MULT[i]), 340, y + ch * 0.36f, 13, th.accent, true, Paint.Align.RIGHT, 80);
-            text(on ? "Активировано" : e.total() + " / " + Economy.PERK_NEED[i], 20, y + ch * 0.62f, 10.5f, on ? th.softText : th.muted, false, Paint.Align.LEFT, 300);
-            float by = y + ch - 11;
-            rr(20, by, 320, 4, 2, th.track);
-            rr(20, by, 320 * Math.min(1f, (float) e.total() / Economy.PERK_NEED[i]), 4, 2, th.accent);
+            if (on && pick == 0) ring(8, y, 344, ch, 12, 1.6f, th.accent);
+            text(Content.PERKS[i], 18, y + ch * 0.3f, 12.5f, on ? th.ink : th.muted, true, Paint.Align.LEFT, 200);
+            text(!on ? L.f("%s из %s ур.", Fmt.group(e.total()), Fmt.group(Economy.PERK_NEED[i])) : pick == 0 ? "выберите вариант" : "выбран до престижа", 342, y + ch * 0.3f, 9.5f, on && pick == 0 ? th.softText : th.muted, false, Paint.Align.RIGHT, 130);
+            for (int v = 1; v <= 2; v++) {
+                final int vv = v;
+                float x = v == 1 ? 15 : 15 + cw + 12;
+                boolean can = on && pick == 0, sel = on && pick == v;
+                rr(x, cy, cw, hh, 8, can ? th.accent : sel ? th.soft : th.offBg);
+                String label = v == 1 ? L.f("Доход ×%s", fmtMult(Economy.PERK_MULT[i])) : L.t(Content.PERK_B[i]);
+                text(label, x + cw / 2, cy + hh / 2 + 3.6f * fs, 10.5f, can ? th.onAccent : sel ? th.softText : Theme.alpha(th.offText, on ? 0.6f : 1f), can || sel, Paint.Align.CENTER, cw - 10);
+                if (can) hit(x - 3, cy - 4, cw + 6, hh + 9, S_BUY, () -> { if (e.pickPerk(kk, vv)) { knownPerks = e.perkWaiting(); toast(L.f("Перк «%s» выбран", L.t(Content.PERKS[kk]))); act.changed(); } });
+            }
         }
     }
 
     private void drawAuto() {
-        text("Автоулучшения", 12, 113, 15, th.ink, true, Paint.Align.LEFT, 170);
+        text("Автоулучшения", 12, 113, 15, th.ink, true, Paint.Align.LEFT, 160);
         float x0 = W - 12 - (5 * 30 + 4 * 4);
         for (int g = 0; g < 5; g++) {
             final int gg = g;
@@ -657,21 +883,26 @@ final class GameView extends View {
             hit(x - 1, 90, 32, 32, S_TAP, () -> autoGroup = gg);
         }
         drawAbilityRows(autoGroup, true, false);
+        if (panes > 1) {   // на планшете переключатель стоит под списком: полоска занята колонкой способностей
+            float y = LIST_TOP + 10 * Math.min(64f, (listBottom() - LIST_TOP) / 10f) - 1;
+            if (listBottom() - y < 24) y = navTop() - 30;
+            segmented(8, Math.min(y, navTop() - 30), 344, 26, new String[]{"Тратить всё сразу", "Тратить бережно"}, e.autoMode, i -> { e.autoMode = i; act.changed(); });
+        }
     }
 
     // ---------------------------------------------------------------- фигуры
     private void drawFigures() {
         title("Фигуры");
         int done = Integer.bitCount(e.figDone);
-        text(done + " из 5 собрано", W - 12, 112, 11, th.muted, false, Paint.Align.RIGHT, 150);
-        float top = LIST_TOP, ph = (listBottom() - top) / 5f, ch = ph - 6f;
+        text(L.f("%s из 5 собрано", done), W - 12, 112, 11, th.muted, false, Paint.Align.RIGHT, 150);
+        float top = LIST_TOP, ph = Math.min(130, (listBottom() - top) / 5f), ch = ph - 6f;
         for (int g = 0; g < 5; g++) {
             float y = top + g * ph;
             boolean ok = e.figDone(g);
             int c = ok ? 10 : e.figCount(g);
             card(8, y, 344, ch, 14);
             float cx = 52, cy = y + ch / 2, rad = Math.min(25f, ch / 2 - 8);
-            float rot = ok ? (now % 24000) / 24000f * (float) (2 * Math.PI) : 0;
+            float rot = ok && animOn ? (now % 24000) / 24000f * (float) (2 * Math.PI) : 0;
             path.reset();
             float[] nx = new float[10], ny = new float[10];
             for (int j = 0; j < 10; j++) {
@@ -690,17 +921,17 @@ final class GameView extends View {
             }
             float tx = 96, tw = 344 + 8 - 14 - tx;
             text(Content.FIG_NAMES[g], tx, y + ch * 0.27f, 14, th.ink, true, Paint.Align.LEFT, tw);
-            text(ok ? "Фигура собрана" : "Все 10 способностей на 100 уровне: " + c + " из 10", tx, y + ch * 0.46f, 10f, th.muted, false, Paint.Align.LEFT, tw);
+            text(ok ? "Фигура собрана" : L.f("Все 10 способностей на 100 уровне: %s из 10", c), tx, y + ch * 0.46f, 10f, th.muted, false, Paint.Align.LEFT, tw);
             float by = y + ch * 0.58f;
             rr(tx, by, tw, 5, 2.5f, th.track); rr(tx, by, tw * c / 10f, 5, 2.5f, th.accent);
-            text((ok ? "Работает: доход навсегда ×" : "Награда: доход навсегда ×") + fmtMult(Content.FIG_MULT[g]), tx, y + ch * 0.86f, 10.5f, ok ? th.softText : th.muted, true, Paint.Align.LEFT, tw);
+            text(L.f(ok ? "Работает: доход навсегда ×%s" : "Награда: доход навсегда ×%s", fmtMult(Content.FIG_MULT[g])), tx, y + ch * 0.86f, 10.5f, ok ? th.softText : th.muted, true, Paint.Align.LEFT, tw);
         }
     }
 
     // ---------------------------------------------------------------- награды
     private void drawAchievements() {
         title("Награды");
-        text(e.achDoneCount() + " из " + Content.ACH_COUNT + " · +" + e.achPercent() + "%", W - 12, 112, 11, th.muted, false, Paint.Align.RIGHT, 150);
+        text(L.f("%s из %s · +%s%", e.achDoneCount(), Content.ACH_COUNT, e.achPercent()), W - 12, 112, 11, th.muted, false, Paint.Align.RIGHT, 150);
         // готовые — вверх
         int[] order = new int[Content.ACH_COUNT]; int n = 0;
         for (int a = 0; a < Content.ACH_COUNT; a++) if (e.achReady(a)) order[n++] = a;
@@ -718,20 +949,20 @@ final class GameView extends View {
                 p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.4f); p.setColor(ready ? th.accent : th.border); cv.drawCircle(bx, by, 11, p);
                 p.setStyle(Paint.Style.FILL);
                 double cur = e.achCur(a);
-                String num = Content.ACH_GOAL[a] <= 25 ? String.valueOf((int) cur) : "";
+                String num = Content.ACH_GOAL[a] <= 100 && Content.ACH_GOAL[a] > 1 ? String.valueOf((int) cur) : "";
                 if (!num.isEmpty()) text(num, bx, by + 3.5f * fs, 9.5f, th.muted, true, Paint.Align.CENTER, 18);
             }
             float tx = 52, right = ready ? 96 : 52;
-            String desc = Content.ACH_DESC[a];
+            String desc = L.t(Content.ACH_DESC[a]);
             if (!done && !ready) desc += " · " + fmt(Math.min(e.achCur(a), Content.ACH_GOAL[a])) + "/" + fmt(Content.ACH_GOAL[a]);
             text(Content.ACH_NAMES[a], tx, y + 19, 13, th.ink, true, Paint.Align.LEFT, 344 + 8 - right - tx);
             text(desc, tx, y + 34, 10, th.muted, false, Paint.Align.LEFT, 344 + 8 - right - tx);
             if (ready) {
                 float bw = 78;
                 rr(352 - 8 - bw, y + 7, bw, 32, 10, th.accent);
-                text("Забрать +" + Content.ACH_PCT[a] + "%", 352 - 8 - bw / 2, y + 27, 11, th.onAccent, true, Paint.Align.CENTER, bw - 8);
+                text(L.f("Забрать +%s%", Content.ACH_PCT[a]), 352 - 8 - bw / 2, y + 27, 11, th.onAccent, true, Paint.Align.CENTER, bw - 8);
                 hit(352 - 8 - bw, y, bw + 8, rh - 6, S_REWARD, () -> {
-                    if (e.claimAch(a)) { toast("Награда «" + Content.ACH_NAMES[a] + "»: доход +" + Content.ACH_PCT[a] + "%"); Store.save(prefs, e); }
+                    if (e.claimAch(a)) { toast(L.f("Награда «%s»: доход +%s%", L.t(Content.ACH_NAMES[a]), Content.ACH_PCT[a])); act.changed(); }
                 });
             } else text("+" + Content.ACH_PCT[a] + "%", 352 - 14, y + 27, 11, done ? th.softText : th.muted, true, Paint.Align.RIGHT, 40);
             y += rh;
@@ -749,49 +980,57 @@ final class GameView extends View {
     // ---------------------------------------------------------------- престиж
     private void drawPrestige() {
         title("Престиж");
-        segmented(W - 12 - 124, 93, 124, 26, new String[]{"Путь", "Магазин"}, prestSub, i -> { prestSub = i; scrollY = 0; });
+        segmented(W - 12 - 124, 93, 124, 26, new String[]{"Путь", "Магазин"}, prestSub, i -> { prestSub = i; resetScroll(); });
         if (prestSub == 1) drawShop(); else drawPrestigePath();
     }
 
     private void drawPrestigePath() {
         float x = 8, w = 344, y = LIST_TOP, bottom = listBottom();
+        boolean encore = e.prestige >= Economy.PRESTIGE_MAX;
+        beginScroll(LIST_TOP - 4, bottom - 52);
         card(x, y, w, 84, 14);
         text("Бонус престижа", x + 14, y + 22, 11, th.muted, false, Paint.Align.LEFT, 150);
         text("×" + fmtMult(e.prestigeMult()), x + 14, y + 56, 30, th.ink, true, Paint.Align.LEFT, 120);
-        if (e.prestige < Economy.PRESTIGE_MAX) {
-            text("Следующий", x + w - 14, y + 22, 11, th.muted, false, Paint.Align.RIGHT, 150);
-            text("×" + fmtMult(Economy.PRESTIGE_MULT[e.prestige + 1]), x + w - 14, y + 54, 26, th.accent, true, Paint.Align.RIGHT, 120);
-        } else text("Максимум", x + w - 14, y + 50, 18, th.accent, true, Paint.Align.RIGHT, 150);
-        text("Получено: " + e.prestige + " из " + Economy.PRESTIGE_MAX + " · очков: " + e.pts, x + 14, y + 75, 10.5f, th.muted, false, Paint.Align.LEFT, 300);
-        y += 92;
-        card(x, y, w, 84, 14);
-        int maxed = e.maxedCount();
-        text("Условие", x + 14, y + 22, 11, th.muted, false, Paint.Align.LEFT, 150);
-        text("Все способности на 500 уровне", x + 14, y + 42, 12.5f, th.ink, true, Paint.Align.LEFT, w - 28);
-        rr(x + 14, y + 52, w - 28, 6, 3, th.track);
-        rr(x + 14, y + 52, (w - 28) * maxed / Economy.PRESTIGE_NEED, 6, 3, th.accent);
-        text(maxed + " из " + Economy.PRESTIGE_NEED, x + w - 14, y + 76, 11, th.muted, false, Paint.Align.RIGHT, 150);
-        y += 92;
-        card(x, y, w, 94, 14);
-        for (int k = 1; k <= 3; k++) {
-            float yy = y + 10 + (k - 1) * 26;
+        text("Следующий", x + w - 14, y + 22, 11, th.muted, false, Paint.Align.RIGHT, 150);
+        text("×" + fmtMult(Economy.prestigeMultAt(e.prestige + 1)), x + w - 14, y + 54, 26, th.accent, true, Paint.Align.RIGHT, 120);
+        text(L.f("Получено: %s · очков: %s", e.prestige, e.pts), x + 14, y + 75, 10.5f, th.muted, false, Paint.Align.LEFT, 300);
+        y += 90;
+        int maxed = e.maxedCount(), need = e.breaksNeeded(), broken = e.brokenCount();
+        card(x, y, w, need > 0 ? 100 : 66, 14);
+        text("Все способности на 500 уровне", x + 14, y + 24, 12.5f, th.ink, true, Paint.Align.LEFT, w - 110);
+        text(L.f("%s из %s", maxed, Economy.PRESTIGE_NEED), x + w - 14, y + 24, 11, th.muted, true, Paint.Align.RIGHT, 80);
+        rr(x + 14, y + 38, w - 28, 6, 3, th.track);
+        rr(x + 14, y + 38, (w - 28) * maxed / Economy.PRESTIGE_NEED, 6, 3, th.accent);
+        if (need > 0) {
+            text("Сломать предел: «Мир», вкладка «Вызов»", x + 14, y + 64, 12.5f, th.ink, true, Paint.Align.LEFT, w - 110);
+            text(L.f("%s из %s", broken, need), x + w - 14, y + 64, 11, th.muted, true, Paint.Align.RIGHT, 80);
+            rr(x + 14, y + 78, w - 28, 6, 3, th.track);
+            rr(x + 14, y + 78, (w - 28) * Math.min(1f, broken / (float) need), 6, 3, th.accent);
+        }
+        y += need > 0 ? 106 : 72;
+        int from = Math.max(1, e.prestige - 1);
+        card(x, y, w, 116, 14);
+        for (int q = 0; q < 4; q++) {
+            int k = from + q;
+            float yy = y + 6 + q * 26;
             boolean done = e.prestige >= k, next = e.prestige + 1 == k;
             p.setStyle(done ? Paint.Style.FILL : Paint.Style.STROKE); p.setStrokeWidth(1.6f);
             p.setColor(done || next ? th.accent : th.muted);
             cv.drawCircle(x + 24, yy + 12, 6.5f, p);
             p.setStyle(Paint.Style.FILL);
-            text("Престиж " + k + " — ×" + fmtMult(Economy.PRESTIGE_MULT[k]) + (k == Economy.DARK_OPEN_AT ? " · открывает Тьму" : ""), x + 42, yy + 16, 12.5f, th.ink, done || next, Paint.Align.LEFT, 200);
+            String name = k > Economy.PRESTIGE_MAX ? L.f("Бис %s — ×%s", k - Economy.PRESTIGE_MAX, fmtMult(Economy.prestigeMultAt(k))) : L.f("Престиж %s — ×%s", k, fmtMult(Economy.prestigeMultAt(k)));
+            if (k == Economy.DARK_OPEN_AT) name += L.t(" · открывает Тьму");
+            text(name, x + 42, yy + 16, 12.5f, th.ink, done || next, Paint.Align.LEFT, 200);
             text(done ? "получен" : next ? "следующий" : "позже", x + w - 14, yy + 16, 10.5f, done ? th.softText : th.muted, false, Paint.Align.RIGHT, 90);
         }
+        y += 122;
+        y = paragraph(encore ? "Бис — престиж после третьего. Каждый бис прибавляет к множителю 5, первые десять бисов поднимают цены в 1,8 раза."
+                : "Престиж обнуляет деньги, уровни и выбор перков. Остаются автоулучшения, фигуры, награды, самоцветы, питомцы и реликвии. За престиж дают очки для магазина.", x + 4, y + 8, w - 8, 10.5f, th.muted, 13.5f, 4);
+        endScroll(y);
         float bh = 44, by = bottom - bh;
-        paragraph("Престиж обнуляет деньги и уровни. Остаются автоулучшения, фигуры, награды и реликвии. За каждый престиж — очки для магазина.", x + 4, by - 38, w - 8, 10.5f, th.muted, 13, 3);
-        if (e.canPrestige()) {
-            button(x, by, w, bh, "Получить престиж ×" + fmtMult(Economy.PRESTIGE_MULT[e.prestige + 1]) + " · +" + e.nextPrestigePoints() + " оч.", 0, S_OPEN, () -> act.confirmPrestige());
-        } else if (e.prestige >= Economy.PRESTIGE_MAX) {
-            button(x, by, w, bh, "Максимальный престиж", 2, -1, null);
-        } else {
-            button(x, by, w, bh, "Нужно ещё " + (Economy.PRESTIGE_NEED - maxed) + " способн. на 500 ур.", 2, -1, null);
-        }
+        if (e.canPrestige()) button(x, by, w, bh, L.f("Получить престиж ×%s · +%s оч.", fmtMult(Economy.prestigeMultAt(e.prestige + 1)), e.nextPrestigePoints()), 0, S_OPEN, () -> act.confirmPrestige());
+        else if (maxed < Economy.PRESTIGE_NEED) button(x, by, w, bh, L.f("До 500 уровня осталось способностей: %s", Economy.PRESTIGE_NEED - maxed), 2, -1, null);
+        else button(x, by, w, bh, L.f("Осталось сломать предел: %s", need - broken), 2, -1, null);
     }
 
     private void drawShop() {
@@ -801,8 +1040,8 @@ final class GameView extends View {
         text(String.valueOf(e.pts), x + 14, y + 56, 30, th.ink, true, Paint.Align.LEFT, 100);
         paragraph("Даются за каждый престиж. Улучшения остаются навсегда.", x + 120, y + 34, w - 134, 10.5f, th.muted, 13, 3);
         y += 80;
-        float ih = Math.min(66, (listBottom() - y) / 4f - 6);
-        for (int k = 0; k < 4; k++) {
+        float ih = Math.min(66, (listBottom() - y) / Content.SHOP_COST.length - 6);
+        for (int k = 0; k < Content.SHOP_COST.length; k++) {
             final int kk = k;
             card(x, y, w, ih, 14);
             text(Content.SHOP_NAMES[k], x + 14, y + ih * 0.3f, 13, th.ink, true, Paint.Align.LEFT, w - 120);
@@ -810,10 +1049,10 @@ final class GameView extends View {
             float px = x + 14, py = y + ih - 12;
             for (int s = 0; s < Content.SHOP_MAX[k]; s++) { rr(px + s * 17, py, 14, 5, 2.5f, s < e.shop[k] ? th.accent : th.track); }
             boolean maxed = e.shopMaxed(k), ok = !maxed && e.pts >= e.shopPrice(k);
-            float bw = 84, bh = 34, bx = x + w - 12 - bw, by = y + (ih - bh) / 2;
+            float bw = 84, bh = Math.min(34, ih - 10), bx = x + w - 12 - bw, by = y + (ih - bh) / 2;
             rr(bx, by, bw, bh, 10, ok ? th.accent : th.offBg);
-            text(maxed ? "MAX" : "Купить " + e.shopPrice(k) + " оч.", bx + bw / 2, by + bh / 2 + 4 * fs, 11, ok ? th.onAccent : th.offText, true, Paint.Align.CENTER, bw - 8);
-            if (ok) hit(bx - 4, y, bw + 16, ih, S_BUY, () -> { if (e.shopBuy(kk)) Store.save(prefs, e); });
+            text(maxed ? "MAX" : L.f("Купить %s оч.", e.shopPrice(k)), bx + bw / 2, by + bh / 2 + 4 * fs, 11, ok ? th.onAccent : th.offText, true, Paint.Align.CENTER, bw - 8);
+            if (ok) hit(bx - 4, y, bw + 16, ih, S_BUY, () -> { if (e.shopBuy(kk)) act.changed(); });
             y += ih + 6;
         }
     }
@@ -826,7 +1065,7 @@ final class GameView extends View {
     private void drawRelics() {
         title("Реликвии");
         int used = 0; for (int s = 0; s < e.slots(); s++) if (e.equip[s] >= 0) used++;
-        text(used + " из " + e.slots() + " слотов", W - 12, 112, 11, th.muted, false, Paint.Align.RIGHT, 150);
+        text(L.f("Надето %s из %s", used, e.slots()), W - 12, 112, 11, th.muted, false, Paint.Align.RIGHT, 150);
         beginScroll(LIST_TOP - 4, listBottom());
         float y = LIST_TOP, sw = (344 - 16) / 3f, sh = 106;
         for (int s = 0; s < 3; s++) {
@@ -851,7 +1090,7 @@ final class GameView extends View {
                 text(Content.RELIC_NAMES[r], x + sw / 2, y + 40, 10.5f, th.ink, true, Paint.Align.CENTER, sw - 8);
                 text(Content.RARITY_NAMES[Content.RELIC_RARITY[r]], x + sw / 2, y + 53, 9, rarityColor(Content.RELIC_RARITY[r]), true, Paint.Align.CENTER, sw - 8);
                 paragraphCentered(Content.RELIC_EFFECT[r], x + sw / 2, y + 67, sw - 10, 8.5f, th.muted, 10.5f, 4);
-                hit(x, y, sw, sh, S_TAP, () -> { e.unequip(slot); Store.save(prefs, e); });
+                hit(x, y, sw, sh, S_TAP, () -> { e.unequip(slot); act.changed(); });
             }
         }
         y += sh + 10;
@@ -873,7 +1112,7 @@ final class GameView extends View {
             float bw = 70;
             rr(352 - 8 - bw, y + 9, bw, 32, 10, freeSlot ? th.accent : th.offBg);
             text("Надеть", 352 - 8 - bw / 2, y + 29, 11.5f, freeSlot ? th.onAccent : th.offText, true, Paint.Align.CENTER, bw - 8);
-            if (freeSlot) hit(352 - 8 - bw, y, bw + 8, rh, S_REWARD, () -> { if (e.equipRelic(rel)) Store.save(prefs, e); });
+            if (freeSlot) hit(352 - 8 - bw, y, bw + 8, rh, S_REWARD, () -> { if (e.equipRelic(rel)) act.changed(); });
             y += rh + 6;
         }
         if (shown == 0) {
@@ -899,7 +1138,7 @@ final class GameView extends View {
     }
 
     /** Шар в виде skin: цветной круг с белым значком. */
-    private void drawBall(float cx, float cy, float r, int skin) {
+    private void drawBallAt(float cx, float cy, float r, int skin) {
         p.setStyle(Paint.Style.FILL); p.setColor(Content.SKIN_COLOR[skin]); cv.drawCircle(cx, cy, r, p);
         p.setColor(Theme.alpha(0xffFFFFFF, 0.35f)); cv.drawCircle(cx - r * 0.3f, cy - r * 0.35f, r * 0.28f, p);
         for (float[] poly : World.glyph(skin)) fillPoly(poly, cx, cy, r * 0.62f, 0xffFFFFFF);
@@ -925,7 +1164,7 @@ final class GameView extends View {
             case World.I_GEM: fillPoly(new float[]{-0.85f, -0.3f, -0.5f, -0.9f, 0.5f, -0.9f, 0.85f, -0.3f, 0, 1f}, cx, cy, 11, col); fillPoly(new float[]{-0.5f, -0.9f, 0f, -0.3f, 0.5f, -0.9f}, cx, cy, 11, Theme.alpha(0xffFFFFFF, 0.35f)); break;
             case World.I_PET: if (r.dim) { p.setColor(col); cv.drawCircle(cx, cy, 10, p); text("?", cx, cy + 5, 14, 0xffFFFFFF, true, Paint.Align.CENTER, 0); } else drawPet(r.idx, cx, cy + 2, 10); break;
             case World.I_BOOK: fillPoly(new float[]{-1f, -0.7f, 0f, -0.45f, 0f, 0.8f, -1f, 0.55f}, cx, cy, 11, col); fillPoly(new float[]{1f, -0.7f, 0f, -0.45f, 0f, 0.8f, 1f, 0.55f}, cx, cy, 11, Theme.alpha(col, 0.7f)); break;
-            case World.I_SKIN: drawBall(cx, cy, 12, r.idx); if (r.dim) { p.setColor(Theme.alpha(th.card, 0.55f)); cv.drawCircle(cx, cy, 12.5f, p); } break;
+            case World.I_SKIN: drawBallAt(cx, cy, 12, r.idx); if (r.dim) { p.setColor(Theme.alpha(th.card, 0.55f)); cv.drawCircle(cx, cy, 12.5f, p); } break;
             case World.I_SCHOOL: shape(r.idx < 0 ? 6 : r.idx == 0 ? 0 : r.idx == 1 ? 1 : 3, cx, cy, 11, col, 2f); break;
             case World.I_TRIAL: for (float[] poly : World.glyph(5)) fillPoly(poly, cx, cy, 12, col); break;
             case World.I_BREAK: fillPoly(new float[]{0, -1f, 0.8f, -0.05f, 0.3f, -0.05f, 0.3f, 0.9f, -0.3f, 0.9f, -0.3f, -0.05f, -0.8f, -0.05f}, cx, cy, 11, col); break;
@@ -970,13 +1209,13 @@ final class GameView extends View {
     private void runWorldAct(World.Row r) {
         String msg = r.act.run();
         if (msg != null) toast(msg);
-        Store.save(prefs, e);
+        act.changed();
         bumpT = now;
     }
 
     private void drawWorld() {
         title("Мир");
-        segmented(58, 93, 290, 26, Content.WORLD_TABS, worldSub, i -> { worldSub = i; scrollY = 0; });
+        segmented(58, 93, 290, 26, Content.WORLD_TABS, worldSub, i -> { worldSub = i; resetScroll(); });
         long nowMs = System.currentTimeMillis();
         java.util.ArrayList<World.Row> rows = World.rows(e, worldSub, nowMs);
         beginScroll(LIST_TOP - 4, listBottom());
@@ -986,24 +1225,26 @@ final class GameView extends View {
     }
 
     // ---------------------------------------------------------------- нижнее меню
-    private void drawNav() {
+    private void drawNav(int from, int to, int cols) {
         float top = navTop();
-        card(8, top, 344, NAV_H, 18);
-        float cw = (344 - 8) / 7f;
+        card(8, top, 344, navH(), 18);
+        float cw = (344 - 8) / (float) cols;
         long nowMs = System.currentTimeMillis();
-        for (int i = 0; i < 13; i++) {
+        for (int i = from; i < to; i++) {
             final int pg = i;
-            float x = 12 + (i % 7) * cw, y = top + 3 + (i / 7) * 40;
-            boolean on = page == i && !settings;
+            int q = i - from;
+            float x = 12 + (q % cols) * cw, y = top + 3 + (q / cols) * 40;
+            boolean on = !settings && (panes == 1 ? page == i : i == pageL || i == pageR);
+            if (panes > 1 && i <= Content.P_DARK) on = i == pageL;
             boolean closed = !e.pageOpen(i);
             if (on) rr(x + 1, y + 1, cw - 2, 38, 12, th.navActive);
             int c = on ? th.softText : th.ink;
             if ((i == Content.P_DARK && !e.darkOpen()) || closed) c = Theme.alpha(th.ink, 0.38f);
-            shape(i, x + cw / 2, y + 14, 6.2f, c, 1.5f);
+            shape(i == Content.P_STATS ? 14 : i, x + cw / 2, y + 14, 6.2f, c, 1.5f);
             text(closed ? "???" : Content.TABS[i], x + cw / 2, y + 33, 8.8f, c, true, Paint.Align.CENTER, cw - 3);
-            boolean dot = (i == Content.P_ACH && e.achReadyCount() > 0) || (i == Content.P_PREST && e.canPrestige()) || (i == Content.P_WORLD && World.attention(e, nowMs) > 0);
+            boolean dot = (i == Content.P_ACH && e.achReadyCount() > 0) || (i == Content.P_PREST && e.canPrestige()) || (i == Content.P_WORLD && !closed && World.attention(e, nowMs) > 0) || (i == Content.P_PERKS && e.perkWaiting() > 0);
             if (dot) { p.setStyle(Paint.Style.FILL); p.setColor(th.danger); cv.drawCircle(x + cw - 8, y + 8, 3f, p); }
-            hit(x, y, cw, 40, S_NAV, () -> { if (e.pageOpen(pg)) changePage(pg); else toast("Откроется позже: " + e.pageHint(pg)); });
+            hit(x, y, cw, 40, S_NAV, () -> { if (e.pageOpen(pg)) go(pg); else toast(L.f("Откроется позже: %s", e.pageHint(pg))); });
         }
     }
 
@@ -1011,11 +1252,11 @@ final class GameView extends View {
     private void drawToast() {
         long age = now - toastT0;
         if (age > 3000 || toastText.isEmpty()) return;
-        float a = age < 200 ? age / 200f : age > 2600 ? (3000 - age) / 400f : 1f;
+        float a = !animOn ? 1 : age < 200 ? age / 200f : age > 2600 ? (3000 - age) / 400f : 1f;
         p.setTypeface(BOLD); p.setTextSize(11.5f * fs);
         float w = Math.min(320, p.measureText(toastText) + 28);
         boolean two = p.measureText(toastText) + 28 > 320;
-        float h = two ? 46 : 32, y = (settings ? H - 70 : navTop() - h - 8) + (1 - ease(Math.min(1, age / 200f))) * 10;
+        float h = two ? 46 : 32, y = (settings && panes == 1 ? H - 70 : navTop() - STRIP_H - h - 14) + (1 - ease(Math.min(1, age / 200f))) * 10;
         rr(180 - w / 2, y, w, h, 14, Theme.alpha(th.dark ? th.ink : 0xff16213A, 0.95f * a));
         int fg = th.dark ? th.bg : 0xffFFFFFF;
         if (two) paragraphCentered(toastText, 180, y + 19, w - 20, 11.5f, Theme.alpha(fg, a), 14, 2);
@@ -1026,9 +1267,8 @@ final class GameView extends View {
     private void closeOverlay() { overlay = OV_NONE; }
 
     private void claimOffline() {
-        e.money += offAmount; offAmount = 0;
-        if (e.money > e.maxMoney) e.maxMoney = e.money;
-        Store.save(prefs, e);
+        e.claimOffline(offAmount); offAmount = 0;
+        act.changed();
         overlay = OV_NONE;
         checkDaily();
     }
@@ -1039,41 +1279,45 @@ final class GameView extends View {
         double amount = day == 0 ? 0 : e.dailyAmount(day);
         int relic = e.claimDaily(today, rnd);
         if (relic == -2) { closeOverlay(); return; }
-        Store.save(prefs, e);
+        act.changed();
         closeOverlay();
-        String msg = "Подарок дня: +" + fmt(amount);
-        if (day == 7) msg += relic >= 0 ? " и реликвия «" + Content.RELIC_NAMES[relic] + "»" : " и 5 очков престижа";
+        String msg = L.f("Подарок дня: +%s", fmt(amount));
+        if (day == 7) msg += relic >= 0 ? L.f(" и реликвия «%s»", L.t(Content.RELIC_NAMES[relic])) : L.t(" и 5 очков престижа");
         toast(msg);
         act.sfx(S_REWARD);
     }
 
     private void drawOverlay() {
         float t = Math.min(1, (now - overlayT0) / 280f), k = 0.92f + 0.08f * ease(t);
-        rr(0, 0, W, H, 0, Theme.alpha(th.scrim, ease(t)));
-        Runnable dismiss = overlay == OV_DAILY ? () -> { dailyDismissedDay = todayNumber(); closeOverlay(); } : overlay == OV_PRESTIGE ? this::closeOverlay : () -> { };
-        hit(0, 0, W, H, dismiss);
+        if (!animOn) k = 1;
+        rr(-ox - padL / scale - 2, -padT / scale - 2, WT + (padL + padR) / scale + 4, H + (padT + padB) / scale + 4, 0, Theme.alpha(th.scrim, animOn ? ease(t) : 1));
+        Runnable dismiss = overlay == OV_DAILY ? () -> { dailyDismissedDay = todayNumber(); closeOverlay(); } : overlay == OV_PRESTIGE || overlay == OV_GUEST ? this::closeOverlay : () -> { };
+        hit(-ox, 0, WT, H, dismiss);
         if (overlay == OV_PRESTIGE) { drawCelebrate(t); return; }
-        float sh = overlay == OV_OFFLINE ? 330 : 364, sx = 22, sw = W - 44, sy = Math.max(30, (H - sh) / 2 - 20);
+        float sh = overlay == OV_OFFLINE ? 330 : overlay == OV_GUEST ? 330 : overlay == OV_HELLO ? 392 : 364, sx = 22, sw = W - 44, sy = Math.max(30, (H - sh) / 2 - 20);
         cv.save(); cv.translate(180, sy + sh / 2); cv.scale(k, k); cv.translate(-180, -(sy + sh / 2));
         card(sx, sy, sw, sh, 24);
         hit(sx, sy, sw, sh, () -> { });
-        if (overlay == OV_OFFLINE) drawOffline(sx, sy, sw, sh); else drawDaily(sx, sy, sw, sh);
+        if (overlay == OV_OFFLINE) drawOffline(sx, sy, sw, sh);
+        else if (overlay == OV_GUEST) drawGuest(sx, sy, sw, sh);
+        else if (overlay == OV_HELLO) drawHello(sx, sy, sw, sh);
+        else drawDaily(sx, sy, sw, sh);
         cv.restore();
     }
 
     private void drawOffline(float x, float y, float w, float h) {
         text("С возвращением", x + 18, y + 40, 21, th.ink, true, Paint.Align.LEFT, w - 36);
-        paragraph("Вас не было " + fmtTime(offSeconds) + ". Пока вас не было, накопилось:", x + 18, y + 64, w - 36, 12, th.muted, 16, 2);
-        float c = ease((now - overlayT0 - 250) / 1300f);
+        paragraph(L.f("Вас не было %s. За это время накопилось:", fmtTime(offSeconds)), x + 18, y + 64, w - 36, 12, th.muted, 16, 2);
+        float c = animOn ? ease((now - overlayT0 - 250) / 1300f) : 1;
         text("+" + fmt(offAmount * c), x + 18, y + 126, 32, th.accent, true, Paint.Align.LEFT, w - 36);
         int bonus = e.offlineBonusPercent();
-        text("Доход " + fmt(e.income()) + " /с" + (bonus > 0 ? " · бонус отсутствия +" + bonus + "%" : " · половина обычного"), x + 18, y + 146, 10.5f, th.muted, false, Paint.Align.LEFT, w - 36);
+        text(L.f("Доход %s /с", fmt(e.income())) + (bonus > 0 ? L.f(" · бонус отсутствия +%s%", bonus) : L.t(" · половина обычного")), x + 18, y + 146, 10.5f, th.muted, false, Paint.Align.LEFT, w - 36);
         float by = y + 172;
         text("Накоплено", x + 18, by, 10.5f, th.muted, false, Paint.Align.LEFT, 100);
-        text(fmtTime(offSeconds) + " из " + (e.offlineMax() / 3600) + " ч", x + w - 18, by, 10.5f, th.muted, false, Paint.Align.RIGHT, 140);
+        text(L.f("%s из %s ч", fmtTime(offSeconds), e.offlineMax() / 3600), x + w - 18, by, 10.5f, th.muted, false, Paint.Align.RIGHT, 140);
         rr(x + 18, by + 8, w - 36, 8, 4, th.track);
         rr(x + 18, by + 8, (w - 36) * (float) (offSeconds / e.offlineMax()) * c, 8, 4, th.accent);
-        paragraph("Копится не дольше " + (e.offlineMax() / 3600) + " ч, за это время набегает половина обычного дохода. Бонус даёт магазин престижа.", x + 18, y + 218, w - 36, 10.5f, th.muted, 14, 3);
+        paragraph(L.f("Копится не дольше %s ч, за это время набегает половина обычного дохода. Бонус дают магазин престижа, изумруды и питомец Соня.", e.offlineMax() / 3600), x + 18, y + 218, w - 36, 10.5f, th.muted, 14, 3);
         button(x + 18, y + h - 66, w - 36, 48, "Забрать", 0, S_REWARD, this::claimOffline);
     }
 
@@ -1081,7 +1325,7 @@ final class GameView extends View {
         long today = todayNumber();
         int day = e.dailyDay(today), streak = e.streakNow(today);
         text("Ежедневный подарок", x + 18, y + 40, 21, th.ink, true, Paint.Align.LEFT, w - 36);
-        text("Серия: " + streak + " дн. Сегодня — " + day + "-й день.", x + 18, y + 62, 12, th.muted, false, Paint.Align.LEFT, w - 36);
+        text(L.f("Серия: %s дн. Сегодня день %s.", streak, day), x + 18, y + 62, 12, th.muted, false, Paint.Align.LEFT, w - 36);
         float gx = x + 18, gw = (w - 36 - 3 * 8) / 4f, gy = y + 80, gh = 70;
         for (int d = 1; d <= 7; d++) {
             int row = d <= 4 ? 0 : 1, col = d <= 4 ? d - 1 : d - 5;
@@ -1089,7 +1333,7 @@ final class GameView extends View {
             boolean done = d <= streak, cur = d == day;
             rr(tx, ty, tw, gh, 12, done ? th.soft : th.tile);
             if (cur) ring(tx, ty, tw, gh, 12, 2f, th.accent);
-            text(cur ? "Сегодня" : "День " + d, tx + tw / 2, ty + 16, 10, th.muted, true, Paint.Align.CENTER, tw - 6);
+            text(cur ? "Сегодня" : L.f("День %s", d), tx + tw / 2, ty + 16, 10, th.muted, true, Paint.Align.CENTER, tw - 6);
             float ix = tx + tw / 2, iy = ty + 36;
             if (done) drawCheck(ix, iy, th.accent);
             else if (d == 7) gem(ix, iy, 9, 2, true);
@@ -1098,13 +1342,130 @@ final class GameView extends View {
             text(Content.DAILY_LABEL[d - 1], tx + tw / 2, ty + 60, 11, th.ink, true, Paint.Align.CENTER, tw - 6);
         }
         paragraph("Пропустите день, и серия начнётся заново. На 7-й день выпадает реликвия.", x + 18, gy + 2 * gh + 30, w - 36, 10.5f, th.muted, 14, 2);
-        button(x + 18, y + h - 66, w - 36, 48, "Забрать +" + fmt(e.dailyAmount(Math.max(1, day))), 0, -1, this::claimDaily);
+        button(x + 18, y + h - 66, w - 36, 48, L.f("Забрать +%s", fmt(e.dailyAmount(Math.max(1, day)))), 0, -1, this::claimDaily);
+    }
+
+    private void drawGuest(float x, float y, float w, float h) {
+        int g = e.guest;
+        if (g < 0) { closeOverlay(); return; }
+        drawBallAt(x + w / 2, y + 44, 26, GUEST_SKIN[g]);
+        text(Content.GUEST_NAMES[g], x + w / 2, y + 96, 19, th.ink, true, Paint.Align.CENTER, w - 36);
+        paragraphCentered(Content.GUEST_TEXT[g], x + w / 2, y + 116, w - 40, 11.5f, th.muted, 15, 3);
+        float by = y + 164;
+        for (int v = 0; v < 2; v++) {
+            final int vv = v;
+            boolean can = e.guestCan(v);
+            float bh = 58, yy = by + v * (bh + 8);
+            rr(x + 16, yy, w - 32, bh, 14, can ? (v == 0 ? th.accent : th.soft) : th.offBg);
+            int fg = can ? (v == 0 ? th.onAccent : th.softText) : th.offText;
+            text(Content.GUEST_BTN[g][v], x + w / 2, yy + 23, 14, fg, true, Paint.Align.CENTER, w - 50);
+            String eff = L.t(Content.GUEST_EFFECT[g][v]);
+            if (g == 5 && v == 0 && !can) eff = e.allRelics() ? L.t("Все реликвии уже собраны") : L.f("Нужно 6 самоцветов, у вас %s", e.gemsTotal());
+            text(eff, x + w / 2, yy + 41, 10.5f, fg, false, Paint.Align.CENTER, w - 44);
+            if (can) hit(x + 16, yy, w - 32, bh, -1, () -> answer(vv));
+        }
+        text("Гость подождёт, если вы ещё не решили", x + w / 2, y + h - 14, 10, th.muted, false, Paint.Align.CENTER, w - 36);
+    }
+
+    private void answer(int v) {
+        int g = e.guest, res = e.answerGuest(v, rnd);
+        knownGuest = -1;
+        closeOverlay();
+        act.sfx(S_REWARD); act.changed(); bumpT = now;
+        if (g == 5 && v == 0) toast(L.f("Найдена реликвия «%s»", res >= 0 ? L.t(Content.RELIC_NAMES[res]) : "?"));
+        else if (g == 2 && v == 1) toast(L.f("Получен самоцвет: %s", L.t(Content.GEM_NAMES[Math.max(0, res)])));
+        else toast(Content.GUEST_EFFECT[g][v]);
+    }
+
+    private void drawHello(float x, float y, float w, float h) {
+        drawBallAt(x + w / 2, y + 42, 22, 0);
+        text("Добро пожаловать в «Клик»", x + w / 2, y + 90, 18, th.ink, true, Paint.Align.CENTER, w - 32);
+        String[] head = {"Нажимать всё время не нужно", "Отметки удваивают доход", "Решения важнее скорости"};
+        String[] body = {"Способности играют сами. Ваше дело — выбирать, что улучшить.", "Черточки на полоске способности: на каждой её доход растёт вдвое.", "Перки, школы, миры и гости предлагают выбор. Подсказка внизу покажет ближайшую цель."};
+        float yy = y + 112;
+        for (int k = 0; k < 3; k++) {
+            shape(k + 1, x + 30, yy + 18, 9, th.accent, 2f);
+            text(head[k], x + 52, yy + 10, 12.5f, th.ink, true, Paint.Align.LEFT, w - 68);
+            paragraph(body[k], x + 52, yy + 26, w - 68, 10.5f, th.muted, 13.5f, 3);
+            yy += 70;
+        }
+        button(x + 18, y + h - 62, w - 36, 46, "Играть", 0, S_REWARD, () -> { closeOverlay(); checkDaily(); });
+    }
+
+    // ---------------------------------------------------------------- итоги: числа, график дохода, забеги
+    private void drawStats() {
+        title("Итоги");
+        text(L.f("Время в игре: %s", fmtTime(e.playSeconds)), W - 12, 112, 11, th.muted, false, Paint.Align.RIGHT, 200);
+        beginScroll(LIST_TOP - 4, listBottom());
+        float y = LIST_TOP, tw = (344 - 8) / 2f;
+        String[] nm = {"Заработано за всё время", "Рекорд дохода", "Куплено уровней", "Принято гостей", "Престижей", "Способностей на 500 ур."};
+        String[] vl = {fmt(e.history.totalEarned), L.f("%s /с", fmt(e.history.maxIncome)), fmt(e.bought), String.valueOf(e.guestsMet), String.valueOf(e.prestige), L.f("%s из %s", e.maxedCount(), Economy.COUNT)};
+        for (int k = 0; k < 6; k++) {
+            float x = 8 + (k % 2) * (tw + 8), yy = y + (k / 2) * 54;
+            card(x, yy, tw, 48, 12);
+            text(vl[k], x + 12, yy + 23, 16, th.ink, true, Paint.Align.LEFT, tw - 24);
+            text(nm[k], x + 12, yy + 38, 9.5f, th.muted, false, Paint.Align.LEFT, tw - 24);
+        }
+        y += 3 * 54;
+        drawChart(8, y, 344, 210);
+        y += 218;
+        History hs = e.history;
+        float rows = hs.runs + 1, mx = (float) Math.max(60, e.playSeconds - hs.runStart);
+        for (int k = 0; k < hs.runs; k++) mx = Math.max(mx, hs.run[k]);
+        card(8, y, 344, 34 + rows * 22, 14);
+        text("Забеги: сколько игры до престижа", 20, y + 21, 12, th.ink, true, Paint.Align.LEFT, 300);
+        float ry = y + 34;
+        for (int k = hs.runs; k >= 0; k--) {
+            boolean cur = k == hs.runs;
+            double sec = cur ? e.playSeconds - hs.runStart : hs.run[k];
+            text(L.f("Забег %s", e.prestige - hs.runs + k + 1), 20, ry + 11, 10.5f, th.ink, cur, Paint.Align.LEFT, 70);
+            rr(92, ry + 3, 160, 9, 4, th.track);
+            rr(92, ry + 3, Math.max(4, 160 * (float) (sec / mx)), 9, 4, cur ? Theme.alpha(th.accent, 0.45f) : th.accent);
+            text(cur ? L.f("идёт %s", fmtTime(sec)) : fmtTime(sec), 342, ry + 11, 10.5f, th.muted, false, Paint.Align.RIGHT, 84);
+            ry += 22;
+        }
+        endScroll(ry + 4);
+    }
+
+    /** Доход по времени игры. Шкала логарифмическая: каждый шаг сетки — во много раз больше. Палец на графике показывает значение. */
+    private void drawChart(float x, float y, float w, float h) {
+        History hs = e.history;
+        card(x, y, w, h, 14);
+        text("Доход в секунду", x + 12, y + 21, 12, th.ink, true, Paint.Align.LEFT, 170);
+        float px = x + 58, py = y + 34, pw = w - 72, ph = h - 58;
+        if (hs.n < 3) { text("График появится через минуту игры", x + w / 2, y + h / 2 + 6, 11, th.muted, false, Paint.Align.CENTER, w - 40); return; }
+        float t1 = Math.max(60, hs.at[hs.n - 1]), t0 = Math.min(hs.at[0], t1 - 60), top = 1;
+        for (int i = 0; i < hs.n; i++) top = Math.max(top, hs.val[i]);
+        int step = Math.max(1, (int) Math.ceil(top / 4)), max = step * (int) Math.ceil(top / step);
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(0.8f); p.setColor(th.border);
+        for (int g = 0; g <= max; g += step) cv.drawLine(px, py + ph - ph * g / max, px + pw, py + ph - ph * g / max, p);
+        for (int g = 0; g <= max; g += step) text(fmt(Math.pow(10, g)), px - 6, py + ph - ph * g / max + 3.5f, 9, th.muted, false, Paint.Align.RIGHT, 48);
+        text(fmtTime(t0), px, y + h - 9, 9, th.muted, false, Paint.Align.LEFT, 90);
+        text(fmtTime(t1), px + pw, y + h - 9, 9, th.muted, false, Paint.Align.RIGHT, 90);
+        cv.save(); cv.clipRect(px - 2, py - 3, px + pw + 4, py + ph + 2);
+        path.reset();
+        for (int i = 0; i < hs.n; i++) {
+            float xx = px + pw * (hs.at[i] - t0) / (t1 - t0), yy = py + ph - ph * hs.val[i] / max;
+            if (i == 0) path.moveTo(xx, yy); else path.lineTo(xx, yy);
+        }
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2f); p.setStrokeJoin(Paint.Join.ROUND); p.setStrokeCap(Paint.Cap.ROUND); p.setColor(th.accent);
+        cv.drawPath(path, p);
+        cv.restore();
+        p.setStyle(Paint.Style.FILL);
+        chX = px + ox - 8; chW = pw + 16; chY = py - (scrolling ? scrolls[pane] : 0); chH = ph;
+        if (chTouch < 0) return;
+        int best = 0; float bd = 1e9f;
+        for (int i = 0; i < hs.n; i++) { float d = Math.abs(px + ox + pw * (hs.at[i] - t0) / (t1 - t0) - chTouch); if (d < bd) { bd = d; best = i; } }
+        float cx = px + pw * (hs.at[best] - t0) / (t1 - t0), cy = py + ph - ph * hs.val[best] / max;
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1f); p.setColor(th.muted); cv.drawLine(cx, py, cx, py + ph, p);
+        p.setStyle(Paint.Style.FILL); p.setColor(th.card); cv.drawCircle(cx, cy, 6, p); p.setColor(th.accent); cv.drawCircle(cx, cy, 4, p);
+        text(L.f("%s: %s /с", fmtTime(hs.at[best]), fmt(Math.pow(10, hs.val[best]))), x + w - 12, y + 21, 11, th.ink, true, Paint.Align.RIGHT, 160);
     }
 
     private void drawCelebrate(float t) {
-        rr(0, 0, W, H, 0, Theme.alpha(0xff050A18, 0.88f * ease(t)));
+        rr(-ox - padL / scale - 2, -padT / scale - 2, WT + (padL + padR) / scale + 4, H + (padT + padB) / scale + 4, 0, Theme.alpha(0xff050A18, 0.88f * ease(t)));
         float cx = 180, cy = H * 0.32f;
-        float rot = (now - overlayT0) / 4000f;
+        float rot = animOn ? (now - overlayT0) / 4000f : 0;
         for (int i = 0; i < 16; i++) {
             double a = 2 * Math.PI * i / 16 + rot;
             float r0 = 50, r1 = 92 + (i % 2 == 0 ? 36 : 0);
@@ -1129,13 +1490,14 @@ final class GameView extends View {
     }
 
     private void drawSettings() {
+        float st = panes == 1 ? 54 : LIST_TOP + 2, sy0 = st - 54;
         p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2.2f); p.setColor(th.ink); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND);
-        path.reset(); path.moveTo(32, 20); path.lineTo(24, 30); path.lineTo(32, 40); cv.drawPath(path, p);
+        path.reset(); path.moveTo(32, sy0 + 20); path.lineTo(24, sy0 + 30); path.lineTo(32, sy0 + 40); cv.drawPath(path, p);
         p.setStyle(Paint.Style.FILL);
-        text("Настройки", 48, 37, 19, th.ink, true, Paint.Align.LEFT, 250);
-        hit(4, 6, 80, 48, S_TAP, () -> { settings = false; scrollY = 0; });
-        beginScroll(54, H);
-        float y = 60;
+        text("Настройки", 48, sy0 + 37, 19, th.ink, true, Paint.Align.LEFT, 250);
+        hit(4, st - 48, 80, 48, S_TAP, () -> { settings = false; resetScroll(); });
+        beginScroll(st, H);
+        float y = st + 6;
 
         // тема
         section(y, 126, "Тема");
@@ -1169,13 +1531,24 @@ final class GameView extends View {
         section(y, 110, "Размер шрифта");
         int sel = fs < 0.95f ? 0 : fs > 1.05f ? 2 : 1;
         segmented(24, y + 36, 312, 36, new String[]{"Мелкий", "Обычный", "Крупный"}, sel, i -> act.setFontScale(i == 0 ? 0.9f : i == 2 ? 1.12f : 1f));
-        text("Пример: 12 345 · +678 /с", 26, y + 96, 12, th.muted, false, Paint.Align.LEFT, 300);
+        text(L.f("Пример: %s · +%s /с", fmt(12345), fmt(6.78e9)), 26, y + 96, 12, th.muted, false, Paint.Align.LEFT, 300);
         y += 118;
+
+        // язык, числа, анимации
+        section(y, 168, "Вид и числа");
+        text("Язык", 26, y + 53, 12.5f, th.ink, true, Paint.Align.LEFT, 90);
+        segmented(130, y + 34, 206, 30, new String[]{"Авто", "Русский", "English"}, act.languagePref(), i -> act.setLanguage(i));
+        text("Большие числа", 26, y + 93, 12.5f, th.ink, true, Paint.Align.LEFT, 100);
+        segmented(130, y + 74, 206, 30, new String[]{L.en ? "1.23T" : "1,23 трлн", L.en ? "1.23e12" : "1,23e12"}, Fmt.scientific ? 1 : 0, i -> act.setScientific(i == 1));
+        text("Анимации", 26, y + 129, 12.5f, th.ink, true, Paint.Align.LEFT, 200);
+        text(animOn ? "Плавные" : "Экономный режим: батарея держится дольше", 26, y + 145, 10, th.muted, false, Paint.Align.LEFT, 250);
+        toggle(336 - 44, y + 118, animOn, () -> act.setAnimations(!animOn));
+        y += 176;
 
         // туман неизвестности
         section(y, 78, "Туман неизвестности");
         text(e.fog() ? "Вкладки и способности открываются по мере игры" : "Всё открыто с самого начала", 26, y + 56, 10.5f, th.muted, false, Paint.Align.LEFT, 250);
-        toggle(336 - 44, y + 36, e.fog(), () -> { e.flags ^= Economy.FLAG_NOFOG; Store.save(prefs, e); });
+        toggle(336 - 44, y + 36, e.fog(), () -> { e.flags ^= Economy.FLAG_NOFOG; act.changed(); });
         y += 86;
 
         // звук
@@ -1183,11 +1556,11 @@ final class GameView extends View {
         text("Звуки игры", 26, y + 51, 12.5f, th.ink, true, Paint.Align.LEFT, 200);
         toggle(336 - 44, y + 36, soundOn, () -> act.setSoundOn(!soundOn));
         text("Громкость", 26, y + 86, 11.5f, th.muted, false, Paint.Align.LEFT, 80);
-        sliderX = 100; sliderW = 190; sliderY = y + 82 - (scrolling ? scrollY : 0); sliderOn = true;
+        final float slx = 100; sliderX = slx + ox; sliderW = 190; sliderY = y + 82 - (scrolling ? scrolls[pane] : 0); sliderOn = true;
         float sy = y + 82;
-        rr(sliderX, sy - 2, sliderW, 4, 2, th.track);
-        rr(sliderX, sy - 2, sliderW * volume / 100f, 4, 2, soundOn ? th.accent : th.muted);
-        p.setStyle(Paint.Style.FILL); p.setColor(soundOn ? th.accent : th.muted); cv.drawCircle(sliderX + sliderW * volume / 100f, sy, 8, p);
+        rr(slx, sy - 2, sliderW, 4, 2, th.track);
+        rr(slx, sy - 2, sliderW * volume / 100f, 4, 2, soundOn ? th.accent : th.muted);
+        p.setStyle(Paint.Style.FILL); p.setColor(soundOn ? th.accent : th.muted); cv.drawCircle(slx + sliderW * volume / 100f, sy, 8, p);
         text(volume + "%", 336, sy + 4, 11, th.muted, true, Paint.Align.RIGHT, 40);
         if (hasVibration) {
             text("Вибрация", 26, y + 127, 12.5f, th.ink, true, Paint.Align.LEFT, 200);
@@ -1195,7 +1568,19 @@ final class GameView extends View {
         }
         y += hasVibration ? 156 : 116;
 
+        // сохранение
+        section(y, 178, "Сохранение");
+        paragraph("Прогресс хранится на телефоне и сохраняется сам. Перенести его на другое устройство можно файлом или кодом.", 26, y + 41, 308, 10.5f, th.muted, 13.5f, 3);
+        button(24, y + 82, 150, 38, "Сохранить в файл", 0, S_TAP, () -> act.exportFile());
+        button(186, y + 82, 150, 38, "Открыть файл", 1, S_TAP, () -> act.importFile());
+        float bw3 = (312 - 16) / 3f;
+        button(24, y + 128, bw3, 38, "Копировать код", 1, S_TAP, () -> act.copyCode());
+        button(24 + bw3 + 8, y + 128, bw3, 38, "Вставить код", 1, S_TAP, () -> act.pasteCode());
+        button(24 + 2 * (bw3 + 8), y + 128, bw3, 38, "Вернуть копию", 1, S_TAP, () -> act.restoreBackup());
+        y += 186;
+
         // аккаунт
+        if (act.hasCloud()) {
         section(y, 122, "Аккаунт и облако");
         if (!act.signedIn()) {
             paragraph("Войдите, чтобы прогресс хранился в облаке. Аккаунт тот же, что на сайтах.", 26, y + 42, 308, 11, th.muted, 14, 3);
@@ -1214,7 +1599,7 @@ final class GameView extends View {
         // обновления
         float uh = updateAvailable ? 136 : 96;
         section(y, uh, "Обновления");
-        text("Установлена версия " + act.versionName(), 26, y + 42, 12, th.muted, false, Paint.Align.LEFT, 308);
+        text(L.f("Установлена версия %s", act.versionName()), 26, y + 42, 12, th.muted, false, Paint.Align.LEFT, 308);
         if (updateAvailable) {
             paragraph(updateText, 26, y + 58, 308, 11, th.ink, 14, 2);
             button(24, y + uh - 46, 150, 36, "Скачать", 0, S_TAP, () -> act.openUpdate());
@@ -1223,7 +1608,10 @@ final class GameView extends View {
             button(24, y + 52, 312, 34, "Проверить обновления", 1, S_TAP, () -> act.checkUpdate(true));
         }
         y += uh + 10;
-        text("Звуки: Kenney.nl, лицензия CC0", 180, y + 10, 9.5f, th.muted, false, Paint.Align.CENTER, 300);
+        }
+        button(24, y, 312, 36, "Как играть", 1, S_OPEN, () -> { settings = false; openOverlay(OV_HELLO); });
+        y += 44;
+        text(L.f("Клик %s · звуки Kenney.nl, лицензия CC0", act.versionName()), 180, y + 10, 9.5f, th.muted, false, Paint.Align.CENTER, 300);
         y += 24;
         endScroll(y);
     }

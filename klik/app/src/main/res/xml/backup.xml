@@ -1,0 +1,2 @@
+<!-- В системную копию попадает только прогресс. Настройки с ключом входа в аккаунт не копируются. -->
+<full-backup-content><include domain="file" path="klik.sav"/></full-backup-content>

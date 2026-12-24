@@ -1,0 +1,4 @@
+<data-extraction-rules>
+    <cloud-backup><include domain="file" path="klik.sav"/></cloud-backup>
+    <device-transfer><include domain="file" path="klik.sav"/></device-transfer>
+</data-extraction-rules>
