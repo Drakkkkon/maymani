@@ -107,7 +107,7 @@
       const title = text(tag(b, 'title')) || 'Новая запись';
       // тот же идентификатор, что и на странице: guid или id, затем ссылка, затем заголовок
       const id = decode(tag(b, 'guid').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1') || tag(b, 'id')).trim() || link || title;
-      return {id, title, link, text: text(tag(b, 'description') || tag(b, 'summary') || tag(b, 'content')).slice(0, 2000)};
+      return {id, title, link, date: text(tag(b, 'pubDate') || tag(b, 'published') || tag(b, 'updated') || tag(b, 'dc:date')), text: text(tag(b, 'description') || tag(b, 'summary') || tag(b, 'content')).slice(0, 2000)};
     });
   }
 

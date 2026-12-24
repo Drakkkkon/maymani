@@ -1,0 +1,66 @@
+name: Мое_лента для Windows
+# Собирает MoeLenta.exe и установщик, затем проверяет их на настоящей Windows. Ничего не публикует: готовые файлы лежат в артефактах запуска.
+on:
+  push:
+    branches: [lenta-2.0]
+    paths: ['rss/**', 'tools/lenta/**', '.github/workflows/lenta-windows.yml']
+  workflow_dispatch:
+    inputs: {soak: {description: 'Длительная проверка, минут', default: '0'}}
+permissions:
+  contents: read
+concurrency: {group: 'lenta-${{ github.ref }}-${{ github.event_name }}', cancel-in-progress: true}
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: "rss\ntools/lenta"}
+      - shell: pwsh
+        run: |
+          rss/windows/build.ps1
+          if (!(Get-Command iscc -ErrorAction SilentlyContinue) -and !(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --yes --no-progress | Out-Null }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q rss\windows\setup.iss; if ($LASTEXITCODE) { throw 'iscc' }
+          Get-ChildItem rss/windows/out | Format-Table Name, Length
+          Get-FileHash rss/windows/out/*.exe | Format-List
+      - uses: actions/upload-artifact@v4
+        with: {name: setup, path: rss/windows/out/*.exe}
+  test:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env: {PYTHONUTF8: '1'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: "rss\ntools/lenta"}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - uses: actions/download-artifact@v4
+        with: {name: setup, path: setup}
+      - shell: pwsh
+        run: |
+          mkdir pw | Out-Null; cd pw; '{}' | Set-Content package.json; npm i --silent playwright-core@1.66; cd ..
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8; $env:PW = "$pwd\pw\package.json"
+          copy rss\windows\app.config setup\MoeLenta.exe.config
+          node tools/lenta/win_test.mjs "$pwd\setup\MoeLenta.exe" "$pwd\res"; $a = $LASTEXITCODE
+          $s = (Get-ChildItem setup/Moe_lenta_Setup_*.exe).FullName; & tools/lenta/setup_test.ps1 $s; $b = $LASTEXITCODE
+          if ($a -or $b) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: results, path: res}
+  soak:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.soak != '0'
+    runs-on: windows-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: "rss\ntools/lenta"}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - uses: actions/download-artifact@v4
+        with: {name: setup, path: setup}
+      - shell: pwsh
+        run: |
+          mkdir pw | Out-Null; cd pw; '{}' | Set-Content package.json; npm i --silent playwright-core@1.66; cd ..
+          $env:PW = "$pwd\pw\package.json"; [Console]::OutputEncoding = [Text.Encoding]::UTF8; copy rss\windows\app.config setup\MoeLenta.exe.config
+          node tools/lenta/win_test.mjs "$pwd\setup\MoeLenta.exe" "$pwd\res" soak ${{ inputs.soak }}

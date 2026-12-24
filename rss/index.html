@@ -5,27 +5,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Мое_лента</title>
 <meta name="theme-color" content="#e8641b">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://*.firebaseio.com https://*.firebasedatabase.app; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; media-src https:; connect-src 'self' https: wss://*.firebaseio.com wss://*.firebasedatabase.app; frame-src https://*.firebaseapp.com https://*.firebaseio.com; base-uri 'none'; object-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com https://*.firebaseio.com https://*.firebasedatabase.app; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src https:; connect-src 'self' https: wss://*.firebaseio.com wss://*.firebasedatabase.app; frame-src https://*.firebaseapp.com https://*.firebaseio.com; base-uri 'none'; object-src 'none'; form-action 'none'">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <h1>Мое_лента</h1>
-  <input id="search" type="search" placeholder="Поиск" aria-label="Поиск по записям">
-  <button id="refresh" title="Обновить" aria-label="Обновить">↻</button>
+<header id="top">
+  <button id="menu" class="ib" aria-label="Разделы" title="Разделы"></button>
+  <h1><img src="icon.svg" alt="" width="22" height="22">Мое_лента</h1>
+  <label id="searchbox"><span id="sicon"></span><input id="search" type="search" placeholder="Поиск по всем статьям" aria-label="Поиск по всем статьям"></label>
+  <span id="views" role="group" aria-label="Вид ленты"></span>
+  <button id="refresh" class="ib" title="Обновить все ленты (R)" aria-label="Обновить"></button>
+  <button id="gear" class="ib" data-page="settings" title="Настройки" aria-label="Настройки"></button>
+  <i id="bar" hidden></i>
 </header>
-<nav id="nav">
-  <button data-page="feed">📰<span>Лента</span></button>
-  <button data-page="subs">➕<span>Подписки</span></button>
-  <button data-page="games">🎮<span>Игры</span></button>
-  <button data-page="sites">🗂️<span>Мое_Сайты</span></button>
-  <button data-page="mine">📡<span>Своя RSS</span></button>
-  <button data-page="settings">⚙️<span>Настройки</span></button>
-</nav>
-<main id="main"></main>
-<div id="reader" hidden></div>
+<nav id="side" aria-label="Разделы и подписки"></nav>
+<div id="shade" hidden></div>
+<main id="main" tabindex="-1"></main>
+<i id="split" aria-hidden="true"></i>
+<section id="reader" aria-label="Чтение" hidden></section>
+<nav id="nav" aria-label="Страницы"></nav>
 <div id="player" hidden>
   <div id="ptitle"></div>
   <audio id="audio" controls preload="none"></audio>
@@ -34,14 +34,22 @@
 </div>
 <div id="tts" hidden>
   <div id="ttitle"></div>
-  <button id="tnext">⏭ Следующая</button>
+  <button id="tnext">Следующая</button>
   <select id="trate" aria-label="Скорость озвучки"><option value="0.8">0.8×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select>
-  <button id="tstop">⏹ Стоп</button>
+  <button id="tstop">Стоп</button>
 </div>
+<div id="pop" role="menu" hidden></div>
+<dialog id="dlg"></dialog>
 <div id="toast" role="status" hidden></div>
+<script src="icons.js"></script>
 <script src="mm-account.js"></script>
 <script src="feedlite.js"></script>
+<script src="rules.js"></script>
+<script src="win.js"></script>
+<script src="core.js"></script>
+<script src="catalog.js"></script>
 <script src="app.js"></script>
+<script src="pages.js"></script>
 <script src="android.js"></script>
 <script src="notify.js"></script>
 <script src="extra.js"></script>
@@ -49,5 +57,10 @@
 <script src="media.js"></script>
 <script src="readability.js"></script>
 <script src="more.js"></script>
+<script src="reader.js"></script>
+<script src="sync.js"></script>
+<script src="ai.js"></script>
+<script src="paper.js"></script>
+<script src="start.js"></script>
 </body>
 </html>

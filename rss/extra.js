@@ -1,5 +1,5 @@
 'use strict';
-/* Поиск источников, страница «Мое_Сайты» и общий аккаунт (с 1.1.0). */
+/* Поиск источников и страница «Мое_Сайты» (с 1.1.0). */
 const HUB_URL = 'https://drakkkkon.github.io/maymani/';
 const HUB_FEED = 'hub:sites';
 const REPOS = ['maymani','my-money','ilife','geometriya-polki','topsecret','Moe_korovy','Moe_nakleyki','My-memes','MiniRSS'];
@@ -65,12 +65,12 @@ async function findSources(q, kind) {
 }
 function searchBlock() {
   const yt = found.q ? `<a href="https://www.youtube.com/results?search_query=${encodeURIComponent(found.q)}" target="_blank" rel="noopener">Искать на самом YouTube</a> и вставить ссылку на канал ниже.` : '';
-  return `<h2>Найти источник</h2><form id="find"><div class="row"><input id="fq" type="search" placeholder="Например: книги, технологии, история" value="${esc(found.q)}" required aria-label="Ключевое слово">
+  return `<h2>Найти источник</h2><form id="find" class="card"><div class="line"><input id="fq" class="grow" type="search" placeholder="Например: книги, технологии, история" value="${esc(found.q)}" required aria-label="Ключевое слово">
 <select id="fkind" aria-label="Где искать">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${k === found.kind ? 'selected' : ''}>${v}</option>`).join('')}</select><button class="main">Найти</button></div></form>` +
     (found.busy ? '<p class="meta">Ищу…</p>' : '') + (found.note ? `<p class="err">${esc(found.note)} ${yt}</p>` : '') +
-    found.list.map((r, n) => `<div class="card" data-r="${n}"><div class="meta">${r.kind}</div><b>${esc(r.title)}</b><div class="meta">${esc(String(r.info).slice(0, 160))}</div><div class="row acts">
-${feeds.some(f => f.url === r.url) ? '<button disabled>✓ Добавлено</button>' : '<button class="main" data-act="addfound">+ В ленту</button>'}
-${safeUrl(r.site) ? `<a class="btn" href="${esc(safeUrl(r.site))}" target="_blank" rel="noopener noreferrer">Посмотреть ↗</a>` : ''}</div></div>`).join('') +
+    found.list.map((r, n) => `<div class="card" data-r="${n}"><div class="meta">${r.kind}</div><b>${esc(r.title)}</b><div class="meta">${esc(String(r.info).slice(0, 160))}</div><div class="line">
+${feeds.some(f => f.url === r.url) ? '<button disabled>✓ Добавлено</button>' : '<button class="main" data-ex="addfound">+ В ленту</button>'}
+${safeUrl(r.site) ? `<a class="btn" href="${esc(safeUrl(r.site))}" target="_blank" rel="noopener noreferrer">Посмотреть</a>` : ''}</div></div>`).join('') +
     (!found.busy && found.q && !found.list.length ? `<p class="meta">Ничего не нашлось. ${yt}</p>` : '');
 }
 
@@ -78,6 +78,7 @@ ${safeUrl(r.site) ? `<a class="btn" href="${esc(safeUrl(r.site))}" target="_blan
 let hubPromise = null;
 function loadHub(force) {
   if (hubPromise && !force) return hubPromise;
+  if (window.Win) { hubPromise = Win.fetch(HUB_URL + 'js/data.js?t=' + Math.floor(Date.now() / 300000)).then(r => JSON.parse(r.text.slice(r.text.indexOf('{'), r.text.lastIndexOf('}') + 1))); hubPromise.catch(() => hubPromise = null); return hubPromise; }
   hubPromise = new Promise((ok, fail) => {
     const s = document.createElement('script');
     s.src = '../js/data.js?t=' + Math.floor(Date.now() / 300000);
@@ -100,19 +101,19 @@ let hubData = null, hubError = '', hubSeen = load('seen', null);
 function pageSites() {
   if (!hubData) {
     if (!hubError) loadHub().then(h => { hubData = h; if (page === 'sites') render(); }, e => { hubError = e.message; if (page === 'sites') render(); });
-    return '<h2>Мое_Сайты</h2>' + (hubError ? `<p class="err">${esc(hubError)}</p><button data-act="hubretry">Повторить</button>` : '<p class="meta">Загружаю версии…</p>');
+    return '<h2>Мое_Сайты</h2>' + (hubError ? `<p class="err">${esc(hubError)}</p><button data-ex="hubretry">Повторить</button>` : '<p class="meta">Загружаю версии…</p>');
   }
   const seen = hubSeen || {};
   const day = d => new Date(d + 'T12:00:00').toLocaleDateString('ru-RU', {day: 'numeric', month: 'long'});
   const log = v => '<ul>' + (v.items || []).map(t => `<li>${esc(t)}</li>`).join('') + '</ul>';
   const progs = [...hubData.programs].filter(p => p.versions.length).sort((a, b) => b.versions[0].date.localeCompare(a.versions[0].date));
-  let h = '<h2>Мое_Сайты</h2>' + (feeds.some(f => f.url === HUB_FEED) ? '<p class="meta">Новые версии приходят и в «Ленту», раздел «Мои сайты».</p>' : '<button data-act="followhub">Следить за обновлениями в «Ленте»</button>');
+  let h = '<h2>Мое_Сайты</h2>' + (feeds.some(f => f.url === HUB_FEED) ? '<p class="meta">Новые версии приходят и в «Ленту», раздел «Мои сайты».</p>' : '<button data-ex="followhub">Следить за обновлениями в «Ленте»</button>');
   h += progs.map(p => {
     const v = p.versions[0], fresh = hubSeen && seen[p.id] !== v.v;
     return `<div class="card"><b>${esc(p.name)}</b> ${fresh ? '<span class="badge">новое</span>' : ''}<div class="meta">Версия ${esc(v.v)} · ${day(v.date)}</div>
 <details><summary>Что нового</summary>${log(v)}</details>
 ${p.versions.length > 1 ? `<details><summary>Прежние версии (${p.versions.length - 1})</summary>${p.versions.slice(1, 11).map(o => `<b>${esc(o.v)}</b> <span class="meta">${day(o.date)}</span>${log(o)}`).join('')}</details>` : ''}
-<div class="row acts">${safeUrl(p.site) ? `<a class="btn" href="${esc(safeUrl(p.site))}" target="_blank" rel="noopener">Открыть сайт ↗</a>` : ''}<a class="btn" href="${esc(HUB_URL + p.page)}" target="_blank" rel="noopener">Все версии и скачивание ↗</a></div></div>`;
+<div class="line">${safeUrl(p.site) ? `<a class="btn" href="${esc(safeUrl(p.site))}" target="_blank" rel="noopener">Открыть сайт</a>` : ''}<a class="btn" href="${esc(HUB_URL + p.page)}" target="_blank" rel="noopener">Все версии и скачивание</a></div></div>`;
   }).join('');
   const link = (u, t) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a></li>`;
   h += '<h2>Ссылки</h2><div class="card"><b>Сайты</b><ul>' + link(HUB_URL, 'Мое_Сайты (все версии)') + progs.filter(p => safeUrl(p.site)).map(p => link(safeUrl(p.site), p.name)).join('') +
@@ -126,61 +127,16 @@ function followHub() {
   if (f) refresh([f]);
 }
 
-/* ---------- общий аккаунт ---------- */
-// Для каждой записи храним время изменения; удаление — отметка d. Побеждает более поздняя правка.
-// Токен Telegram, ID чата и свой посредник в облако не отправляются.
-const stable = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(x => [x, v[x]])) : v);
-function parts() {
-  const out = {};
-  for (const f of feeds) out['f:' + f.url] = {title: f.title || '', cat: f.cat};
-  for (const i of items) if (i.fav) out['v:' + i.feed + '|' + i.id] = {feed: i.feed, id: i.id, link: i.link, title: i.title, date: i.date, html: i.html.slice(0, 1500), img: i.img, audio: i.audio};
-  out.set = {theme: set.theme, words: set.words, every: set.every};
-  // новые настройки добавляем, только если их меняли: иначе значения по умолчанию затрут облачные
-  for (const [k, d] of Object.entries(EXTRA)) if (set[k] !== d) out.set[k] = set[k];
-  out.mine = mine;
-  return out;
-}
-const EXTRA = {stop: '', font: 1, dedup: true, swipe: true};
-const DEFAULTS = {set: stable({theme: 'auto', words: '', every: 30}), mine: stable({title: '', link: '', desc: '', entries: []})};
-function snapshot() {
-  const state = load('sync', {}), now = parts(), time = Date.now();
-  for (const [id, v] of Object.entries(now)) {
-    const old = state[id];
-    if (old && !old.d && (id[0] === 'v' || stable(old.v) === stable(v))) continue;
-    // нетронутые настройки нового устройства и стандартная подписка не должны затирать облачные
-    const untouched = !old && (DEFAULTS[id] === stable(v) || id === 'f:' + HUB_FEED || id === 'f:epic:free');
-    state[id] = {v, t: untouched ? 0 : time};
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-ex]'); if (!t) return;
+  if (t.dataset.ex === 'followhub') { followHub(); render(); }
+  if (t.dataset.ex === 'hubretry') { hubError = ''; render(); }
+  if (t.dataset.ex === 'addfound') {
+    const r = found.list[t.closest('[data-r]').dataset.r], f = addFeed(r.url, r.cat, r.title);
+    if (!f) return;
+    t.disabled = true; t.textContent = 'Добавляю…';
+    await loadFeed(f); save('feeds', feeds); recount();
+    toast(f.error ? 'Добавлено, но не загрузилось: ' + f.error : 'Добавлено в ленту');
+    if (page === 'subs') render();
   }
-  for (const id of Object.keys(state)) if (!(id in now) && !state[id].d) state[id] = {d: 1, t: time};
-  save('sync', state);
-  return state;
-}
-function merge(local, remote) {
-  const out = {...local};
-  for (const [id, r] of Object.entries(remote || {})) if (!out[id] || r.t > out[id].t) out[id] = r;
-  return out;
-}
-function applySnapshot(state) {
-  const live = Object.entries(state).filter(([, e]) => !e.d);
-  const subs = new Map(live.filter(([id]) => id.startsWith('f:')).map(([id, e]) => [id.slice(2), e.v]));
-  feeds = feeds.filter(f => subs.has(f.url));
-  for (const [url, v] of subs) {
-    if (!isSpecial(url) && !safeUrl(url)) continue;
-    const f = feeds.find(x => x.url === url), data = {title: String(v.title || ''), cat: CATS.includes(v.cat) ? v.cat : 'Другое'};
-    f ? Object.assign(f, data) : feeds.push({url, ...data});
-  }
-  const favs = new Map(live.filter(([id]) => id.startsWith('v:')).map(([id, e]) => [id.slice(2), e.v]));
-  for (const i of items) { const key = i.feed + '|' + i.id; i.fav = favs.has(key); favs.delete(key); }
-  for (const v of favs.values()) items.push({feed: String(v.feed), id: String(v.id), link: safeUrl(v.link), title: String(v.title), date: +v.date || 0, html: String(v.html || ''), img: safeUrl(v.img), audio: safeUrl(v.audio), fav: true, read: true});
-  items = items.filter(i => i.fav || subs.has(i.feed));
-  const s = state.set?.v;
-  if (s) Object.assign(set, {theme: String(s.theme), words: String(s.words), every: +s.every || 0, stop: String(s.stop || ''), font: +s.font || 1, dedup: s.dedup !== false, swipe: s.swipe !== false});
-  if (Array.isArray(state.mine?.v?.entries)) mine = state.mine.v;
-  save('sync', state); save('set', set); save('mine', mine); store(); theme(); applyFont(); render();
-  const waiting = feeds.filter(f => !f.loaded);
-  if (waiting.length) refresh(waiting);
-}
-if (window.MMAccount) {
-  MMAccount.setup({app: 'lenta', title: 'Мое_лента', toast, note: 'Токен Telegram и адрес посредника остаются только на этом устройстве.',
-    snapshot: {get: snapshot, merge, apply: async s => applySnapshot(s), key: stable}});
-}
+});

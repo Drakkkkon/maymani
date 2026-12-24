@@ -1,445 +1,346 @@
 'use strict';
-const VERSION = '1.5.0';
-const $ = s => document.querySelector(s);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const gnews = q => 'https://news.google.com/rss/search?q=' + encodeURIComponent(q) + '&hl=ru&gl=KZ&ceid=KZ:ru';
-const gh = r => 'https://api.github.com/repos/' + r + '/releases?per_page=20';
+/* Экран: боковая панель, список записей в трёх видах, события. */
+let page = 'feed', V = {type: 'smart', id: 'all'}, query = '';
+let rows = [], shown = [], ended = true, loadingMore = false, listRun = 0, cur = -1, C = {feeds: {}, today: {}};
+const wide = () => innerWidth >= 1000;
+const viewMode = () => { const v = set.view || (wide() ? 'three' : 'mag'); return v === 'three' && !wide() ? 'mag' : v; };
 
-const CATS = ['Новости','Блоги','YouTube','Подкасты','Программы','Комиксы','Скидки','Бизнес','Мои сайты','Игры','Другое'];
-const PRESETS = [
- ['Новости','Новости Казахстана',gnews('Казахстан')],['Новости','Новости Алматы',gnews('Алматы')],
- ['Новости','Tengrinews (с фото)','https://tengrinews.kz/news.rss'],['Новости','NUR.KZ (с фото)','https://www.nur.kz/rss/all.rss'],
- ['Новости','BBC — Русская служба','https://feeds.bbci.co.uk/russian/rss.xml'],['Новости','DW — Русский','https://rss.dw.com/rdf/rss-ru-top'],
- ['Блоги','Хабр — лучшее','https://habr.com/ru/rss/articles/top/daily/?fl=ru'],['Блоги','Hacker News','https://news.ycombinator.com/rss'],
- ['Подкасты','NASA: Houston We Have a Podcast','https://www.nasa.gov/feeds/podcasts/houston-we-have-a-podcast'],
- ['Программы','MiniRSS — релизы',gh('Drakkkkon/MiniRSS')],
- ['Комиксы','xkcd','https://xkcd.com/atom.xml'],
- ['Скидки','Скидки на книги (поиск)',gnews('скидки на книги Казахстан')],
- ['Бизнес','Книжные издательства (поиск)',gnews('книжное издательство')],['Бизнес','Книжные магазины Казахстана (поиск)',gnews('книжный магазин Казахстан')]
-];
+const SMART = [
+  ['all', 'Все новости', 'all'], ['today', 'Сегодня', 'today'], ['unread', 'Непрочитанное', 'unread'], ['important', 'Важное', 'important'],
+  ['top', 'Главное за сутки', 'top'], ['fav', 'Избранное', 'star'], ['later', 'Прочитать позже', 'later'], ['archive', 'Архив', 'archive']];
+const PAGES = [['paper', 'Моя газета', 'paper'], ['notes', 'Заметки', 'notes'], ['games', 'Игры', 'games'], ['sites', 'Мое_Сайты', 'sites'], ['mine', 'Своя RSS', 'mine'], ['subs', 'Подписки', 'subs'], ['stats', 'Статистика', 'stats']];
+const VIEWS = [['compact', 'Компактный список'], ['mag', 'Журнал с картинками'], ['three', 'Три панели']];
+const COLORS = {red: '#d13438', orange: '#e8641b', yellow: '#c19c00', green: '#107c10', teal: '#038387', blue: '#0f6cbd', violet: '#8764b8', gray: '#7a7574'};
 
-function load(k, d) { try { return JSON.parse(localStorage.getItem('ml_' + k)) ?? d; } catch { return d; } }
-function save(k, v) { if (['feeds','set','mine'].includes(k)) window.MMAccount?.changed(); try { localStorage.setItem('ml_' + k, JSON.stringify(v)); return true; } catch { toast('Память браузера заполнена'); return false; } }
-let feeds = load('feeds', []), items = load('items', []), mine = load('mine', {title:'',link:'',desc:'',entries:[]});
-let set = Object.assign({itad:'',theme:'auto',words:'',proxy:'',every:30,tgToken:'',tgChat:'',tgOn:false,stop:'',font:1,dedup:true,swipe:true}, load('set', {}));
-let page = 'feed', cat = 'Все', mode = 'all', query = '', limit = 50, busy = false;
-const open = new Set();
-// до 1.3.0 пустая картинка или звук подменялись адресом самой ленты
-for (const i of items) for (const k of ['img', 'audio']) if (i[k] && i[k] === i.feed) i[k] = '';
-
-let toastTimer;
-function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.hidden = true, 4000); }
-function safeUrl(u, base) { try { const s = String(u || '').trim(); if (!s) return ''; const x = new URL(s, base); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } }
-
-/* ---------- загрузка ---------- */
-async function get(url, headers, ms = 15000) {
-  const r = await fetch(url, {headers, signal: AbortSignal.timeout(ms)});
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  return r.text();
+/* ---------- счётчики и боковая панель ---------- */
+const unreadOf = list => list.reduce((s, f) => s + (f.arch ? 0 : C.feeds[f.url] || 0), 0);
+const smartCount = id => ({all: () => unreadOf(feeds), unread: () => unreadOf(feeds), today: () => feeds.reduce((s, f) => s + (f.arch ? 0 : C.today[f.url] || 0), 0),
+  important: () => C.important, fav: () => C.fav, later: () => C.later, archive: () => C.archive}[id] || (() => 0))();
+const num = n => n ? `<b class="cnt">${n > 9999 ? '9999+' : n}</b>` : '';
+let countTimer;
+function recount(now) {
+  clearTimeout(countTimer);
+  const go = async () => { try { C = await DB.counts({day: dayStart()}); } catch { return; } drawCounts(); window.Win?.badge?.(unreadOf(feeds)); };
+  return now ? go() : (countTimer = setTimeout(go, 150));
 }
-// r.jina.ai без ключа принимает не больше 20 запросов в минуту: лишние ждут своей очереди.
-const jinaLog = [];
-async function jina(url) {
-  for (;;) {
-    while (jinaLog.length && Date.now() - jinaLog[0] > 60000) jinaLog.shift();
-    if (jinaLog.length < 20) break;
-    await new Promise(ok => setTimeout(ok, 60000 - (Date.now() - jinaLog[0]) + 100));
+function drawCounts() {
+  const put = (el, n) => { const b = el.querySelector('.cnt'); if (b) b.remove(); if (n) el.insertAdjacentHTML('beforeend', num(n)); };
+  $$('#side [data-v]').forEach(el => {
+    const [t, id] = [el.dataset.v, el.dataset.id];
+    put(el, t === 'smart' ? smartCount(id) : t === 'feed' ? C.feeds[id] : t === 'dir' ? unreadOf(feedsIn(id)) : 0);
+  });
+  document.title = unreadOf(feeds) ? `(${unreadOf(feeds)}) Мое_лента` : 'Мое_лента';
+}
+let sideFilter = '';
+function favicon(f) {
+  const h = FeedLite.isGame(f.url) ? '' : f.url.startsWith('https://news.google.com/') ? (decodeURIComponent(f.url).match(/site:([\w.-]+)/) || [])[1] || 'news.google.com' : f.url.startsWith('https://api.github.com/') ? 'github.com' : hostOf(f.site || f.url);
+  if (!h || !h.includes('.') || set.images === false) return `<span class="fav0">${ic(FeedLite.isGame(f.url) ? 'games' : 'rss')}</span>`;
+  return `<img class="fav0" src="${esc(window.Win ? Win.img('https://' + h + '/favicon.ico', 1) : 'https://www.google.com/s2/favicons?sz=32&domain=' + h)}" alt="" loading="lazy" referrerpolicy="no-referrer">`;
+}
+function sideRow(type, id, icon, name, n, extra = '', cls = '') {
+  const on = page === 'feed' && V.type === type && V.id === id;
+  return `<button class="nv ${on ? 'on' : ''} ${cls}" data-v="${type}" data-id="${esc(id)}" ${on ? 'aria-current="true"' : ''} ${extra}>${icon}<span>${esc(name)}</span>${num(n)}</button>`;
+}
+function drawSide() {
+  const q = sideFilter.toLowerCase(), scroll = $('#side').scrollTop;
+  const feedRow = (f, deep) => sideRow('feed', f.url, favicon(f), f.title || hostOf(f.url), C.feeds[f.url],
+    `draggable="true" data-drag="feed" style="--d:${deep}${f.color ? ';--lab:' + COLORS[f.color] : ''}" title="${esc(f.error ? 'Не загружается: ' + f.error : f.title || f.url)}"`,
+    (f.error ? 'bad ' : '') + (f.paused ? 'paused ' : '') + (f.color ? 'lab' : ''));
+  const live = feeds.filter(f => !f.arch);
+  const byName = (a, b) => (b.star || 0) - (a.star || 0) || (a.title || a.url).localeCompare(b.title || b.url);
+  const walk = (id, deep) => kidsOf(id).map(d => {
+    const inside = live.filter(f => f.dir === d.id).sort(byName);
+    return `<div class="dir" data-dir="${d.id}"><div class="dirrow ${d.color ? 'lab' : ''}" style="--d:${deep}${d.color ? ';--lab:' + COLORS[d.color] : ''}"><button class="tw" data-act="twist" data-id="${d.id}" aria-label="${d.open ? 'Свернуть' : 'Развернуть'}" aria-expanded="${!!d.open}">${ic('right')}</button>${sideRow('dir', d.id, ic(d.open ? 'folderopen' : 'folder'), d.name, unreadOf(feedsIn(d.id)), 'draggable="true" data-drag="dir"')}</div>
+${d.open ? `<div class="dirin">${walk(d.id, deep + 1)}${inside.map(f => feedRow(f, deep + 1)).join('')}</div>` : ''}</div>`;
+  }).join('');
+  const stars = live.filter(f => f.star).sort(byName);
+  const tree = q ? live.filter(f => (f.title + ' ' + f.url).toLowerCase().includes(q)).sort(byName).map(f => feedRow(f, 0)).join('') || '<p class="meta pad">Нет такой подписки.</p>'
+    : walk('', 0) + live.filter(f => !dirById(f.dir)).sort(byName).map(f => feedRow(f, 0)).join('');
+  $('#side').innerHTML = `<div class="grp">${SMART.map(([id, name, icon]) => sideRow('smart', id, ic(icon), name, smartCount(id))).join('')}</div>
+${set.topics.length ? `<div class="grp"><h3>Темы</h3>${set.topics.map(t => sideRow('topic', t.id, ic('topic'), t.name, 0)).join('')}</div>` : ''}
+${stars.length && !q ? `<div class="grp"><h3>Избранные источники</h3>${stars.map(f => feedRow(f, 0)).join('')}</div>` : ''}
+<div class="grp tree" data-dir=""><h3>Подписки<span><button class="ib s" data-act="newdir" title="Новая папка" aria-label="Новая папка">${ic('folder')}</button><button class="ib s" data-page="subs" title="Добавить подписку" aria-label="Добавить подписку">${ic('add')}</button></span></h3>
+${live.length > 12 ? `<label class="mini">${ic('search')}<input id="sfind" type="search" placeholder="Найти подписку" aria-label="Найти подписку" value="${esc(sideFilter)}"></label>` : ''}${tree}</div>
+<div class="grp">${PAGES.map(([id, name, icon]) => `<button class="nv ${page === id ? 'on' : ''}" data-page="${id}">${ic(icon)}<span>${name}</span></button>`).join('')}</div>`;
+  $('#side').scrollTop = scroll;
+}
+function drawFrame() {
+  document.body.dataset.page = page;
+  document.body.dataset.view = viewMode();
+  document.body.classList.toggle('noside', !set.side);
+  $('#views').innerHTML = VIEWS.filter(v => v[0] !== 'three' || wide()).map(([id, name]) => `<button class="ib ${viewMode() === id ? 'on' : ''}" data-act="view" data-id="${id}" title="${name}" aria-label="${name}" aria-pressed="${viewMode() === id}">${ic(id)}</button>`).join('');
+  $('#nav').innerHTML = [['feed', 'Лента', 'all'], ['paper', 'Газета', 'paper'], ['subs', 'Подписки', 'subs'], ['games', 'Игры', 'games'], ['settings', 'Настройки', 'settings']].map(([id, name, icon]) => `<button data-page="${id}" class="${page === id ? 'on' : ''}">${ic(icon)}<span>${name}</span></button>`).join('');
+  $('#gear').classList.toggle('on', page === 'settings');
+}
+function drawBusy() {
+  $('#refresh').classList.toggle('spin', busy); $('#refresh').disabled = busy;
+  const b = $('#bar'); b.hidden = !busy; if (progress) b.style.width = Math.round(100 * progress.n / progress.all) + '%';
+}
+
+/* ---------- что показать ---------- */
+const topicQuery = t => Rules.split(t.words).map(Rules.ftsQuery).filter(Boolean).map(x => '(' + x + ')').join(' OR ');
+function viewName() {
+  if (query) return 'Поиск: ' + query;
+  return V.type === 'smart' ? SMART.find(s => s[0] === V.id)[1] : V.type === 'dir' ? dirById(V.id)?.name || 'Папка' : V.type === 'topic' ? set.topics.find(t => t.id === V.id)?.name || 'Тема' : feedBy(V.id)?.title || hostOf(V.id);
+}
+function where() {
+  const live = () => feeds.filter(f => !f.arch).map(f => f.url);
+  const base = {view: 'all', day: dayStart(), unread: set.unreadOnly && !query ? 1 : 0};
+  if (query) return {...base, view: 'search', q: query, feeds: V.type === 'feed' ? [V.id] : V.type === 'dir' ? feedsIn(V.id).map(f => f.url) : null};
+  if (V.type === 'feed') return {...base, feeds: [V.id]};
+  if (V.type === 'dir') return {...base, feeds: feedsIn(V.id).filter(isLive).map(f => f.url)};
+  if (V.type === 'topic') return {...base, match: topicQuery(set.topics.find(t => t.id === V.id) || {words: ''}) || '"—"'};
+  if (V.id === 'top') return {...base, view: 'unread', from: Date.now() - DAY, feeds: live()};
+  return {...base, view: V.id, unread: ['fav', 'later', 'archive'].includes(V.id) ? 0 : base.unread, feeds: ['fav', 'later', 'archive'].includes(V.id) ? null : live()};
+}
+const PAGE = 60;
+async function loadList(reset = true) {
+  if (!reset && (ended || loadingMore)) return;
+  const run = reset ? ++listRun : listRun;
+  loadingMore = true;
+  const w = where(), sort = V.id === 'top' && !query ? 'new' : set.sort, last = rows.at(-1);
+  const limit = V.id === 'top' && !query ? 600 : PAGE;
+  let got = [];
+  try { got = await DB.list({...w, sort, limit, offset: reset ? 0 : rows.length, after: reset || sort !== 'new' ? null : {date: last.date, id: last.id}}); }
+  catch (e) { toast('Список не прочитался: ' + e.message); }
+  if (run !== listRun) return;
+  loadingMore = false;
+  const from = reset ? 0 : shown.length;
+  rows = reset ? got : rows.concat(got);
+  ended = got.length < limit || limit === 600;
+  shown = groupStories(rows);
+  if (V.id === 'top' && !query) shown = topStories(shown);
+  if (page !== 'feed') return;
+  if (reset) { cur = -1; drawList(); } else {
+    // при склейке новых записей с прежними порядок не меняется, поэтому дорисовываем только хвост
+    $('#list').insertAdjacentHTML('beforeend', shown.slice(from).map((it, k) => rowHtml(it, from + k)).join(''));
+    watchCovers(); drawTail();
   }
-  jinaLog.push(Date.now());
-  const text = await get('https://r.jina.ai/' + url, {'x-respond-with': 'html'}, 30000);
-  // ответы JSON и простой текст приходят обёрнутыми в страницу с <pre>
-  if (!/^\s*<html[\s>]/i.test(text) || !text.slice(0, 600).includes('<pre')) return text;
-  return new DOMParser().parseFromString(text, 'text/html').querySelector('body > pre')?.textContent ?? text;
 }
-// Большинство сайтов не разрешают браузеру читать их напрямую, поэтому пробуем по очереди посредников.
-async function fetchText(url, valid) {
-  const e = encodeURIComponent(url);
-  const own = set.proxy ? [() => get(set.proxy.includes('{url}') ? set.proxy.replace('{url}', e) : set.proxy + e)] : [];
-  const tries = url.startsWith('https://api.github.com/') ? [() => get(url)] : [...own, () => get(url), () => jina(url),
-    () => get('https://api.allorigins.win/raw?url=' + e), () => get('https://api.codetabs.com/v1/proxy/?quest=' + e)];
-  for (const t of tries) {
-    try { const text = await t(); if (valid(text)) return text; } catch { /* следующий способ */ }
-  }
-  throw new Error('не удалось загрузить');
-}
-const looksFeed = t => /<(rss|feed|rdf:RDF)[\s>]/i.test(t.slice(0, 3000));
-
-const https = u => u.replace(/^http:/, 'https:');
-const kids = (n, name) => [...n.children].filter(c => c.nodeName.toLowerCase() === name);
-const first = (n, ...names) => { for (const nm of names) { const k = kids(n, nm)[0]; if (k) return k.textContent.trim(); } return ''; };
-const plain = h => (new DOMParser().parseFromString(h || '', 'text/html').body.textContent || '').trim();
-
-function parseFeed(text, url) {
-  if (url.startsWith('https://api.github.com/')) {
-    const list = JSON.parse(text), repo = url.split('/repos/')[1].split('/releases')[0];
-    return {title: repo + ' — релизы', items: list.map(r => ({id: r.html_url, link: r.html_url, title: r.name || r.tag_name,
-      date: Date.parse(r.published_at) || 0, html: esc(r.body || '').replace(/\n/g, '<br>'), img: '', audio: ''}))};
-  }
-  const doc = new DOMParser().parseFromString(text.trim(), 'text/xml');
-  const root = doc.documentElement;
-  if (doc.querySelector('parsererror') || !/^(rss|feed|rdf:rdf)$/i.test(root.nodeName)) throw new Error('это не RSS-лента');
-  const channel = kids(root, 'channel')[0] || root;
-  const nodes = [...doc.getElementsByTagName('item'), ...doc.getElementsByTagName('entry')];
-  return {title: first(channel, 'title') || new URL(url).hostname, items: nodes.slice(0, 60).map(n => {
-    const links = kids(n, 'link');
-    const alt = links.find(l => (l.getAttribute('rel') || 'alternate') === 'alternate') || links[0];
-    const link = safeUrl(alt && (alt.getAttribute('href') || alt.textContent), url);
-    const group = kids(n, 'media:group')[0] || n;
-    const html = first(n, 'content:encoded', 'content', 'description', 'summary') || esc(first(group, 'media:description')).replace(/\n/g, '<br>');
-    const enc = [...kids(n, 'enclosure'), ...links.filter(l => l.getAttribute('rel') === 'enclosure'), ...kids(group, 'media:content')];
-    // сайт открыт по https, поэтому http-адреса картинок и звука браузер не покажет
-    const src = x => https(safeUrl(x && (x.getAttribute('url') || x.getAttribute('href')), url));
-    const audio = src(enc.find(x => /^audio\//.test(x.getAttribute('type') || '')));
-    const isImg = x => /^image/.test(x.getAttribute('type') || x.getAttribute('medium') || '') || /\.(jpe?g|png|webp|gif)(\?|$)/i.test(x.getAttribute('url') || '');
-    let img = src(kids(group, 'media:thumbnail')[0] || kids(n, 'media:thumbnail')[0]) || src([...enc, ...kids(n, 'media:content')].find(isImg));
-    if (!img) { const m = new DOMParser().parseFromString(html, 'text/html').querySelector('img[src]'); if (m) img = https(safeUrl(m.getAttribute('src'), link || url)); }
-    const from = safeUrl(kids(n, 'source')[0]?.getAttribute('url'));
-    const title = plain(first(n, 'title')) || plain(html).slice(0, 90) || 'Без названия';
-    return {id: first(n, 'guid', 'id') || link || title, link, title,
-      date: Date.parse(first(n, 'pubdate', 'published', 'updated', 'dc:date') || first(n, 'pubDate')) || 0,
-      html: html.slice(0, 6000), img, audio, from};
-  })};
-}
-
-// Из обычной ссылки (сайт, канал YouTube, репозиторий GitHub, слова для поиска) получаем адрес ленты.
-async function resolve(input) {
-  let s = input.trim();
-  if (!s) throw new Error('пустой адрес');
-  if (!/^https?:\/\//i.test(s)) {
-    if (!/^[^\s]+\.[^\s]{2,}(\/\S*)?$/.test(s)) return gnews(s);
-    s = 'https://' + s;
-  }
-  const u = new URL(s);
-  if (u.hostname === 'github.com') {
-    const [o, r] = u.pathname.split('/').filter(Boolean);
-    if (o && r) return gh(o + '/' + r.replace(/\.git$/, ''));
-  }
-  const isYT = /(^|\.)youtube\.com$/.test(u.hostname);
-  if (isYT) {
-    const c = u.pathname.match(/\/channel\/(UC[\w-]{22})/);
-    if (c) return 'https://www.youtube.com/feeds/videos.xml?channel_id=' + c[1];
-    if (u.pathname.startsWith('/feeds/')) return u.href;
-  }
-  const text = await fetchText(u.href, t => t.length > 100);
-  if (looksFeed(text)) return u.href;
-  if (isYT) {
-    const m = text.match(/feeds\/videos\.xml\?channel_id=(UC[\w-]{22})/) || text.match(/"externalId":"(UC[\w-]{22})"/);
-    if (m) return 'https://www.youtube.com/feeds/videos.xml?channel_id=' + m[1];
-    throw new Error('не нашёл канал YouTube');
-  }
-  const link = new DOMParser().parseFromString(text, 'text/html').querySelector('link[type="application/rss+xml"],link[type="application/atom+xml"]');
-  const found = link && safeUrl(link.getAttribute('href'), u.href);
-  if (!found) throw new Error('на этой странице не нашлась RSS-лента');
-  return found;
-}
-
-const hostOf = u => { try { return new URL(u).hostname || 'Мои сайты'; } catch { return ''; } };
-const words = () => set.words.toLowerCase().split(',').map(w => w.trim()).filter(Boolean);
-const isHit = it => { const t = (it.title + ' ' + plain(it.html)).toLowerCase(); return words().some(w => t.includes(w)); };
-
-async function loadFeed(f) {
-  try {
-    const data = f.url === HUB_FEED ? await hubFeed()
-      : FeedLite.isGame(f.url) ? await gameFeed(f)
-      : parseFeed(await fetchText(f.url, f.url.startsWith('https://api.github.com/') ? t => t.trim().startsWith('[') : looksFeed), f.url);
-    if (!feeds.includes(f)) return [];
-    if (FeedLite.isGame(f.url)) applyGame(f, data.items);
-    const known = new Map(items.filter(i => i.feed === f.url).map(i => [i.id, i]));
-    const fresh = [];
-    for (const n of data.items) {
-      const old = known.get(n.id);
-      if (old) Object.assign(old, n, {date: n.date || old.date});
-      else { const it = {...n, date: n.date || Date.now(), feed: f.url, read: false, fav: false}; items.push(it); known.set(it.id, it); fresh.push(it); }
-    }
-    const first = !f.loaded; f.loaded = true; f.error = ''; f.title ||= data.title;
-    return first ? [] : fresh;
-  } catch (e) { f.error = e.message; return []; }
-}
-function store() {
-  setTimeout(() => window.syncNotify?.().catch(() => {}));
-  items.sort((a, b) => b.date - a.date);
-  const count = {};
-  items = items.filter(i => i.fav || (count[i.feed] = (count[i.feed] || 0) + 1) <= 40);
-  save('feeds', feeds);
-  try { localStorage.setItem('ml_items', JSON.stringify(items)); }
-  catch { try { localStorage.setItem('ml_items', JSON.stringify(items.filter((i, n) => i.fav || n < 200).map(i => ({...i, html: i.html.slice(0, 800)})))); } catch { toast('Память браузера заполнена'); } }
-}
-async function refresh(list = feeds) {
-  if (busy || !list.length) return;
-  busy = true; $('#refresh').textContent = '…';
-  const queue = [...list], fresh = [];
-  const worker = async () => { while (queue.length) fresh.push(...await loadFeed(queue.shift())); };
-  await Promise.all([worker(), worker(), worker(), worker()]);
-  store(); busy = false; $('#refresh').textContent = '↻';
-  if (page === 'feed' || page === 'subs') render();
-  const failed = list.filter(f => f.error).length;
-  if (failed) toast('Не загрузились ленты: ' + failed + '. Подробности в «Подписках».');
-  else if (fresh.length) toast('Новых записей: ' + fresh.length);
-  if (set.tgOn) for (const it of fresh.filter(i => gameNews(i) || (!isStopped(i) && (!words().length || isHit(i)))).slice(0, 10)) await sendTg(it.title + '\n' + it.link);
-  await window.notifyFresh?.(fresh)?.catch(() => {});
-  // пока шла загрузка, могли добавить новые подписки
-  const waiting = feeds.filter(f => !f.loaded && !f.error);
-  if (page === 'games') render();
-  if (waiting.length) refresh(waiting);
-}
-async function sendTg(text) {
-  if (!set.tgToken || !set.tgChat) return false;
-  try {
-    const r = await fetch('https://api.telegram.org/bot' + set.tgToken + '/sendMessage', {method: 'POST', body: new URLSearchParams({chat_id: set.tgChat, text})});
-    return r.ok;
-  } catch { return false; }
-}
-function addFeed(url, category, title) {
-  if (feeds.some(f => f.url === url)) { toast('Такая подписка уже есть'); return null; }
-  const f = {url, cat: CATS.includes(category) ? category : 'Другое', title: title || ''};
-  feeds.push(f); save('feeds', feeds); return f;
-}
-
-/* ---------- очистка HTML из лент ---------- */
-const OK = new Set('P BR A B STRONG I EM U UL OL LI BLOCKQUOTE PRE CODE H2 H3 H4 IMG FIGURE FIGCAPTION TABLE TBODY TR TD TH HR DIV SPAN'.split(' '));
-function clean(html, base) {
-  const src = new DOMParser().parseFromString(html, 'text/html').body, out = document.createElement('div');
-  (function walk(from, to) {
-    for (const n of from.childNodes) {
-      if (n.nodeType === 3) { to.append(n.textContent); continue; }
-      if (n.nodeType !== 1 || /^(SCRIPT|STYLE|IFRAME|TEMPLATE|NOSCRIPT)$/i.test(n.tagName)) continue;
-      if (!OK.has(n.tagName)) { walk(n, to); continue; }
-      const el = document.createElement(n.tagName);
-      if (n.tagName === 'A') { const h = safeUrl(n.getAttribute('href'), base); if (h) { el.href = h; el.target = '_blank'; el.rel = 'noopener noreferrer'; } }
-      if (n.tagName === 'IMG') { const s = safeUrl(n.getAttribute('src'), base); if (!s) continue; el.src = s; el.alt = n.getAttribute('alt') || ''; el.title = n.getAttribute('title') || ''; el.loading = 'lazy'; el.referrerPolicy = 'no-referrer'; }
-      walk(n, el); to.append(el);
-    }
-  })(src, out);
-  return out.innerHTML;
-}
-
-/* ---------- страницы ---------- */
+const timeOf = d => { const x = new Date(d), now = Date.now(); return now - d < 3600000 && d <= now ? Math.max(1, Math.round((now - d) / 60000)) + ' мин' : d >= dayStart() ? x.toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'}) : x.toLocaleDateString('ru-RU', {day: 'numeric', month: 'short', year: x.getFullYear() === new Date().getFullYear() ? undefined : 'numeric'}); };
+const isYT = it => it.link.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([\w-]{11})/);
 function mark(text) {
   let out = esc(text);
-  for (const w of words()) out = out.replace(new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![^<&]*[>;])', 'gi'), '<mark>$1</mark>');
+  const list = query ? Rules.norm(query).match(/[\p{L}\p{N}]{2,}/gu) || [] : words().map(w => w.replace(/^=/, ''));
+  for (const w of list) out = out.replace(new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/е/g, '[её]') + ')(?![^<&]*[>;])', 'gi'), '<mark>$1</mark>');
   return out;
 }
-let shown = [];
-function pageFeed() {
-  const byUrl = new Map(feeds.map(f => [f.url, f]));
-  shown = items.filter(i => {
-    const f = byUrl.get(i.feed);
-    if (mode === 'fav') { if (!i.fav) return false; } else if (!f) return false;
-    if (cat !== 'Все' && f?.cat !== cat) return false;
-    if (mode === 'new' && i.read && !open.has(i)) return false;
-    if (mode === 'hit' && !isHit(i)) return false;
-    if (mode !== 'fav' && isStopped(i)) return false;
-    return !query || (i.title + ' ' + plain(i.html)).toLowerCase().includes(query);
-  });
-  shown = groupStories(shown);
-  if (mode === 'top') shown = topStories(shown);
-  const chip = (key, val, cur, label) => `<button data-${key}="${val}" class="${val === cur ? 'on' : ''}">${label}</button>`;
-  let h = '<div class="chips">' + chip('mode','all',mode,'Все') + chip('mode','top',mode,'⭐ Главное') + chip('mode','new',mode,'Непрочитанные') + chip('mode','fav',mode,'★ Избранное') + chip('mode','hit',mode,'🔔 Мои слова') + '</div>';
-  h += '<div class="chips">' + ['Все', ...CATS.filter(c => feeds.some(f => f.cat === c))].map(c => chip('cat', c, cat, c)).join('') + '</div>';
-  if (!feeds.some(f => !isSpecial(f.url)) && cat === 'Все' && mode !== 'fav') h += '<div class="card"><b>Лента пока пустая.</b><p>Добавьте свои сайты или начните с готового набора.</p><div class="row"><button class="main" data-act="starter">Добавить стартовый набор</button><button data-page="subs">Выбрать самому</button></div></div>';
-  if (shown.length) h += '<div class="row acts"><button data-act="readall">✓ Прочитать всё показанное</button><button data-act="speakall">🔊 Озвучить подряд</button></div>';
-  h += shown.slice(0, limit).map((i, n) => {
-    const f = byUrl.get(i.feed), isOpen = open.has(i), yt = i.link.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([\w-]{11})/);
-    const cover = isOpen ? '' : coverHtml(i, yt, f);
-    return `<article class="card ${i.read ? 'read' : ''} ${isHit(i) ? 'hit' : ''}" data-n="${n}">
-<div class="meta">${esc(f?.title || hostOf(i.feed))} · ${new Date(i.date).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</div>
-${cover}<button class="title" data-act="open" aria-expanded="${isOpen}">${mark(i.title)}</button>
-${isOpen ? `<div class="body">${i.img && !/<img/i.test(i.html) ? `<img src="${esc(i.img)}" alt="" referrerpolicy="no-referrer">` : ''}${clean(i.html, i.link || i.feed)}${translations.has(i) ? trHtml(translations.get(i)) : ''}</div>` : ''}
-<div class="row acts">${i.audio ? '<button class="main" data-act="play">▶ Слушать</button>' : ''}
-${i.link && !isSpecial(i.feed) && !yt && !i.audio ? '<button class="main" data-act="read">📖 Читать</button>' : ''}
-${!FeedLite.isGame(i.feed) && isForeign(i.title) && !translations.has(i) ? '<button data-act="translate">🌐 Перевести</button>' : ''}
-${i.link ? `<a class="btn" data-act="visit" href="${esc(i.link)}" target="_blank" rel="noopener noreferrer">${yt ? 'Смотреть' : 'Открыть'} ↗</a>` : ''}
-<button data-act="speak">🔊 Озвучить</button><button data-act="fav" aria-label="В избранное">${i.fav ? '★' : '☆'}</button><button data-act="share">Поделиться</button></div>${dupsHtml(i)}</article>`;
-  }).join('');
-  if (!shown.length && feeds.length) h += '<p class="meta">' + (busy ? 'Загружаю…' : mode === 'hit' && !words().length ? 'Впишите слова для отслеживания в «Настройках».' : mode === 'top' ? 'За последние сутки непрочитанного нет.' : 'Здесь пока ничего нет.') + '</p>';
-  if (shown.length > limit) h += '<button data-act="more">Показать ещё</button>';
-  return h;
+const srcName = it => feedBy(it.feed)?.title || hostOf(it.feed);
+const act = (a, icon, title, on) => `<button class="ib s ${on ? 'on' : ''}" data-act="${a}" title="${title}" aria-label="${title}" ${on === undefined ? '' : `aria-pressed="${!!on}"`}>${ic(icon)}</button>`;
+function rowHtml(it, n) {
+  const f = feedBy(it.feed), yt = isYT(it), mode = viewMode(), dup = dups.get(it);
+  const cls = `row ${it.read ? 'read' : ''} ${it.important ? 'hit' : ''} ${n === cur ? 'cur' : ''} ${f?.color ? 'lab' : ''}`, style = f?.color ? ` style="--lab:${COLORS[f.color]}"` : '';
+  const flags = (it.fav ? ic('staron') : '') + (it.later ? ic('lateron') : '') + (it.noted ? ic('notes') : '') + (it.audio ? ic('speak') : '');
+  const meta = `<span class="meta">${f ? favicon(f) : ''}<span class="src">${esc(srcName(it))}</span><time>${timeOf(it.date)}</time>${flags}${dup ? `<span class="more1">ещё ${dup.length}</span>` : ''}</span>`;
+  const title = `<a class="title" href="${esc(it.link || '#')}" data-act="open">${mark(it.title)}</a>`;
+  const tools = `<span class="tools">${act('read1', it.read ? 'readon' : 'read', it.read ? 'Снова непрочитано' : 'Прочитано')}${act('fav', it.fav ? 'staron' : 'star', it.fav ? 'Убрать из избранного' : 'В избранное', !!it.fav)}${act('later', it.later ? 'lateron' : 'later', it.later ? 'Убрать из «Позже»' : 'Прочитать позже', !!it.later)}${act('menu', 'more', 'Ещё действия')}</span>`;
+  const ex = it.excerpt && !Rules.norm(it.excerpt).startsWith(Rules.norm(it.title).slice(0, 60)) ? it.excerpt : '';
+  if (mode === 'compact') return `<article class="${cls}"${style} data-n="${n}">${title}${meta}${tools}</article>`;
+  const pic = set.images ? coverHtml(it, yt, f, mode) : '';
+  if (mode === 'three') return `<article class="${cls}"${style} data-n="${n}"><div class="tx">${meta}${title}${ex ? `<p>${esc(ex.slice(0, 160))}</p>` : ''}</div>${pic}${tools}</article>`;
+  return `<article class="${cls} ${n === 0 && pic && wide() ? 'lead' : ''}"${style} data-n="${n}">${pic}<div class="tx">${title}${ex ? `<p>${esc(ex)}</p>` : ''}${meta}</div>${tools}</article>`;
 }
-const options = sel => CATS.map(c => `<option ${c === sel ? 'selected' : ''}>${c}</option>`).join('');
-function pageSubs() {
-  return searchBlock() + `<h2>Добавить по ссылке</h2><form id="add"><label for="url">Адрес сайта, ленты, канала YouTube, репозитория GitHub или слова для поиска новостей</label><input id="url" required>
-<div class="row"><select id="acat" aria-label="Раздел">${options('Блоги')}</select><button class="main">Подписаться</button></div></form>
-<h2>Мои подписки (${feeds.length})</h2>` +
-  (feeds.map((f, n) => `<div class="card" data-f="${n}"><b>${esc(f.title || f.url)}</b><div class="meta">${esc(FeedLite.isGame(f.url) ? gameLabel(f.url) : f.url)}</div>${f.error ? `<div class="err">Ошибка: ${esc(f.error)}</div>` : ''}
-<div class="row acts"><select data-chg="cat" aria-label="Раздел">${options(f.cat)}</select><button data-act="retry">↻</button><button data-act="del">Удалить</button></div></div>`).join('') || '<p class="meta">Подписок пока нет.</p>') +
-  '<h2>Готовые источники</h2>' + PRESETS.map((p, n) => feeds.some(f => f.url === p[2]) ? '' : `<div class="row"><span style="flex:1">${esc(p[1])} <span class="meta">· ${p[0]}</span></span><button data-preset="${n}">+</button></div>`).join('') +
-  '<h2>Перенос подписок (OPML)</h2><div class="row"><button data-act="opmlout">Сохранить OPML</button><label class="btn">Загрузить OPML<input type="file" id="opml" accept=".opml,.xml,text/xml" hidden></label></div>';
+function emptyHtml() {
+  if (!feeds.some(f => !isSpecial(f.url)) && V.type === 'smart' && V.id === 'all' && !query)
+    return `<div class="empty"><h2>Подписок пока нет</h2><p>Добавьте свои сайты или начните с готового набора: Казахстан, мир, технологии, наука.</p><div class="line"><button class="main" data-act="starter">Добавить стартовый набор</button><button data-page="subs">Выбрать самому</button></div></div>`;
+  const t = query ? 'Ничего не нашлось. Попробуйте одно слово или другую форму.' : busy ? 'Загружаю ленты…'
+    : {unread: 'Всё прочитано.', today: 'Сегодня новых записей ещё не было.', fav: 'Нажмите на звёздочку у статьи, и она останется здесь навсегда.', later: 'Нажмите на часы у статьи, чтобы отложить её сюда.', important: words().length || set.rules.some(r => r.act === 'important') ? 'Пока ни одна запись не совпала с вашими словами и правилами.' : 'Сюда попадают записи с «моими словами» и по правилам. Впишите слова: Настройки, «Фильтры».', top: 'За последние сутки непрочитанного нет.', archive: 'Архив пуст. В архив статью отправляет меню «Ещё действия».'}[V.type === 'smart' ? V.id : ''] || (set.unreadOnly ? 'Непрочитанного здесь нет.' : 'Записей пока нет.');
+  const err = V.type === 'feed' && feedBy(V.id)?.error;
+  return `<div class="empty"><p>${esc(err ? 'Лента не загружается: ' + err + '.' : t)}</p>${err ? '<button data-act="retry1">Проверить ещё раз</button>' : ''}</div>`;
 }
-function pageMine() {
-  const field = (k, label) => `<label>${label}<input data-mine="${k}" value="${esc(mine[k])}"></label>`;
-  return `<h2>Своя RSS-лента для вашего сайта</h2><p class="meta">Заполните, добавьте новости и скачайте файл feed.xml. Положите его в репозиторий сайта — люди смогут подписаться.</p>
-${field('title','Название сайта')}${field('link','Адрес сайта (https://…)')}${field('desc','Короткое описание')}
-<h2>Новая запись</h2><form id="entry"><label>Заголовок<input id="et" required></label><label>Ссылка (необязательно)<input id="el" type="url"></label><label>Текст<textarea id="ed" rows="3"></textarea></label><div class="row"><button class="main">Добавить запись</button></div></form>
-${mine.entries.map((e, n) => `<div class="card" data-e="${n}"><b>${esc(e.title)}</b><div class="meta">${new Date(e.date).toLocaleDateString('ru-RU')}</div><div class="row acts"><button data-act="edel">Удалить</button></div></div>`).join('')}
-<div class="row"><button class="main" data-act="xml">Скачать feed.xml</button><label class="btn">Открыть прежний feed.xml<input type="file" id="xmlin" accept=".xml,text/xml" hidden></label></div>`;
+function headHtml() {
+  const f = V.type === 'feed' && !query ? feedBy(V.id) : null, fixed = ['top'].includes(V.id);
+  return `<div id="lhead"><h2>${esc(viewName())}</h2><span class="acts">${f ? act('editfeed', 'edit', 'Настроить подписку') : V.type === 'dir' && !query ? act('editdir', 'edit', 'Настроить папку') : ''}
+${query ? `<button data-act="savetopic">Следить за темой</button>` : ''}${fixed ? '' : act('unreadonly', 'filter', 'Только непрочитанное', set.unreadOnly) + act('sort', 'sort', 'Порядок записей')}${act('speakall', 'speak', 'Озвучить подряд')}${act('readall', 'checkall', 'Отметить всё прочитанным')}</span></div>`;
 }
-function pageSettings() {
-  const inp = (k, label, type = 'text', extra = '') => `<label>${label}<input type="${type}" data-set="${k}" value="${esc(set[k])}" ${extra}></label>`;
-  return `<h2>Общий аккаунт</h2><div id="account" class="card"></div>
-<h2>Вид и обновление</h2><label>Тема<select data-set="theme"><option value="auto">Как в системе</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
-<label>Обновлять, пока сайт открыт<select data-set="every"><option value="0">Только вручную</option><option value="15">Каждые 15 минут</option><option value="30">Каждые 30 минут</option><option value="60">Каждый час</option></select></label>
-${updateBlock()}
-${notifyBlock()}
-<h2>Чтение</h2><label>Размер шрифта<select data-set="font"><option value="0.9">Мелкий</option><option value="1">Обычный</option><option value="1.15">Крупный</option><option value="1.3">Очень крупный</option></select></label>
-<label>Одинаковые новости<select data-set="dedup"><option value="true">Склеивать в одну</option><option value="false">Показывать все</option></select></label>
-<label>Свайпы по записи<select data-set="swipe"><option value="true">Вправо — в избранное, влево — прочитано</option><option value="false">Выключены</option></select></label>
-<h2>Стоп-слова</h2>${inp('stop','Через запятую: записи с этими словами скрываются (гороскоп, футбол)')}
-<h2>Мои слова</h2>${inp('words','Через запятую: записи с этими словами подсвечиваются (скидка, тираж, издательство)')}
-<h2>Автоматизация: Telegram</h2>${inp('tgToken','Токен бота','password','autocomplete="off"')}${inp('tgChat','ID чата')}
-<label><select data-set="tgOn"><option value="false">Не отправлять</option><option value="true">Отправлять новые записи (с «моими словами», если они заданы)</option></select></label>
-<div class="row"><button data-act="tgtest">Проверить</button><a href="#help-tg" data-act="help">Инструкция</a></div>
-<p class="meta">Работает, только пока сайт открыт.</p>
-<h2>Цены Epic Games</h2>${inp('itad','Ключ IsThereAnyDeal (необязательно)','password','autocomplete="off"')}<a href="#help-itad" data-act="help">Инструкция</a>
-<h2>Свой посредник</h2>${inp('proxy','Необязательно: адрес с {url}')}<a href="#help-proxy" data-act="help">Инструкция</a>
-<h2>Резервная копия</h2><div class="row"><button data-act="backup">Сохранить</button><label class="btn">Восстановить<input type="file" id="restore" accept=".json" hidden></label></div>
-<h2>Инструкции</h2>
-<details><summary>Как пользоваться: подсказки</summary><ol>
-<li><b>Читать целиком:</b> «📖 Читать» открывает статью внутри приложения; получается не на всех сайтах.</li><li><b>Главное:</b> до 15 непрочитанных за сутки, сначала с «моими словами» и те, о которых пишут несколько источников.</li><li><b>Стоп-слова и повторы:</b> настраиваются выше.</li><li><b>Перевод:</b> «🌐 Перевести» у записей на английском. Текст уходит в Google Переводчик или MyMemory.</li><li><b>Свайпы:</b> вправо — в избранное, влево — прочитано.</li><li><b>Личная газета:</b> «Лента» — всё по времени, разделы сверху.</li><li><b>Блоги:</b> вставьте адрес сайта в «Подписках».</li><li><b>YouTube:</b> вставьте ссылку на канал.</li><li><b>Подкасты:</b> кнопка «Слушать», место прослушивания запоминается.</li><li><b>Программы:</b> вставьте ссылку на репозиторий GitHub.</li><li><b>Комиксы:</b> раздел «Комиксы» показывает картинки сразу.</li><li><b>Озвучка:</b> «🔊 Озвучить» под записью или «Озвучить подряд» сверху.</li><li><b>Скидки:</b> впишите «мои слова».</li><li><b>Бизнес:</b> введите слова вместо адреса — получится лента новостей по запросу.</li><li><b>Автоматизация:</b> отправка в Telegram.</li><li><b>Своя лента:</b> вкладка «Своя RSS».</li><li><b>Игры:</b> вкладка «Игры»: найдите игру и нажмите «Следить в Steam» или «Следить в Epic». Там же бесплатные раздачи Epic.</li></ol>
-<p><b>Поиск источников:</b> «Подписки» → «Найти источник». <b>Мои сайты:</b> версии и список изменений на отдельной вкладке. <b>Аккаунт:</b> вверху «Настроек», переносит подписки и избранное между устройствами.</p>
-<p>На телефоне: меню браузера → «Добавить на главный экран».</p></details>
-<details id="help-tg"><summary>Telegram: где взять токен и ID чата</summary><ol><li>Откройте <a href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a>, отправьте /newbot и скопируйте токен.</li><li>Напишите своему новому боту любое сообщение.</li><li>Откройте <a href="https://t.me/userinfobot" target="_blank" rel="noopener">@userinfobot</a> — он покажет ваш ID.</li></ol><p>Токен хранится только в этом браузере и не попадает в резервную копию.</p></details>
-<details id="help-itad"><summary>Игры: где взять ключ IsThereAnyDeal</summary><ol><li>Откройте <a href="https://isthereanydeal.com/apps/my/" target="_blank" rel="noopener">isthereanydeal.com/apps</a>, зарегистрируйтесь и подтвердите почту.</li><li>Создайте приложение (название любое) и скопируйте API Key.</li><li>Вставьте ключ выше, в «Цены Epic Games», и нажмите ↻ вверху.</li></ol><p>Без ключа Epic сообщает только о своих раздачах и акциях. Ключ хранится на этом устройстве и в резервную копию не попадает. Если вы включили push через GitHub, ключ входит в настройки для секрета.</p></details>
-<details id="help-tts"><summary>Если не слышно озвучку</summary><ol><li>Прибавьте громкость мультимедиа.</li><li>Откройте сайт в Chrome, а не во встроенном браузере мессенджера.</li><li>В настройках Android найдите «Синтез речи», выберите «Речевые службы Google» и скачайте русский голос.</li></ol><p>Читается заголовок и тот текст, который есть в ленте. У Google Новостей — только заголовок.</p></details>
-<details><summary>Приложение для Android</summary><ol><li><a href="https://drakkkkon.github.io/maymani/lenta.html" target="_blank" rel="noopener">Откройте страницу «Мое_лента»</a> и скачайте архив с пометкой Android.</li><li>Распакуйте и откройте файл .apk, разрешите установку из этого источника.</li></ol><p>Подписки переносятся через общий аккаунт. Уведомления в приложении включаются в «Настройках» → «Уведомления на телефоне». Новые версии приложение скачивает само и предлагает установить (с 1.4.2).</p></details>
-<details id="help-proxy"><summary>Если ленты не загружаются</summary><p>Многие сайты не дают браузеру читать ленту напрямую, поэтому сайт использует бесплатных посредников (r.jina.ai, allorigins, codetabs). Они видят адреса ваших лент и иногда не работают. Не добавляйте сюда личные ссылки с ключами.</p><p>Надёжнее свой посредник, например на <a href="https://workers.cloudflare.com/" target="_blank" rel="noopener">Cloudflare Workers</a>. Впишите его адрес в виде https://…workers.dev/?url={url}</p></details>
-<p class="meta">Мое_лента ${VERSION}. Данные хранятся только в этом браузере.</p>`;
+function drawList() {
+  const m = $('#main');
+  m.innerHTML = headHtml() + `<div id="list" class="${viewMode()}" role="feed">${shown.map(rowHtml).join('') || emptyHtml()}</div><div id="tail"></div>`;
+  m.scrollTop = 0; watchCovers(); drawTail();
 }
-function render() {
-  const y = scrollY;
-  $('#main').innerHTML = {feed: pageFeed, subs: pageSubs, games: pageGames, sites: pageSites, mine: pageMine, settings: pageSettings}[page]();
-  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.page === page));
-  document.querySelectorAll('select[data-set]').forEach(s => s.value = String(set[s.dataset.set]));
-  if (page === 'settings') window.MMAccount?.mount('#account');
-  scrollTo(0, y);
-  window.watchCovers?.();
+const tailWatch = new IntersectionObserver(l => { if (l.some(e => e.isIntersecting)) loadList(false); }, {rootMargin: '900px'});
+function drawTail() { const t = $('#tail'); if (!t) return; tailWatch.disconnect(); t.textContent = ended && shown.length > 20 ? 'Это всё.' : ''; if (!ended) tailWatch.observe(t); }
+function redrawRow(it) {
+  const n = shown.indexOf(it), el = n >= 0 && page === 'feed' && $(`#list [data-n="${n}"]`);
+  if (el) { el.outerHTML = rowHtml(it, n); watchCovers(); }
 }
-function theme() {
-  const dark = set.theme === 'dark' || (set.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+function redrawRows() { if (page === 'feed') shown.forEach((it, n) => { const el = $(`#list [data-n="${n}"]`); if (el && el.classList.contains('read') !== !!it.read) el.classList.toggle('read', !!it.read); }); }
+
+/* ---------- действия с записями ---------- */
+const withDups = it => [it, ...(dups.get(it) || [])];
+async function setItem(it, patch, group) {
+  const list = group ? withDups(it) : [it];
+  for (const i of list) Object.assign(i, patch);
+  if (reading && reading.it !== it && reading.it.id === it.id) Object.assign(reading.it, patch);
+  redrawRow(it);
+  await DB.mark({ids: list.map(i => i.id), set: patch});
+  if ('fav' in patch || 'later' in patch || 'read' in patch) syncTouch();
+  recount();
+}
+const markRead = (it, value = true) => setItem(it, {read: value ? 1 : 0}, true);
+async function toggle(it, k) {
+  const on = it[k] ? 0 : 1;
+  await setItem(it, {[k]: on});
+  if (on && (k === 'fav' || k === 'later')) keepOffline(it);
+  toast({fav: ['Убрано из избранного', 'В избранном'], later: ['Убрано из «Позже»', 'Отложено в «Прочитать позже»'], archived: ['Возвращено в ленту', 'В архиве'], important: ['Пометка снята', 'Помечено важным']}[k][on]);
+}
+async function readAll() {
+  const w = where(), n = await DB.count({...w, unread: 1});
+  if (!n) return toast('Непрочитанного здесь нет');
+  if (n > 200 && !await ask(`Отметить прочитанными ${plural(n, 'запись', 'записи', 'записей')}?`, viewName(), 'Отметить')) return;
+  const ids = await DB.ids({...w, unread: 1});
+  await DB.mark({ids, set: {read: 1}});
+  for (const r of rows) r.read = 1;
+  redrawRows(); recount(); syncTouch();
+  toast('Прочитано: ' + n, {label: 'Отменить', run: async () => { await DB.mark({ids, set: {read: 0}}); recount(); loadList(); }});
 }
 
-/* ---------- файлы ---------- */
-function download(name, text, type) {
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+/* ---------- окна ---------- */
+function dialog(html, wire) {
+  const d = $('#dlg'); d.innerHTML = `<form method="dialog">${html}</form>`; d.returnValue = ''; d.showModal(); wire?.(d);
+  return new Promise(ok => d.onclose = () => ok(d.returnValue));
 }
-const xml = s => esc(String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, ''));
-function buildRss() {
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0">\n<channel>\n<title>${xml(mine.title)}</title>\n<link>${xml(mine.link)}</link>\n<description>${xml(mine.desc || mine.title)}</description>\n` +
-    mine.entries.map(e => `<item>\n<title>${xml(e.title)}</title>\n${e.link ? `<link>${xml(e.link)}</link>\n` : ''}<guid isPermaLink="false">${xml(e.id)}</guid>\n<pubDate>${new Date(e.date).toUTCString()}</pubDate>\n<description>${xml(e.text)}</description>\n</item>\n`).join('') + '</channel>\n</rss>\n';
+const ask = async (title, text, yes = 'Да') => await dialog(`<h2>${esc(title)}</h2>${text ? `<p>${esc(text)}</p>` : ''}<div class="line end"><button value="">Отмена</button><button class="main" value="ok">${esc(yes)}</button></div>`) === 'ok';
+async function askText(title, value = '', yes = 'Сохранить', hint = '') {
+  let v = '';
+  const r = await dialog(`<h2>${esc(title)}</h2>${hint ? `<p class="meta">${esc(hint)}</p>` : ''}<input name="v" value="${esc(value)}" aria-label="${esc(title)}" autofocus><div class="line end"><button value="" type="button" data-close>Отмена</button><button class="main" value="ok">${esc(yes)}</button></div>`,
+    d => { d.querySelector('[data-close]').onclick = () => d.close(''); d.querySelector('input').select(); d.querySelector('form').onsubmit = () => { v = d.querySelector('input').value.trim(); }; });
+  return r === 'ok' ? v : null;
 }
-function buildOpml() {
-  return '<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0"><head><title>Мое_лента</title></head><body>\n' +
-    feeds.filter(f => !isSpecial(f.url)).map(f => `<outline type="rss" text="${xml(f.title || f.url)}" category="${xml(f.cat)}" xmlUrl="${xml(f.url)}"/>\n`).join('') + '</body></opml>\n';
+function popup(anchor, list) {
+  const p = $('#pop'), r = anchor.getBoundingClientRect();
+  p.innerHTML = list.filter(Boolean).map((x, i) => x === '-' ? '<hr>' : `<button role="menuitem" data-i="${i}" class="${x.on ? 'on' : ''}">${ic(x.icon || 'right')}<span>${esc(x.name)}</span></button>`).join('');
+  const items = list.filter(Boolean);
+  p.hidden = false; p.style.left = '0'; p.style.top = '0';
+  const w = p.offsetWidth, h = p.offsetHeight;
+  p.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
+  p.style.top = (r.bottom + h + 8 > innerHeight ? Math.max(8, r.top - h - 4) : r.bottom + 4) + 'px';
+  p.onclick = e => { const b = e.target.closest('[data-i]'); if (b) { p.hidden = true; items[b.dataset.i].run(); } };
+  p.querySelector('button')?.focus();
 }
+function itemMenu(btn, it) {
+  popup(btn, [
+    it.link && {icon: 'open', name: 'Открыть на сайте', run: () => { openLink(it.link); markRead(it); }},
+    it.link && {icon: 'link', name: 'Скопировать ссылку', run: () => copyText(it.link)},
+    {icon: 'share', name: 'Поделиться', run: () => shareItem(it)},
+    {icon: 'speak', name: 'Озвучить', run: async () => { speak([await withHtml(it)]); markRead(it); }},
+    '-',
+    {icon: 'important', name: it.important ? 'Снять пометку «Важное»' : 'Пометить важным', run: () => toggle(it, 'important')},
+    {icon: it.archived ? 'unarchive' : 'archive', name: it.archived ? 'Вернуть в ленту' : 'В архив', run: async () => { await toggle(it, 'archived'); dropRow(it); }},
+    {icon: 'eyeoff', name: 'Скрыть запись', run: async () => { await setItem(it, {hidden: 1}); dropRow(it); toast('Запись скрыта', {label: 'Вернуть', run: async () => { await setItem(it, {hidden: 0}); loadList(); }}); }},
+    '-',
+    feedBy(it.feed) && {icon: 'rss', name: 'Все записи: ' + srcName(it), run: () => go('feed', it.feed)},
+    {icon: 'checkall', name: 'Прочитано всё, что старше', run: async () => { const ids = await DB.ids({...where(), unread: 1, to: it.date}); await DB.mark({ids, set: {read: 1}}); recount(); loadList(); toast('Прочитано: ' + ids.length); }}]);
+}
+function dropRow(it) { const n = shown.indexOf(it); if (n >= 0) $(`#list [data-n="${n}"]`)?.classList.add('gone'); }
+const copyText = t => navigator.clipboard.writeText(t).then(() => toast('Скопировано'), () => toast('Скопировать не удалось'));
+function shareItem(it) { if (navigator.share && !window.Win) navigator.share({title: it.title, url: it.link || undefined}).catch(() => {}); else copyText(it.title + '\n' + it.link); }
+function openLink(url) { const u = safeUrl(url); if (!u) return; if (window.Win) Win.open(u); else window.open(u, '_blank', 'noopener'); }
+
+/* ---------- переходы ---------- */
+function go(type, id) { page = 'feed'; V = {type, id}; query = ''; $('#search').value = ''; closeSide(); if (!wide() || viewMode() !== 'three') closeReader(true); render(); }
+function openPage(p) { page = p; closeSide(); closeReader(true); render(); $('#main').scrollTop = 0; }
+const closeSide = () => { document.body.classList.remove('sideopen'); $('#shade').hidden = true; };
+const PAGE_HTML = () => ({subs: pageSubs, games: pageGames, sites: pageSites, mine: pageMine, settings: pageSettings, notes: pageNotes, paper: pagePaper, stats: pageStats});
+function render() {
+  drawFrame(); drawSide();
+  if (page === 'feed') { loadList(); return; }
+  const m = $('#main'), y = m.scrollTop, same = m.dataset.p === page;
+  m.innerHTML = `<div class="pg pg-${page}">${PAGE_HTML()[page]()}</div>`; m.dataset.p = page;
+  $$('select[data-set]').forEach(s => s.value = String(set[s.dataset.set]));
+  if (page === 'settings') window.MMAccount?.mount('#account');
+  m.scrollTop = same ? y : 0;
+}
+function theme() {
+  const dark = set.theme === 'dark' || (set.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches), r = document.documentElement;
+  Object.assign(r.dataset, {theme: dark ? 'dark' : 'light', skin: set.skin, glass: set.glass, face: set.face});
+  r.style.setProperty('--fs', +set.font || 1); r.style.setProperty('--lead', +set.lead || 1.6); r.style.setProperty('--rw', (+set.width || 700) + 'px'); r.style.setProperty('--lw', (+set.listWidth || 400) + 'px');
+  document.body.style.zoom = window.Win ? '' : +set.zoom === 1 ? '' : set.zoom;
+  $('meta[name=theme-color]').content = getComputedStyle(r).getPropertyValue('--bg').trim();
+  window.Win?.look?.({dark, zoom: +set.zoom || 1, bg: getComputedStyle(r).getPropertyValue('--bg').trim(), mica: set.skin !== 'classic'});
+}
+const applyFont = theme;
 
 /* ---------- события ---------- */
 document.addEventListener('click', async e => {
-  const t = e.target.closest('button,a'); if (!t) return;
+  if (!$('#pop')) return; // вкладка уступила базу другой
+  if (!$('#pop').hidden && !e.target.closest('#pop')) $('#pop').hidden = true;
+  const a = e.target.closest('a[href]');
+  if (a && window.Win && /^https?:/.test(a.getAttribute('href')) && !a.dataset.act) { e.preventDefault(); return openLink(a.href); }
+  const t = e.target.closest('button,a,[data-act]'); if (!t) {
+    const row = e.target.closest('#list .row'); if (row && !getSelection().toString()) openItem(+row.dataset.n);
+    return;
+  }
   const d = t.dataset;
-  if (d.page) { page = d.page; render(); scrollTo(0, 0); return; }
-  if (d.mode) { mode = d.mode; limit = 50; open.clear(); return render(); }
-  if (d.cat) { cat = d.cat; limit = 50; return render(); }
-  if (d.preset) { const p = PRESETS[d.preset], f = addFeed(p[2], p[0], p[1]); if (f) { render(); refresh([f]); } return; }
-  const card = t.closest('[data-n]'), it = card && shown[card.dataset.n];
-  const fcard = t.closest('[data-f]'), f = fcard && feeds[fcard.dataset.f];
+  if (t.id === 'menu') { if (wide()) { set.side = !set.side; saveSet(); drawFrame(); } else { document.body.classList.add('sideopen'); $('#shade').hidden = false; } return; }
+  if (t.id === 'refresh') return feeds.length ? refresh(feeds, {}) : toast('Сначала добавьте подписки');
+  if (d.page) { e.preventDefault(); return d.page === 'feed' && page === 'feed' ? go('smart', 'all') : openPage(d.page); }
+  if (d.v) return go(d.v, d.id);
+  const row = t.closest('#list [data-n]'), it = row && shown[row.dataset.n];
   switch (d.act) {
-    case 'starter': PRESETS.filter((p, n) => [0,1,2,7,9,10].includes(n)).forEach(p => addFeed(p[2], p[0], p[1])); render(); refresh(); break;
-    case 'open': open.has(it) ? open.delete(it) : (open.add(it), markRead(it)); store(); render(); break;
-    case 'visit': markRead(it); card.classList.add('read'); store(); break;
-    case 'fav': it.fav = !it.fav; store(); window.MMAccount?.changed(); render(); break;
-    case 'share':
-      if (navigator.share) navigator.share({title: it.title, url: it.link || undefined}).catch(() => {});
-      else navigator.clipboard.writeText(it.title + '\n' + it.link).then(() => toast('Скопировано'), () => toast('Не удалось скопировать'));
-      break;
-    case 'play': {
-      const a = $('#audio'); $('#player').hidden = false; $('#ptitle').textContent = it.title; a.src = it.audio;
-      window.stopSpeak?.(); a.dataset.key = it.audio; const pos = load('pos', {})[it.audio]; if (pos) a.addEventListener('loadedmetadata', () => a.currentTime = pos, {once: true});
-      a.playbackRate = a.defaultPlaybackRate = +$('#speed').value; a.play().catch(() => toast('Нажмите ▶ в плеере'));
-      it.read = true; store(); break;
-    }
-    case 'addfound': {
-      const r = found.list[t.closest('[data-r]').dataset.r], nf = addFeed(r.url, r.cat, r.title);
-      if (nf) { render(); await loadFeed(nf); store(); toast(nf.error ? 'Добавлено, но не загрузилось: ' + nf.error : 'Добавлено в ленту'); if (page === 'subs') render(); }
-      break;
-    }
-    case 'followhub': followHub(); render(); break;
-    case 'hubretry': hubError = ''; render(); break;
-    case 'readall': shown.forEach(i => markRead(i)); store(); render(); break;
-    case 'more': limit += 50; render(); break;
-    case 'del': if (confirm('Удалить подписку «' + (f.title || f.url) + '»?')) { feeds.splice(feeds.indexOf(f), 1); items = items.filter(i => i.fav || i.feed !== f.url); cat = 'Все'; store(); render(); } break;
-    case 'retry': await refresh([f]); break;
-    case 'opmlout': download('moe_lenta.opml', buildOpml(), 'text/xml'); break;
-    case 'edel': mine.entries.splice(t.closest('[data-e]').dataset.e, 1); save('mine', mine); render(); break;
-    case 'xml': if (!mine.title || !safeUrl(mine.link)) toast('Заполните название и адрес сайта'); else download('feed.xml', buildRss(), 'application/rss+xml'); break;
-    case 'tgtest': toast(await sendTg('Мое_лента: проверка связи ✅') ? 'Отправлено' : 'Не получилось: проверьте токен и ID чата'); break;
-    case 'help': { e.preventDefault(); const el = $(t.getAttribute('href')); el.open = true; el.scrollIntoView(); break; }
-    case 'backup': download('moe_lenta_backup.json', JSON.stringify({feeds, mine, set: {...set, tgToken: '', itad: ''}, fav: items.filter(i => i.fav)}), 'application/json'); break;
+    case 'twist': { const x = dirById(d.id); x.open = !x.open; save('dirs', dirs); drawSide(); break; }
+    case 'newdir': { const n = await askText('Новая папка', '', 'Создать'); if (n) { addDir(n); drawSide(); } break; }
+    case 'view': set.view = d.id; saveSet(); if (page !== 'feed') page = 'feed'; closeReader(true); render(); break;
+    case 'open': if (it) { if (e.ctrlKey || e.metaKey) { e.preventDefault(); openLink(it.link); markRead(it); break; } e.preventDefault(); openItem(+row.dataset.n); } break;
+    case 'read1': markRead(it, !it.read); break;
+    case 'fav': case 'later': if (it) toggle(it, d.act); break;
+    case 'menu': if (it) itemMenu(t, it); break;
+    case 'readall': readAll(); break;
+    case 'speakall': speak(await Promise.all(shown.slice(0, 30).map(withHtml))); break;
+    case 'unreadonly': set.unreadOnly = !set.unreadOnly; saveSet(); loadList(); break;
+    case 'sort': popup(t, [['new', 'Сначала новые'], ['old', 'Сначала старые'], ['important', 'Сначала важные'], ['unread', 'Сначала непрочитанные'], ['source', 'По источникам']].map(([k, name]) => ({name, icon: set.sort === k ? 'checkall' : 'sort', on: set.sort === k, run: () => { set.sort = k; saveSet(); loadList(); }}))); break;
+    case 'savetopic': { const n = await askText('Следить за темой', query, 'Следить', 'Тема появится слева. Можно вписать несколько слов через запятую.'); if (n) { set.topics.push({id: 't' + Date.now().toString(36), name: n.split(',')[0], words: n}); saveSet(); go('topic', set.topics.at(-1).id); } break; }
+    case 'starter': for (const c of STARTER) addFeed(c[2], c[0], c[1], addDir(c[0]).id); render(); refresh(); break;
+    case 'retry1': { const f = feedBy(V.id); if (f) { await refresh([f]); loadList(); } break; }
+    case 'editfeed': editFeeds([feedBy(d.url || V.id)]); break;
+    case 'editdir': editDir(dirById(d.id || V.id)); break;
   }
 });
-document.addEventListener('submit', async e => {
-  e.preventDefault();
-  if (e.target.id === 'find') return findSources($('#fq').value.trim(), $('#fkind').value);
-  if (e.target.id === 'add') {
-    const btn = e.target.querySelector('button'), input = $('#url').value, category = $('#acat').value;
-    btn.disabled = true; btn.textContent = 'Ищу ленту…';
-    try {
-      const url = await resolve(input);
-      const f = addFeed(url, category, url.startsWith('https://news.google.com/rss/search') && !/^https?:/i.test(input.trim()) ? 'Поиск: ' + input.trim() : '');
-      if (f) { await loadFeed(f); store(); toast(f.error ? 'Добавлено, но не загрузилось: ' + f.error : 'Подписка добавлена'); }
-    } catch (err) { toast('Не получилось: ' + err.message); }
-    if (page === 'subs') render();
-  }
-  if (e.target.id === 'entry') {
-    mine.entries.unshift({id: 'ml-' + Date.now(), title: $('#et').value.trim(), link: safeUrl($('#el').value), text: $('#ed').value.trim(), date: Date.now()});
-    save('mine', mine); render();
-  }
+$('#shade').addEventListener('click', closeSide);
+let typing;
+$('#search').addEventListener('input', e => { clearTimeout(typing); typing = setTimeout(() => { query = e.target.value.trim(); if (page !== 'feed') { page = 'feed'; drawFrame(); drawSide(); } if (viewMode() !== 'three') closeReader(true); loadList(); }, 220); });
+document.addEventListener('input', e => { if (e.target.id === 'sfind') { sideFilter = e.target.value; const p = e.target.selectionStart; drawSide(); const i = $('#sfind'); i?.focus(); i?.setSelectionRange(p, p); } });
+document.addEventListener('contextmenu', e => {
+  const row = e.target.closest('#list [data-n]'); if (row && !getSelection().toString()) { e.preventDefault(); return itemMenu(at(e), shown[row.dataset.n]); }
+  const nv = e.target.closest('#side [data-v]'); if (!nv) return;
+  if (nv.dataset.v === 'feed') { e.preventDefault(); feedMenu(at(e), feedBy(nv.dataset.id)); }
+  if (nv.dataset.v === 'dir') { e.preventDefault(); dirMenu(at(e), dirById(nv.dataset.id)); }
+  if (nv.dataset.v === 'topic') { e.preventDefault(); popup(at(e), [{icon: 'delete', name: 'Не следить за темой', run: () => { set.topics = set.topics.filter(x => x.id !== nv.dataset.id); saveSet(); go('smart', 'all'); }}]); }
 });
-document.addEventListener('change', async e => {
-  const t = e.target, d = t.dataset;
-  if (d.set) {
-    set[d.set] = ['every','font'].includes(d.set) ? +t.value : ['tgOn','dedup','swipe'].includes(d.set) ? t.value === 'true' : t.value.trim(); save('set', set); theme(); applyFont(); window.syncNotify?.().catch(() => {}); return;
-  }
-  if (d.mine) { mine[d.mine] = t.value.trim(); save('mine', mine); return; }
-  if (d.chg === 'cat') { feeds[t.closest('[data-f]').dataset.f].cat = t.value; save('feeds', feeds); return; }
-  if (t.id === 'speed') { $('#audio').playbackRate = $('#audio').defaultPlaybackRate = +t.value; return; }
-  const file = t.files && t.files[0]; if (!file) return;
-  try {
-    const text = await file.text();
-    if (t.id === 'opml') {
-      const doc = new DOMParser().parseFromString(text, 'text/xml'); let n = 0;
-      doc.querySelectorAll('outline[xmlUrl]').forEach(o => { const u = safeUrl(o.getAttribute('xmlUrl')); if (u && !feeds.some(f => f.url === u) && addFeed(u, o.getAttribute('category'), o.getAttribute('text'))) n++; });
-      toast('Добавлено подписок: ' + n); render(); refresh();
-    }
-    if (t.id === 'xmlin') {
-      const doc = new DOMParser().parseFromString(text, 'text/xml'), ch = doc.querySelector('channel');
-      if (!ch) throw new Error('нет channel');
-      mine = {title: first(ch, 'title'), link: first(ch, 'link'), desc: first(ch, 'description'), entries: kids(ch, 'item').map(i => ({id: first(i, 'guid') || String(Math.random()), title: first(i, 'title'), link: safeUrl(first(i, 'link')), text: first(i, 'description'), date: Date.parse(first(i, 'pubdate', 'pubDate')) || Date.now()}))};
-      save('mine', mine); render();
-    }
-    if (t.id === 'restore') {
-      const b = JSON.parse(text);
-      if (!Array.isArray(b.feeds)) throw new Error('не тот файл');
-      feeds = b.feeds.filter(f => isSpecial(f.url) || safeUrl(f.url)).map(f => ({url: f.url, title: String(f.title || ''), cat: CATS.includes(f.cat) ? f.cat : 'Другое'}));
-      mine = b.mine && Array.isArray(b.mine.entries) ? b.mine : mine;
-      // токен, чат, посредник и отправку из файла не берём: они остаются как были
-      for (const k of ['theme', 'words', 'every', 'stop', 'font', 'dedup', 'swipe']) if (b.set && k in b.set) set[k] = b.set[k];
-      items = (b.fav || []).filter(i => isSpecial(i.feed) || safeUrl(i.feed)).map(i => ({...i, link: safeUrl(i.link), img: safeUrl(i.img), audio: safeUrl(i.audio), title: String(i.title), html: String(i.html || ''), date: +i.date || 0, fav: true}));
-      store(); save('mine', mine); save('set', set); theme(); applyFont(); toast('Восстановлено'); render(); refresh();
-    }
-  } catch (err) { toast('Не удалось прочитать файл: ' + err.message); }
-});
-$('#search').addEventListener('input', e => { query = e.target.value.trim().toLowerCase(); page = 'feed'; limit = 50; render(); });
-$('#refresh').addEventListener('click', () => feeds.length ? refresh() : toast('Сначала добавьте подписки'));
-let lastPos = 0;
-$('#audio').addEventListener('timeupdate', e => { const a = e.target; if (Date.now() - lastPos > 5000 && a.currentTime > 5) { lastPos = Date.now(); const p = load('pos', {}); p[a.dataset.key] = a.currentTime; save('pos', p); } });
-$('#pclose').addEventListener('click', () => { $('#audio').pause(); $('#player').hidden = true; });
+const at = e => ({getBoundingClientRect: () => ({left: e.clientX, right: e.clientX + 200, top: e.clientY, bottom: e.clientY})});
 
-let lastAuto = Date.now();
-setInterval(() => { if (set.every && Date.now() - lastAuto >= set.every * 60000) { lastAuto = Date.now(); refresh(); } }, 60000);
-// extra.js подключён после этого файла, поэтому запуск — когда загружены оба
-addEventListener('DOMContentLoaded', () => {
-  if (!load('hubAdded', false)) { addFeed(HUB_FEED, 'Мои сайты', 'Мои сайты — обновления'); save('hubAdded', true); }
-  theme(); applyFont(); render(); refresh();
+/* ---------- перетаскивание ---------- */
+let drag = null;
+document.addEventListener('dragstart', e => { const el = e.target.closest?.('[data-drag]'); if (!el) return; drag = {kind: el.dataset.drag, id: el.dataset.id}; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', el.dataset.id); });
+const dropDir = e => drag && e.target.closest?.('#side [data-dir]');
+document.addEventListener('dragover', e => { const el = dropDir(e); $$('#side .drop').forEach(x => x !== el && x.classList.remove('drop')); if (!el) return; e.preventDefault(); el.classList.add('drop'); });
+document.addEventListener('drop', e => {
+  const el = dropDir(e); if (!el) return;
+  e.preventDefault();
+  const to = el.dataset.dir;
+  if (drag.kind === 'feed') { const f = feedBy(drag.id); f.dir = to; f.cat = catOf(f); save('feeds', feeds); toast('Перемещено: ' + (to ? dirById(to).name : 'без папки')); }
+  else if (!moveDir(drag.id, to)) toast('Папку нельзя положить в саму себя');
+  drag = null; drawSide();
 });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+document.addEventListener('dragend', () => { drag = null; $$('#side .drop').forEach(x => x.classList.remove('drop')); });
+
+/* ---------- клавиши ---------- */
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if (!$('#pop').hidden) { $('#pop').hidden = true; return; } if (document.body.classList.contains('sideopen')) return closeSide(); }
+  if (e.ctrlKey && e.key.toLowerCase() === 'f' && !$('#dlg').open) { e.preventDefault(); if (reading) return readerFind(); return $('#search').focus(); }
+  if (e.ctrlKey || e.altKey || e.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || $('#dlg').open) return;
+  const it = reading?.it || shown[cur], step = n => { const to = Math.max(0, Math.min(shown.length - 1, cur + n)); if (shown[to] && page === 'feed') openItem(to, true); };
+  const k = {j: () => step(1), k: () => step(-1), 'о': () => step(1), 'л': () => step(-1), n: () => step(1), p: () => step(-1), ArrowDown: () => viewMode() === 'three' && !e.target.closest?.('#reader') ? step(1) : 0, ArrowUp: () => viewMode() === 'three' && !e.target.closest?.('#reader') ? step(-1) : 0,
+    s: () => it && toggle(it, 'fav'), 'ы': () => it && toggle(it, 'fav'), l: () => it && toggle(it, 'later'), 'д': () => it && toggle(it, 'later'), m: () => it && markRead(it, !it.read), 'ь': () => it && markRead(it, !it.read),
+    o: () => it && openLink(it.link), 'щ': () => it && openLink(it.link), r: () => refresh(), 'к': () => refresh(), '/': () => $('#search').focus(), f: () => reading && fullReader(), 'а': () => reading && fullReader()}[e.key];
+  if (k && k() !== 0) e.preventDefault();
+});
+let wasWide = wide();
+addEventListener('resize', () => { if (wide() !== wasWide) { wasWide = wide(); closeSide(); render(); } });
+document.addEventListener('pointerdown', e => {
+  if (!e.target.closest('#split')) return;
+  const x0 = e.clientX, w0 = +set.listWidth, z = +set.zoom && !window.Win ? +set.zoom : 1;
+  const move = ev => { set.listWidth = Math.max(300, Math.min(640, w0 + (ev.clientX - x0) / z)); document.documentElement.style.setProperty('--lw', set.listWidth + 'px'); };
+  const up = () => { removeEventListener('pointermove', move); saveSet(); };
+  addEventListener('pointermove', move); addEventListener('pointerup', up, {once: true}); e.preventDefault();
+});
