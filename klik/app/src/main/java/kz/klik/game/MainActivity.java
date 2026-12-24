@@ -52,7 +52,13 @@ public class MainActivity extends Activity {
     private boolean dirty;
     private Cloud.Session session;
     private Cloud.Update update;
-    private boolean cloudBusy, conflictOpen;
+    /** choice — открыто окно выбора; cloudPaused — игрок отложил выбор, до следующего запуска не спрашиваем и ничего не пишем. */
+    private boolean cloudBusy, choice, cloudPaused;
+    private CloudSync.State sync;
+    /** Прогресс на начало захода и решал ли игрок что-нибудь с тех пор: так отличаем «ничего нового» от своей игры. */
+    private String startJson = "";
+    private boolean touched;
+    private long startT;
     private Sfx sfx;
     private Vibrator vibrator;
     private final Random rnd = new Random();
@@ -70,7 +76,8 @@ public class MainActivity extends Activity {
         int theme = prefs.getInt("theme", prefs.getBoolean("dark", false) ? 1 : 0);
         game.themeId = theme; game.accentId = prefs.getInt("accent", 0);
         game.th = Theme.make(game.themeId, game.accentId);
-        game.fs = prefs.getFloat("fs", 1f);
+        // крупный текст из настроек Android работает и здесь, пока игрок не выбрал размер сам
+        game.fs = prefs.getFloat("fs", getResources().getConfiguration().fontScale >= 1.15f ? 1.12f : 1f);
         game.animOn = prefs.getBoolean("anim", true);
         game.density = getResources().getDisplayMetrics().density;
         game.soundOn = prefs.getBoolean("sound", true); game.volume = prefs.getInt("volume", 60); game.vibOn = prefs.getBoolean("vib", true);
@@ -80,6 +87,7 @@ public class MainActivity extends Activity {
         if (BuildConfig.CLOUD) loadSession();
         if (session != null) economy.flags |= Economy.FLAG_CLOUD;
         if (game.themeId == 1) economy.flags |= Economy.FLAG_NIGHT;
+        startJson = Store.toJson(economy);
         head = new View(this) {
             @Override protected void onDraw(Canvas c) {
                 long wait = game.drawHead(c);
@@ -90,6 +98,7 @@ public class MainActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         root.addView(game); root.addView(head);
         setContentView(root);
+        new Access(game, head);
         root.setOnApplyWindowInsetsListener((v, in) -> { readInsets(in); return in; });
         fullscreen();
         if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::goBack);
@@ -99,14 +108,14 @@ public class MainActivity extends Activity {
             try { sfx = new Sfx(this); } catch (RuntimeException ex) { sfx = null; }
             if (!BuildConfig.CLOUD) return;
             if (System.currentTimeMillis() - prefs.getLong("upd_at", 0) > 12 * 3600000L || prefs.getLong("upd_at", 0) > System.currentTimeMillis()) checkUpdate(false);
-            if (signedIn()) cloudCheckOnStart();
         });
     }
 
     @Override protected void onPause() {
         super.onPause();
         game.pauseGame();
-        if (signedIn()) cloudUpload(false);
+        cloud(false);
+        startJson = Store.toJson(economy); touched = false;
     }
 
     @Override protected void onDestroy() {
@@ -115,7 +124,12 @@ public class MainActivity extends Activity {
         writer.shutdown();   // уже поставленные записи завершатся
     }
 
-    @Override protected void onResume() { super.onResume(); fullscreen(); game.resumeGame(); }
+    @Override protected void onResume() {
+        super.onResume(); fullscreen();
+        startT = SystemClock.elapsedRealtime();
+        game.resumeGame();
+        cloud(false);   // вдруг играли на другом устройстве
+    }
 
     /** Для Android 12 и старше; на новых «Назад» приходит через OnBackInvokedDispatcher (см. onCreate). */
     @SuppressLint("GestureBackNavigation")
@@ -169,6 +183,10 @@ public class MainActivity extends Activity {
 
     private void say(String text) { game.toast(text); }
 
+    /** Сообщение внизу экрана вслух, если включена программа чтения с экрана. */
+    @SuppressWarnings("deprecation")
+    void announce(String text) { if (game != null && game.listen) game.announceForAccessibility(text); }
+
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
     /** Выполнить на экране, если окно ещё живо: ответ сети может прийти, когда игру уже закрыли. */
@@ -182,8 +200,9 @@ public class MainActivity extends Activity {
         if (l != null) {
             Store.applyJson(economy, l.game); dev = l.dev;
             files.keepCopies(System.currentTimeMillis());
-            return l.source > 0 ? "Сохранение было повреждено. Восстановлена последняя целая копия." : null;
+            return files.newer ? NEWER : l.source > 0 ? "Сохранение было повреждено. Восстановлена последняя целая копия." : null;
         }
+        if (files.newer) return NEWER;
         if (Store.hasLegacy(prefs)) {
             Store.loadLegacy(prefs, economy);
             try { dev.put("wall", prefs.getLong("time", 0)); } catch (org.json.JSONException ignored) { }
@@ -193,6 +212,8 @@ public class MainActivity extends Activity {
         return broken[0] ? "Сохранение повреждено, целых копий нет. Игра началась заново." : null;
     }
 
+    private static final String NEWER = "Сохранение сделано более новой версией игры. Оно не тронуто: обновите «Клик».";
+
     private int bootCount() { return Settings.Global.getInt(getContentResolver(), "boot_count", -1); }
 
     /** Сколько секунд игра была закрыта (см. SaveFile.awaySeconds). */
@@ -201,8 +222,10 @@ public class MainActivity extends Activity {
                 System.currentTimeMillis(), SystemClock.elapsedRealtime(), bootCount());
     }
 
-    /** Что-то важное изменилось: сохранить при ближайшей возможности. */
-    void changed() {
+    /** Игрок что-то решил: сохранить при ближайшей возможности. */
+    void changed() { touched = true; saveLater(); }
+
+    void saveLater() {
         if (dirty) return;
         dirty = true;
         game.postDelayed(() -> { if (dirty) saveSoon(); }, 700);
@@ -215,7 +238,7 @@ public class MainActivity extends Activity {
         final JSONObject d = new JSONObject();
         try {
             long now = System.currentTimeMillis();
-            d.put("wall", now).put("maxWall", now).put("elapsed", SystemClock.elapsedRealtime()).put("boot", bootCount());
+            d.put("wall", now).put("maxWall", SaveFile.maxWall(dev.optLong("maxWall", 0), now)).put("elapsed", SystemClock.elapsedRealtime()).put("boot", bootCount());
         } catch (org.json.JSONException ignored) { }
         dev = d;
         if (!writer.isShutdown()) writer.execute(() -> files.save(json, d));
@@ -249,7 +272,7 @@ public class MainActivity extends Activity {
                 try { out.write(SaveFile.exportCode(economy).getBytes("UTF-8")); } finally { out.close(); }
                 economy.flags |= Economy.FLAG_CLOUD; changed();
                 say("Прогресс сохранён в файл");
-            } else if (req == REQ_IMPORT) askImport(SaveFile.importCode(SaveFile.read(getContentResolver().openInputStream(u))));
+            } else if (req == REQ_IMPORT) askImport(SaveFile.read(getContentResolver().openInputStream(u)));
         } catch (Exception ex) { say(req == REQ_EXPORT ? "Не удалось записать файл" : "Не удалось прочитать файл"); }
     }
 
@@ -263,33 +286,41 @@ public class MainActivity extends Activity {
         ClipboardManager c = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
         ClipData d = c.getPrimaryClip();
         CharSequence t = d == null || d.getItemCount() == 0 ? null : d.getItemAt(0).coerceToText(this);
-        askImport(t == null || t.length() > 1 << 20 ? null : SaveFile.importCode(t.toString()));
+        askImport(t == null || t.length() > 1 << 20 ? null : t.toString());
     }
 
     void restoreBackup() {
-        final SaveFile.Loaded day = files.loadBackup(SaveFile.DAY), bak = files.loadBackup(SaveFile.BAK);
-        if (day == null && bak == null) { say("Копий пока нет: они появятся после следующего запуска."); return; }
-        AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle(L.t("Вернуть копию"));
-        StringBuilder m = new StringBuilder(L.t("Прогресс на телефоне будет заменён.")).append("\n");
-        if (bak != null) { m.append("\n").append(L.f("Прошлый запуск (%s): %s", stamp(files.backupTime(SaveFile.BAK)), Store.summary(bak.game))); b.setPositiveButton(L.t("Прошлый запуск"), (d, w) -> replaceGame(bak.game)); }
-        if (day != null) { m.append("\n").append(L.f("Вчера (%s): %s", stamp(files.backupTime(SaveFile.DAY)), Store.summary(day.game))); b.setNeutralButton(L.t("Вчера"), (d, w) -> replaceGame(day.game)); }
-        b.setMessage(m).setNegativeButton(L.t("Отмена"), null).show();
+        final String[] file = {SaveFile.BAK, SaveFile.DAY, SaveFile.ALT}, label = {"Прошлый запуск (%s): %s", "Вчера (%s): %s", "До последней замены (%s): %s"};
+        final java.util.ArrayList<String> game = new java.util.ArrayList<>(), text = new java.util.ArrayList<>();
+        for (int k = 0; k < 3; k++) {
+            SaveFile.Loaded l = files.loadBackup(file[k]);
+            if (l != null) { game.add(l.game); text.add(L.f(label[k], stamp(files.backupTime(file[k])), Store.summary(l.game))); }
+        }
+        if (game.isEmpty()) { say("Копий пока нет: они появятся после следующего запуска."); return; }
+        new AlertDialog.Builder(this).setTitle(L.t("Какую копию вернуть?"))
+                .setItems(text.toArray(new String[0]), (d, w) -> confirmReplace(text.get(w), game.get(w)))
+                .setNegativeButton(L.t("Отмена"), null).show();
     }
 
-    private void askImport(final String json) {
-        if (json == null) { say("Это не сохранение «Клика» или оно повреждено. Прогресс не изменён."); return; }
+    private void askImport(String text) {
+        String json = SaveFile.importCode(text);
+        if (json == null) { say(SaveFile.codeNewer(text) ? "Это сохранение из более новой версии «Клика». Сначала обновите игру." : "Это не сохранение «Клика» или оно повреждено. Прогресс не изменён."); return; }
+        confirmReplace(L.f("В файле: %s.", Store.summary(json)), json);
+    }
+
+    private void confirmReplace(String what, final String json) {
         new AlertDialog.Builder(this).setTitle(L.t("Загрузить прогресс?"))
-                .setMessage(L.f("В файле: %s.", Store.summary(json)) + "\n" + L.f("На телефоне: %s.", Store.summary(Store.toJson(economy))) + "\n\n" + L.t("Прогресс на телефоне будет заменён."))
-                .setPositiveButton(L.t("Загрузить"), (d, w) -> replaceGame(json)).setNegativeButton(L.t("Отмена"), null).show();
+                .setMessage(what + "\n\n" + L.f("На этом устройстве: %s.", Store.summary(Store.toJson(economy))) + "\n\n" + L.t("Прогресс здесь будет заменён. Прежний останется в «Вернуть копию»."))
+                .setPositiveButton(L.t("Загрузить"), (d, w) -> { if (replaceGame(json, 0)) { touched = true; say("Прогресс загружен"); } }).setNegativeButton(L.t("Отмена"), null).show();
     }
 
-    /** Заменяет прогресс, а прежний оставляет копией, чтобы ошибку можно было отменить. */
-    private void replaceGame(String json) {
+    /** Заменяет прогресс. Прежний остаётся в отдельной копии; без неё замену не начинаем. */
+    private boolean replaceGame(String json, double away) {
         saveNow();
-        files.keepCopies(System.currentTimeMillis());
-        if (!Store.applyJson(economy, json)) { say("Сохранение повреждено, прогресс не изменён."); return; }
-        game.reloaded(); saveNow();
-        say("Прогресс загружен");
+        if (!files.keepAlt(Store.toJson(economy))) { say("Не удалось сохранить копию. Прогресс не изменён."); return false; }
+        if (!Store.applyJson(economy, json)) { say("Сохранение повреждено, прогресс не изменён."); return false; }
+        saveNow(); game.reloaded(away);
+        return true;
     }
 
     // ---------------------------------------------------------------- язык и числа
@@ -402,16 +433,19 @@ public class MainActivity extends Activity {
     }
 
     // ---------------------------------------------------------------- вход и регистрация
+    private static final String DEVICE = "Android";
+
     private void loadSession() {
         String uid = prefs.getString("fb_uid", ""), rt = prefs.getString("fb_refresh", "");
         if (uid.isEmpty() || rt.isEmpty()) return;
         session = new Cloud.Session();
         session.uid = uid; session.refreshToken = rt; session.email = prefs.getString("fb_email", "");
+        sync = new CloudSync.State(prefs, uid);
     }
 
     private void saveSession() {
         SharedPreferences.Editor ed = prefs.edit();
-        if (session == null) ed.remove("fb_uid").remove("fb_refresh").remove("fb_email").remove("cloud_ts");
+        if (session == null) ed.remove("fb_uid").remove("fb_refresh").remove("fb_email");
         else ed.putString("fb_uid", session.uid).putString("fb_refresh", session.refreshToken).putString("fb_email", session.email);
         ed.apply();
     }
@@ -464,10 +498,10 @@ public class MainActivity extends Activity {
             ui(new Runnable() { public void run() {
                 if (fs == null) { say(ferr); return; }
                 session = fs; saveSession();
-                economy.flags |= Economy.FLAG_CLOUD; changed();
-                prefs.edit().remove("cloud_ts").apply();
+                sync = new CloudSync.State(prefs, fs.uid); cloudPaused = false;
+                economy.flags |= Economy.FLAG_CLOUD; saveLater();
                 say(L.f("Вы вошли как %s", fs.email));
-                cloudCheckOnStart();
+                cloud(true);
             } });
         } }).start();
     }
@@ -475,115 +509,131 @@ public class MainActivity extends Activity {
     void signOut() {
         session = null; saveSession();
         game.cloudLine = "";
-        say("Вы вышли из аккаунта. Прогресс остался на этом телефоне.");
+        say("Вы вышли из аккаунта. Прогресс остался на этом устройстве.");
     }
 
     // ---------------------------------------------------------------- облако
     private static String stamp(long t) { return new SimpleDateFormat("d MMM, HH:mm", L.en ? Locale.ENGLISH : new Locale("ru")).format(new Date(t)); }
 
-    /** При входе и запуске: если в облаке есть более новое или чужое сохранение — спросить; если нет — просто сохранить. */
-    private void cloudCheckOnStart() {
-        if (cloudBusy) return;
-        cloudBusy = true;
-        final String local = Store.toJson(economy);
-        final long knownTs = prefs.getLong("cloud_ts", 0);
-        new Thread(new Runnable() { public void run() {
-            Cloud.Remote r = null; String err = null; boolean expired = false;
-            try { r = Cloud.read(session); } catch (Cloud.CloudException ex) { err = ex.getMessage(); expired = ex.sessionExpired; }
-            final Cloud.Remote fr = r; final String ferr = err; final boolean fexp = expired;
-            ui(new Runnable() { public void run() {
-                cloudBusy = false;
-                if (ferr != null) { if (fexp) signOut(); say(ferr); return; }
-                if (fr == null) { cloudUpload(true); return; }
-                if (fr.updatedAt == knownTs) { cloudUpload(false); return; }
-                askConflict(fr, local);
-            } });
-        } }).start();
+    /** Раз в минуту, при сворачивании и возвращении в игру. */
+    void cloudAuto() { cloud(false); }
+
+    private boolean fresh() { return economy.bought == 0 && economy.prestige == 0; }
+
+    /** С последнего обмена с облаком здесь ничего не решали: можно продолжить с того места, где остановились на другом устройстве. */
+    private boolean clean(String json) {
+        return CloudSync.clean(sync, json) || !touched && SystemClock.elapsedRealtime() - startT < 120000 && CloudSync.clean(sync, startJson);
     }
 
-    /** Облако и телефон разошлись — пусть решит игрок. */
-    private void askConflict(final Cloud.Remote remote, String localJson) {
-        if (conflictOpen) return;
-        conflictOpen = true;
-        String msg = L.f("В облаке (%s): %s.", stamp(remote.updatedAt), Store.summary(remote.json)) + "\n\n" + L.f("На телефоне: %s.", Store.summary(localJson)) + "\n\n" + L.t("Какой прогресс оставить?");
-        new AlertDialog.Builder(this).setTitle(L.t("Два сохранения")).setMessage(msg).setCancelable(false)
-                .setPositiveButton(L.t("Из облака"), new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
-                    conflictOpen = false; applyRemote(remote);
-                } })
-                .setNegativeButton(L.t("С телефона"), new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
-                    conflictOpen = false; cloudUpload(true);
-                } })
-                .setNeutralButton(L.t("Позже"), new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
-                    conflictOpen = false;
-                } })
-                .show();
-    }
-
-    private void applyRemote(Cloud.Remote remote) {
-        saveNow(); files.keepCopies(System.currentTimeMillis());
-        if (Store.applyJson(economy, remote.json)) {
-            prefs.edit().putLong("cloud_ts", remote.updatedAt).apply();
-            game.reloaded(); saveNow();
-            game.cloudLine = L.f("Загружено из облака: %s", stamp(remote.updatedAt));
-            say("Прогресс загружен из облака.");
-        } else say("Сохранение в облаке повреждено, телефон не изменён.");
-    }
-
-    /** Раз в минуту и при сворачивании: тихо сохранить в облако, если там не появилось чужого. */
-    void cloudAuto() { cloudUpload(false); }
-
-    /** force = true — перезаписать облако, не проверяя, что там было. */
-    private void cloudUpload(final boolean force) {
-        if (session == null || cloudBusy) return;
-        cloudBusy = true;
+    /** Обмен с облаком: что делать с прогрессом, решает CloudSync. manual — игрок нажал кнопку, поэтому показываем и ошибки. */
+    private void cloud(final boolean manual) {
+        if (session == null || cloudBusy || choice || cloudPaused && !manual) return;
         final String json = Store.toJson(economy);
-        final long ts = System.currentTimeMillis(), knownTs = prefs.getLong("cloud_ts", 0);
-        final Cloud.Session s = session;
-        new Thread(new Runnable() { public void run() {
-            String err = null; boolean expired = false, changed = false; Cloud.Remote remote = null;
-            try {
-                long remoteTs = force ? knownTs : Cloud.readUpdatedAt(s);
-                if (!force && remoteTs != 0 && remoteTs != knownTs) { changed = true; remote = Cloud.read(s); }
-                else Cloud.write(s, json, ts);
-            } catch (Cloud.CloudException ex) { err = ex.getMessage(); expired = ex.sessionExpired; }
-            final String ferr = err; final boolean fexp = expired, fch = changed; final Cloud.Remote fr = remote;
-            ui(new Runnable() { public void run() {
+        final boolean clean = clean(json), fresh = fresh();
+        net(manual, c -> c.sync(json, clean, fresh), r -> cloudResult(r, manual));
+    }
+
+    private interface Job { CloudSync.Result run(CloudSync c) throws Cloud.CloudException; }
+    private interface Done { void run(CloudSync.Result r); }
+
+    /** Сеть — в фоне, результат — на экране. */
+    private void net(final boolean manual, final Job job, final Done done) {
+        cloudBusy = true;
+        final CloudSync c = new CloudSync(session, sync, DEVICE);
+        new Thread(() -> {
+            CloudSync.Result r = null; Cloud.CloudException err = null;
+            try { r = job.run(c); } catch (Cloud.CloudException ex) { err = ex; }
+            final CloudSync.Result fr = r; final Cloud.CloudException fe = err;
+            ui(() -> {
                 cloudBusy = false;
+                if (session == null) return;
                 saveSession();
-                if (ferr != null) { if (fexp) signOut(); game.cloudLine = ferr; game.redraw(); return; }
-                if (fch && fr != null) { askConflict(fr, json); return; }
-                prefs.edit().putLong("cloud_ts", ts).apply();
-                game.cloudLine = L.f("Сохранено в облако: %s", stamp(ts));
-                game.redraw();
-            } });
-        } }).start();
+                if (fe != null) {
+                    if (fe.sessionExpired) signOut();
+                    game.cloudLine = L.t(fe.getMessage());
+                    if (manual || fe.sessionExpired) say(fe.getMessage());
+                    game.redraw();
+                } else done.run(fr);
+            });
+        }).start();
+    }
+
+    private void cloudResult(CloudSync.Result r, boolean manual) {
+        if (r == null) return;
+        CloudSync.Remote m = r.remote;
+        switch (r.kind) {
+            case SAVED: case SAME:
+                cloudPaused = false;
+                game.cloudLine = L.f("Сохранено в облако: %s", stamp(r.at));
+                if (manual) say("Прогресс в облаке");
+                break;
+            case LOADED:
+                if (touched && !fresh()) { askChoice(m); break; }   // пока ждали ответа, игрок успел что-то решить
+                takeCloud(m); say(m.name.isEmpty() ? L.t("Прогресс загружен из облака.") : L.f("Продолжаем с того места, где вы остановились: %s", m.name));
+                break;
+            case CONFLICT: askChoice(m); break;
+            case BROKEN: askBroken(m); break;
+            case NEWER:
+                cloudPaused = true; game.cloudLine = L.t("В облаке прогресс более новой версии. Обновите игру.");
+                say(game.cloudLine);
+        }
+        game.redraw();
+    }
+
+    private void takeCloud(CloudSync.Remote m) {
+        if (!replaceGame(m.json, m.awaySeconds())) return;
+        startJson = Store.toJson(economy); touched = false; startT = SystemClock.elapsedRealtime();
+        new CloudSync(session, sync, DEVICE).loaded(m, startJson);
+        cloudPaused = false;
+        game.cloudLine = L.f("Загружено из облака: %s", stamp(m.at));
+    }
+
+    /** Две разные истории игры: решает игрок. Обе версии остаются, что бы он ни выбрал. */
+    private void askChoice(final CloudSync.Remote m) {
+        if (choice) return;
+        choice = true;
+        String where = m.name.isEmpty() ? stamp(m.at) : m.name + ", " + stamp(m.at);
+        String msg = L.f("В облаке (%s): %s.", where, Store.summary(m.json)) + "\n\n" + L.f("На этом устройстве: %s.", Store.summary(Store.toJson(economy)))
+                + "\n\n" + L.t("Какой прогресс оставить? Второй не пропадёт: он останется в «Вернуть копию».");
+        new AlertDialog.Builder(this).setTitle(L.t("Два сохранения")).setMessage(msg).setCancelable(false)
+                .setPositiveButton(L.t("Из облака"), (d, w) -> {
+                    choice = false;
+                    final String mine = Store.toJson(economy);
+                    takeCloud(m); say("Прогресс загружен из облака.");
+                    net(false, c -> { c.keepAside(mine); return null; }, this::ignore);
+                })
+                .setNegativeButton(L.t("С этого устройства"), (d, w) -> { choice = false; keepMine(m); })
+                .setNeutralButton(L.t("Позже"), (d, w) -> { choice = false; later("Два сохранения ждут выбора. Нажмите «Сохранить»."); }).show();
+    }
+
+    private void askBroken(final CloudSync.Remote m) {
+        choice = true;
+        new AlertDialog.Builder(this).setTitle(L.t("Сохранение в облаке повреждено")).setCancelable(false)
+                .setMessage(L.t("Прогресс на этом устройстве цел. Записать его в облако? Повреждённые данные останутся рядом."))
+                .setPositiveButton(L.t("Записать"), (d, w) -> { choice = false; keepMine(m); })
+                .setNegativeButton(L.t("Позже"), (d, w) -> { choice = false; later("Сохранение в облаке повреждено. Нажмите «Сохранить»."); }).show();
+    }
+
+    private void ignore(CloudSync.Result r) { }
+    private void later(String line) { cloudPaused = true; game.cloudLine = L.t(line); game.redraw(); }
+
+    private void keepMine(final CloudSync.Remote m) {
+        if (!m.broken) files.keepAlt(m.json);
+        final String json = Store.toJson(economy);
+        net(true, c -> { CloudSync.Result r = c.replace(m, json); return r != null ? r : c.sync(json, false, false); }, r -> cloudResult(r, true));
     }
 
     void cloudSaveManual() {
         if (cloudBusy) { say("Подождите, облако занято."); return; }
         say("Сохраняю в облако…");
-        cloudUpload(false);
+        cloud(true);
     }
 
     void cloudLoadManual() {
         if (cloudBusy) { say("Подождите, облако занято."); return; }
-        cloudBusy = true;
         say("Читаю облако…");
-        new Thread(new Runnable() { public void run() {
-            Cloud.Remote r = null; String err = null; boolean expired = false;
-            try { r = Cloud.read(session); } catch (Cloud.CloudException ex) { err = ex.getMessage(); expired = ex.sessionExpired; }
-            final Cloud.Remote fr = r; final String ferr = err; final boolean fexp = expired;
-            ui(new Runnable() { public void run() {
-                cloudBusy = false;
-                saveSession();
-                if (ferr != null) { if (fexp) signOut(); say(ferr); return; }
-                if (fr == null) { say("В облаке пока нет сохранения."); return; }
-                new AlertDialog.Builder(MainActivity.this).setTitle(L.t("Загрузить из облака?"))
-                        .setMessage(L.f("В облаке (%s): %s.", stamp(fr.updatedAt), Store.summary(fr.json)) + "\n\n" + L.f("На телефоне: %s.", Store.summary(Store.toJson(economy))) + "\n\n" + L.t("Прогресс на телефоне будет заменён."))
-                        .setPositiveButton(L.t("Загрузить"), new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { applyRemote(fr); } })
-                        .setNegativeButton(L.t("Отмена"), null).show();
-            } });
-        } }).start();
+        net(true, c -> { CloudSync.Remote m = c.read(); return m == null ? null : new CloudSync.Result(m.fmt > CloudSync.FMT ? CloudSync.Kind.NEWER : m.broken ? CloudSync.Kind.BROKEN : CloudSync.Kind.CONFLICT, m, m.at); },
+                r -> { if (r == null) say("В облаке пока нет сохранения."); else cloudResult(r, true); });
     }
 
     // ---------------------------------------------------------------- престиж

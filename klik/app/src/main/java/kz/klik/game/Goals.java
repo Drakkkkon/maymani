@@ -22,7 +22,7 @@ final class Goals {
         for (int pg : ORDER) if (!e.pageOpen(pg)) {
             double f = 0;
             if (pg >= 1 && pg <= 4) f = log(e.maxMoney / prev(e, pg), e.pageMoney(pg) / prev(e, pg));
-            return new Goal(L.f("Откроется «%s»: %s", L.t(Content.TABS[pg]), e.pageHint(pg)), "", f, -1);
+            return new Goal(L.f("Откроется «%s»: %s", L.t(Content.TABS[pg]), e.pageHint(pg)), pg >= 1 && pg <= 4 ? eta(e, e.pageMoney(pg)) : "", f, -1);
         }
         for (int g = 0; g < 5; g++) if (!e.figDone(g) && e.figCount(g) > 0)
             return new Goal(L.f("Фигура «%s»: все способности на 100 ур.", L.t(Content.FIG_NAMES[g])), L.f("%s из 10", e.figCount(g)), e.figCount(g) / 10.0, Content.P_FIGS);
@@ -34,6 +34,12 @@ final class Goals {
         if (e.brokenCount() < e.breaksNeeded())
             return new Goal(L.t("До биса: сломать предел"), L.f("%s из %s", e.brokenCount(), e.breaksNeeded()), e.brokenCount() / (double) e.breaksNeeded(), Content.P_WORLD);
         return new Goal(L.t("Престиж готов: загляните на страницу «Престиж»"), "", 1, Content.P_PREST);
+    }
+
+    /** Сколько копить, если ничего не тратить. */
+    private static String eta(Economy e, double need) {
+        double inc = e.income(), sec = inc > 0 ? (need - e.money) / inc : 0;
+        return sec < 60 || sec > 86400 ? "" : L.f("≈ %s", Fmt.time(sec));
     }
 
     /** Полоска начинается с предыдущей страницы, иначе она почти всегда казалась бы полной. */

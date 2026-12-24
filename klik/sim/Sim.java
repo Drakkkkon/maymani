@@ -66,7 +66,7 @@ public final class Sim {
             }
             if (pl.pause > 0 && t < until) {
                 while (mark < MARK.length && t + pl.pause >= MARK[mark]) { r.marks.put(MARK[mark], line(e, MARK_NAME[mark])); mark++; }
-                double off = e.offlineAmount(pl.pause); t += pl.pause; e.claimOffline(off);
+                double off = e.offlineAmount(pl.pause); t += pl.pause; e.away(pl.pause); e.claimOffline(off);
                 if (pl.pause >= 3600) e.callGuest();
             }
         }
@@ -93,9 +93,8 @@ public final class Sim {
         for (int a = 0; a < Content.ACH_COUNT; a++) if (e.achReady(a)) e.claimAch(a);
         for (int k = 0; k < 8; k++) if (e.perkOn(k) && e.perkPick[k] == 0) e.pickPerk(k, pl.perks == 3 ? 1 + rnd.nextInt(2) : pl.perks);
         if (e.guest >= 0 && pl.guests) { int v = pl.guestPick; if (!e.guestCan(v)) v = 1 - v; e.answerGuest(v, rnd); }
-        long now = (long) (t * 1000);
-        for (int s = 0; s < 3; s++) e.collect(s, now);
-        if (pl.gems && e.maxMoney > 1e5) for (int g : new int[]{0, 1, 3, 2}) if (e.gems[g] < (g == 0 ? 40 : 30) && e.freeFurnace() >= 0 && e.gemCost(g) <= e.money) e.cook(g, now);
+        for (int s = 0; s < 3; s++) e.collect(s);
+        if (pl.gems && e.maxMoney > 1e5) for (int g : new int[]{0, 1, 3, 2}) if (e.gems[g] < (g == 0 ? 40 : 30) && e.freeFurnace() >= 0 && e.gemCost(g) <= e.money) e.cook(g);
         if (e.brokenCount() < e.breaksNeeded() || e.maxedCount() >= 45) for (int i = 0; i < 50; i++) e.breakLimit(i);
         if (pl.autos) for (int i = 0; i < 50; i++) if (!e.autoOwned[i] && e.levels[i] > 0 && e.money > 4 * e.autoPrice(i)) e.buyAuto(i);
         double inc = e.income(), wait = 60;

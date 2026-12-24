@@ -30,7 +30,7 @@ public class SaveTest {
         Economy e = new Economy(); Random r = new Random(9);
         for (int i = 0; i < 50; i++) { e.levels[i] = r.nextInt(500); e.autoOwned[i] = r.nextBoolean(); }
         e.money = 1.2345e21; e.maxMoney = 1e22; e.prestige = 5; e.pts = 17; e.shop[4] = 2; e.shop[5] = 3; e.relicOwned = 9; e.equip[0] = 3; e.gems[2] = 8; e.perkPick[1] = 2;
-        e.guest = 4; e.guestsMet = 33; e.buff[0] = 120.5; e.autoMode = 1; e.playSeconds = 12345; e.furType[0] = 1; e.furEnd[0] = 1766000000000L; e.trialDone = 5; e.brk[2] = 2;
+        e.guest = 4; e.guestsMet = 33; e.buff[0] = 120.5; e.autoMode = 1; e.playSeconds = 12345; e.furType[0] = 1; e.furLeft[0] = 512; e.trialDone = 5; e.brk[2] = 2;
         for (int k = 0; k < 500; k++) e.history.tick(e, 70);
         return e;
     }
@@ -131,5 +131,27 @@ public class SaveTest {
         History h = e.history; assertTrue(h.n <= History.LIMIT);
         for (int i = 1; i < h.n; i++) assertTrue(h.at[i] > h.at[i - 1]);
         assertTrue(h.at[0] < 60); assertTrue(Store.toJson(e).length() < 8000);
+    }
+
+    /** После «часы вперёд» и «часы назад» второй раз то же время не засчитывается, но ошибка часов не лишает дохода навсегда. */
+    @Test public void movedClockIsRememberedForTwoDays() {
+        long w = 1766000000000L, day = 86400_000L;
+        long max = SaveFile.maxWall(w, w + 7 * day); assertEquals(w + 7 * day, max);
+        max = SaveFile.maxWall(max, w); assertEquals(w + 2 * day, max);
+        assertEquals("после перезагрузки снова вперёд", 0, SaveFile.awaySeconds(w, max, 0, 1, w + day, 10, 2), 0);
+        assertEquals("через трое суток всё как обычно", day / 1000.0, SaveFile.awaySeconds(w, max, 0, 1, w + 3 * day, 10, 2), 0);
+    }
+
+    @Test public void saveFromANewerVersionIsPutAsideUntouched() throws Exception {
+        SaveFile f = new SaveFile(tmp.getRoot()); String next = Store.toJson(sample()).replace("\"ver\":2", "\"ver\":3");
+        assertTrue(Store.newer(next)); f.save(next, new JSONObject());
+        boolean[] broken = {false}; assertNull(f.load(broken)); assertFalse(broken[0]); assertTrue(f.newer);
+        assertTrue(new File(tmp.getRoot(), SaveFile.MAIN + ".newer").exists());
+    }
+
+    @Test public void replacedProgressCanBeReturned() {
+        SaveFile f = new SaveFile(tmp.getRoot()); Economy a = sample(); assertTrue(f.keepAlt(Store.toJson(a)));
+        f.save(Store.toJson(new Economy()), new JSONObject()); f.keepCopies(System.currentTimeMillis());
+        assertEquals(Store.toJson(a), f.loadBackup(SaveFile.ALT).game);
     }
 }

@@ -1,0 +1,27 @@
+{
+  "rules": {
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "apps": {
+          "klik2": {
+            "cur": {
+              ".validate": "newData.hasChildren(['fmt', 'rev', 'dev', 'op', 'at', 'sum', 'json'])",
+              "fmt": { ".validate": "newData.isNumber() && newData.val() >= 2 && (!data.isNumber() || newData.val() >= data.val())" },
+              "rev": { ".validate": "newData.isNumber() && (data.isNumber() ? newData.val() === data.val() + 1 : newData.val() >= 1)" },
+              "at": { ".validate": "newData.val() === now" },
+              "dev": { ".validate": "newData.isString() && newData.val().length <= 40" },
+              "name": { ".validate": "newData.isString() && newData.val().length <= 40" },
+              "op": { ".validate": "newData.isString() && newData.val().length <= 40 && newData.val() !== data.val()" },
+              "sum": { ".validate": "newData.isString() && newData.val().length <= 8" },
+              "json": { ".validate": "newData.isString() && newData.val().length <= 100000" },
+              "$other": { ".validate": false }
+            },
+            "orig1": { ".validate": "!data.exists() || newData.val() === data.val()" }
+          }
+        }
+      }
+    }
+  }
+}

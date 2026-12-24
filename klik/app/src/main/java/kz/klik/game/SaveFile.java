@@ -14,11 +14,12 @@ import org.json.JSONObject;
 
 /**
  * Файлы сохранения. Запись: сначала временный файл, потом переименование, поэтому вылет посреди записи не портит прогресс.
- * В начале файла контрольная сумма. Три копии: klik.sav — текущая, klik.bak — с начала прошлого запуска, klik.day — вчерашняя.
+ * В начале файла контрольная сумма. Копии: klik.sav — текущая, klik.bak — с начала прошлого запуска, klik.day — вчерашняя,
+ * klik.alt — прогресс, который был на устройстве до последней замены (облако, файл, код).
  * Чтение берёт первую целую. Без классов Android, чтобы проверять обычными тестами.
  */
 final class SaveFile {
-    static final String MAIN = "klik.sav", BAK = "klik.bak", DAY = "klik.day";
+    static final String MAIN = "klik.sav", BAK = "klik.bak", DAY = "klik.day", ALT = "klik.alt";
     private static final String MAGIC = "KLIK2 ";
     private static final int MAX_SIZE = 1 << 20;
 
@@ -28,7 +29,13 @@ final class SaveFile {
         int source;
     }
 
+    /** Замена файла одним действием. На Android хватает renameTo, а в Windows он не пишет поверх, поэтому там подставляется своя замена. */
+    interface Mover { boolean move(File from, File to); }
+    static Mover mover = File::renameTo;
+
     private final File dir;
+    /** Нашлось сохранение более новой версии игры: оно отложено в файл .newer, а не выброшено. */
+    boolean newer = false;
     SaveFile(File dir) { this.dir = dir; }
 
     /** Первая целая копия или null, если сохранений нет. broken[0] — был ли повреждённый файл. */
@@ -39,14 +46,20 @@ final class SaveFile {
             if (!f.exists()) continue;
             Loaded l = parse(readText(f));
             if (l != null) { l.source = k; return l; }
-            broken[0] = true;
-            f.renameTo(new File(dir, names[k] + ".broken"));   // не выбрасываем: вдруг пригодится для разбора
+            boolean fresh = body(readText(f)) != null && Store.newer(gameOf(body(readText(f))));
+            if (fresh) newer = true; else broken[0] = true;
+            mover.move(f, new File(dir, names[k] + (fresh ? ".newer" : ".broken")));   // не выбрасываем: вдруг пригодится для разбора
         }
         return null;
     }
 
     Loaded loadBackup(String name) { File f = new File(dir, name); return f.exists() ? parse(readText(f)) : null; }
     long backupTime(String name) { File f = new File(dir, name); return f.exists() ? f.lastModified() : 0; }
+
+    /** Перед заменой прогресса: прежний остаётся в отдельной копии, которую следующие запуски не затирают. */
+    synchronized boolean keepAlt(String gameJson) {
+        try { write(new File(dir, ALT), pack(new JSONObject().put("game", gameJson).toString())); return true; } catch (Exception ex) { return false; }
+    }
 
     synchronized boolean save(String gameJson, JSONObject dev) {
         try {
@@ -72,17 +85,25 @@ final class SaveFile {
         File tmp = new File(f.getPath() + ".tmp");
         FileOutputStream out = new FileOutputStream(tmp);
         try { out.write(text.getBytes("UTF-8")); out.flush(); out.getFD().sync(); } finally { out.close(); }
-        if (!tmp.renameTo(f)) { f.delete(); if (!tmp.renameTo(f)) throw new IOException("rename"); }
+        if (!mover.move(tmp, f)) { f.delete(); if (!mover.move(tmp, f)) throw new IOException("rename"); }
     }
 
     static String pack(String body) { return MAGIC + crc(body) + "\n" + body; }
 
+    /** Содержимое файла без первой строки, если контрольная сумма верна. */
+    private static String body(String t) {
+        if (t == null || !t.startsWith(MAGIC)) return null;
+        int nl = t.indexOf('\n');
+        if (nl < 0) return null;
+        String body = t.substring(nl + 1);
+        return t.substring(MAGIC.length(), nl).trim().equals(crc(body)) ? body : null;
+    }
+    private static String gameOf(String body) { try { return new JSONObject(body).optString("game", ""); } catch (org.json.JSONException ex) { return ""; } }
+
     static Loaded parse(String t) {
         try {
-            if (t == null || !t.startsWith(MAGIC)) return null;
-            int nl = t.indexOf('\n');
-            String body = t.substring(nl + 1);
-            if (!t.substring(MAGIC.length(), nl).trim().equals(crc(body))) return null;
+            String body = body(t);
+            if (body == null) return null;
             JSONObject o = new JSONObject(body);
             Loaded l = new Loaded();
             l.game = o.getString("game");
@@ -131,11 +152,16 @@ final class SaveFile {
         } catch (IOException ex) { return ""; }
     }
 
-    /** Разбирает код экспорта или файл сохранения. null — это не сохранение «Клика» или оно повреждено. */
+    /** Разбирает код экспорта или файл сохранения. null — это не сохранение «Клика», оно повреждено или сделано более новой версией (см. codeNewer). */
     static String importCode(String text) {
+        String json = decode(text);
+        return json != null && Store.applyJson(new Economy(), json) ? json : null;
+    }
+    static boolean codeNewer(String text) { String json = decode(text); return json != null && Store.newer(json); }
+
+    private static String decode(String text) {
         if (text == null) return null;
-        Loaded l = parse(text);
-        if (l != null) return l.game;
+        if (body(text) != null) return gameOf(body(text));
         try {
             String t = text.replaceAll("\\s", "");
             if (!t.startsWith("KLIK2.")) return null;
@@ -150,11 +176,16 @@ final class SaveFile {
                 if (bits >= 8) { bits -= 8; b.write(v >> bits & 255); }
             }
             String json = read(new InflaterInputStream(new ByteArrayInputStream(b.toByteArray())));
-            return sum.equals(crc(json)) && Store.applyJson(new Economy(), json) ? json : null;
+            return sum.equals(crc(json)) ? json : null;
         } catch (Exception ex) { return null; }
     }
 
     // ---------------------------------------------------------------- время
+    /** Насколько вперёд помним переведённые часы: не дольше двух суток, чтобы разовая ошибка часов не лишила дохода навсегда. */
+    static final long AHEAD_MAX = 48 * 3600000L;
+    /** Самое позднее время, которое уже видела игра. Если часы вернули назад, оно остаётся, и второй раз то же время не засчитается. */
+    static long maxWall(long before, long now) { return Math.min(Math.max(before, now), now + AHEAD_MAX); }
+
     /**
      * Сколько секунд игры не было. Пока телефон не перезагружали, считаем по часам с момента включения: их нельзя перевести.
      * После перезагрузки остаются обычные часы; если они показывают время раньше самого позднего известного, доход не начисляется.

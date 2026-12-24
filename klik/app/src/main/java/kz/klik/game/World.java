@@ -17,6 +17,8 @@ final class World {
     static final class Row {
         int kind, icon, color, idx;
         String title = "", sub = "", right = "", btn = "";
+        /** Кому это подойдёт: строка под описанием. */
+        String note = "";
         boolean on, sel, dim;
         double frac = -1;
         Act act;
@@ -28,13 +30,13 @@ final class World {
     static String mmss(long sec) { return Fmt.clock(sec); }
 
     /** Есть ли на странице «Мир» что-то, что стоит заметить: готовая печь или непрочитанная глава. */
-    static int attention(Economy e, long nowMs) { return e.furReadyCount(nowMs) + e.chapUnread() + (e.breakOpen() ? Math.min(1, e.readyToBreakCount()) : 0) + (e.prep ? 1 : 0); }
+    static int attention(Economy e) { return e.furReadyCount() + e.chapUnread() + (e.breakOpen() ? Math.min(1, e.readyToBreakCount()) : 0) + (e.prep ? 1 : 0); }
 
-    static ArrayList<Row> rows(final Economy e, int sub, long nowMs) {
+    static ArrayList<Row> rows(final Economy e, int sub) {
         ArrayList<Row> out = new ArrayList<>();
         switch (sub) {
             case 0: forRun(e, out); break;
-            case 1: gems(e, out, nowMs); break;
+            case 1: gems(e, out); break;
             case 2: pets(e, out); break;
             case 3: chapters(e, out); break;
             case 4: numbers(e, out); break;
@@ -61,6 +63,7 @@ final class World {
             Row r = new Row(); r.kind = K_ITEM; r.icon = I_SCHOOL; r.idx = s;
             r.title = s < 0 ? "Без школы" : Content.SCHOOL_NAMES[s];
             r.sub = s < 0 ? "Ничего не усиливается и не ослабляется" : Content.SCHOOL_DESC[s];
+            if (s >= 0) r.note = Content.SCHOOL_WHEN[s];
             r.sel = e.school == s;
             r.btn = r.sel ? "Выбрана" : pick ? "Выбрать" : "Занято";
             r.on = pick && !r.sel;
@@ -77,6 +80,7 @@ final class World {
             boolean open = e.worldOpen(w);
             r.title = Content.WORLD_NAMES[w];
             r.sub = open ? Content.WORLD_RULE[w] : "? ? ?";
+            if (open) r.note = Content.WORLD_WHEN[w];
             r.right = open ? "" : L.f("престиж %s", w);
             r.sel = e.world == w; r.dim = !open;
             r.btn = !open ? "Закрыт" : r.sel ? "Здесь" : pickW ? "Выбрать" : "Занято";
@@ -139,7 +143,7 @@ final class World {
     }
 
     // ---------------------------------------------------------------- мастерская самоцветов
-    private static void gems(final Economy e, ArrayList<Row> out, final long nowMs) {
+    private static void gems(final Economy e, ArrayList<Row> out) {
         out.add(head("Печи", L.f("%s из 3", e.furnaces())));
         for (int s = 0; s < 3; s++) {
             final int sl = s;
@@ -150,15 +154,15 @@ final class World {
                 r.title = L.f("Печь %s свободна", s + 1); r.sub = "Выберите самоцвет ниже"; r.color = 0xff8A93A8; r.dim = true;
             } else {
                 int t = e.furType[s];
-                long left = Math.max(0, (e.furEnd[s] - nowMs) / 1000);
-                boolean ready = e.furReady(s, nowMs);
+                long left = (long) Math.ceil(e.furLeft[s]);
+                boolean ready = e.furReady(s);
                 r.color = Content.GEM_COLOR[t];
                 r.title = L.f("Печь %s", s + 1) + " · " + L.t(Content.GEM_NAMES[t]);
                 r.sub = ready ? "Готово" : L.f("Осталось %s", mmss(left));
                 r.frac = ready ? 1 : 1 - left / (double) Economy.GEM_SEC[t];
                 r.btn = ready ? "Забрать" : "Варится"; r.on = ready;
                 final int tt = t;
-                r.act = () -> e.collect(sl, nowMs) ? L.f("Получен самоцвет: %s", L.t(Content.GEM_NAMES[tt])) : null;
+                r.act = () -> e.collect(sl) ? L.f("Получен самоцвет: %s", L.t(Content.GEM_NAMES[tt])) : null;
             }
             out.add(r);
         }
@@ -173,7 +177,7 @@ final class World {
             r.btn = e.gems[t] >= 99 ? "Максимум" : "Варить";
             r.right = L.f("%s · %s мин", Fmt.num(cost), Economy.GEM_SEC[t] / 60);
             r.on = ok;
-            r.act = () -> e.cook(tp, nowMs) ? L.f("Печь запущена: %s", L.t(Content.GEM_NAMES[tp])) : null;
+            r.act = () -> e.cook(tp) ? L.f("Печь запущена: %s", L.t(Content.GEM_NAMES[tp])) : null;
             out.add(r);
         }
         out.add(text("Варка стоит около десяти минут вашего дохода. Печи работают и когда игра закрыта."));

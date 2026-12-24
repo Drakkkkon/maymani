@@ -47,5 +47,7 @@ public class TextTest {
         assertEquals(Content.SHOP_COST.length, Content.SHOP_NAMES.length); assertEquals(Content.SHOP_COST.length, Content.SHOP_DESC.length); assertEquals(Content.SHOP_COST.length, Content.SHOP_MAX.length);
         assertEquals(Content.GUESTS, Content.GUEST_NAMES.length); assertEquals(Content.GUESTS, Content.GUEST_TEXT.length); assertEquals(Content.GUESTS, Content.GUEST_BTN.length); assertEquals(Content.GUESTS, Content.GUEST_EFFECT.length);
         assertEquals(Content.NUM_AT.length, Content.NUM_NAME.length); assertEquals(Economy.PERKS, Content.PERK_B.length); assertEquals(14, Content.TABS.length);
+        assertEquals(Economy.PERKS, Content.PERK_B_WHEN.length); assertEquals(3, Content.SCHOOL_WHEN.length); assertEquals(Economy.SCHOOL.length, Content.SCHOOL_DESC.length); assertEquals(4, Content.WORLD_WHEN.length);
+        assertEquals(new Economy().parts().length, Report.PART.length);
     }
 }
