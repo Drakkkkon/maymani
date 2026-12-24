@@ -54,7 +54,7 @@ class MainWindow : Form
     void ShowMe()
     {
         if (hiddenStart) { hiddenStart = false; WindowState = FormWindowState.Normal; ShowInTaskbar = true; }
-        wake.Stop(); if (sleeping) { sleeping = false; try { web.CoreWebView2.Resume(); } catch { } }
+        wake.Stop(); if (web != null) web.Visible = true; if (sleeping) { sleeping = false; try { web.CoreWebView2.Resume(); } catch { } }
         Show(); if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); Native.SetForegroundWindow(Handle); if (web != null) web.Focus(); Send(M("ev", "shown"));
     }
     protected override void WndProc(ref Message m) { if (m.Msg == Program.ShowMessage && Program.ShowMessage != 0) { ShowMe(); return; } base.WndProc(ref m); }
@@ -140,8 +140,8 @@ class MainWindow : Form
         if (Visible || web == null) return;
         double ms = (new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc) + TimeSpan.FromMilliseconds(until) - DateTime.UtcNow).TotalMilliseconds;
         wake.Stop(); wake.Interval = (int)Math.Max(Program.Test ? 3000 : 30000, Math.Min(ms, 6 * 3600000)); wake.Start();
-        await Task.Delay(1500); if (Visible || web == null || sleeping) return;
-        try { sleeping = await web.CoreWebView2.TrySuspendAsync(); } catch (Exception e) { Program.Log(e); }
+        web.Visible = false; await Task.Delay(1500); if (Visible || web == null || sleeping) return;
+        try { sleeping = await web.CoreWebView2.TrySuspendAsync(); if (Program.Test) File.AppendAllText(PathOf("sleep.txt"), DateTime.Now.ToString("T") + " " + sleeping + " до " + wake.Interval + "\r\n"); } catch (Exception e) { Program.Log(e); }
         if (Visible && sleeping) { sleeping = false; web.CoreWebView2.Resume(); }
     }
     async void OnPicture(object o, CoreWebView2WebResourceRequestedEventArgs e)
@@ -151,7 +151,7 @@ class MainWindow : Form
         try
         {
             e.Response = b == null ? env.CreateWebResourceResponse(null, 404, "Not Found", "Cache-Control: max-age=600")
-                : env.CreateWebResourceResponse(new MemoryStream(b), 200, "OK", "Content-Type: " + Net.PicType(b) + "\r\nCache-Control: max-age=86400\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox");
+                : env.CreateWebResourceResponse(new MemoryStream(b), 200, "OK", "Content-Type: " + Net.PicType(b) + "\r\nAccess-Control-Allow-Origin: https://lenta.example\r\nCache-Control: max-age=86400\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox");
         }
         catch (Exception x) { Program.Log(x); }
         d.Complete();

@@ -52,7 +52,9 @@ document.addEventListener('click', async e => {
   if (b.dataset.p === 'again') { issue = null; issueNote = ''; return render(); }
   if (!issue?.lead) return;
   if (b.dataset.p === 'print') { await pics(); return window.Win ? Win.print() : print(); }
-  if (b.dataset.p === 'pdf') { b.disabled = true; await pics(); if (window.Win) await Win.pdf(file()).catch(err => toast('Не получилось: ' + err.message)); else { toast('В окне печати выберите «Сохранить как PDF»'); const t = document.title; document.title = file(); print(); document.title = t; } b.disabled = false; return; }
+  // для PDF картинки уменьшаем до ширины печати, иначе файл весит десятки мегабайт
+  const shrink = () => Promise.all($$('.paper img').map(async i => { try { const m = await createImageBitmap(await (await fetch(i.src)).blob()), w = Math.min(m.width, i.closest('.plead') ? 1100 : 640), c = document.createElement('canvas'); c.width = w; c.height = m.height * w / m.width; c.getContext('2d').drawImage(m, 0, 0, c.width, c.height); i.src = c.toDataURL('image/jpeg', 0.82); await i.decode(); } catch { /* останется как была */ } }));
+  if (b.dataset.p === 'pdf') { b.disabled = true; await pics(); if (window.Win) await shrink(); if (window.Win) await Win.pdf(file()).catch(err => toast('Не получилось: ' + err.message)); else { toast('В окне печати выберите «Сохранить как PDF»'); const t = document.title; document.title = file(); print(); document.title = t; } b.disabled = false; return; }
   if (b.dataset.p === 'ai') { b.disabled = true; b.textContent = 'Готовлю сводку…'; const p = issue; try { const html = await aiDigest([p.lead, ...p.secs.flatMap(s => s.list.slice(0, 4))].slice(0, 24)); if (issue === p) issueNote = html; } catch (err) { toast('ИИ: ' + err.message); } if (page === 'paper') render(); }
 });
 document.addEventListener('error', e => { if (e.target.tagName === 'IMG' && e.target.closest('.paper')) { e.target.closest('.plead')?.classList.add('nopic'); e.target.remove(); } }, true);

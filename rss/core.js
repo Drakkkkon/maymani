@@ -149,6 +149,8 @@ const kids = (n, name) => [...n.children].filter(c => c.nodeName.toLowerCase() =
 const first = (n, ...names) => { for (const nm of names) { const k = kids(n, nm.toLowerCase())[0]; if (k) return k.textContent.trim(); } return ''; };
 const plain = h => Rules.text(h);
 const MAX_ITEMS = 100;
+// BBC кладёт в ленту крошечную картинку, а рядом по тому же адресу лежит нормальная
+const bigger = u => u.replace(/^(https:\/\/ichef\.bbci\.co\.uk\/ace\/(?:standard|ws))\/\d+\//, '$1/800/');
 function feedDate(s) {
   s = String(s || '').trim(); if (!s) return 0;
   let t = Date.parse(s);
@@ -211,7 +213,7 @@ function parseFeed(text, url) {
     const html = body('content:encoded') || body('content') || body('description') || body('summary') || esc(first(group, 'media:description')).replace(/\n/g, '<br>');
     const enc = [...kids(n, 'enclosure'), ...links.filter(l => l.getAttribute('rel') === 'enclosure'), ...kids(group, 'media:content')];
     // сайт открыт по https, поэтому http-адреса картинок и звука браузер не покажет
-    const src = x => https(safeUrl(x && (x.getAttribute('url') || x.getAttribute('href')), url));
+    const src = x => https(bigger(safeUrl(x && (x.getAttribute('url') || x.getAttribute('href')), url)));
     const audio = src(enc.find(x => /^audio\//.test(x.getAttribute('type') || '')));
     const isImg = x => /^image/.test(x.getAttribute('type') || x.getAttribute('medium') || '') || /\.(jpe?g|png|webp|gif|avif)(\?|$)/i.test(x.getAttribute('url') || '');
     let img = src([...enc, ...kids(n, 'media:content')].find(isImg)) || src(kids(group, 'media:thumbnail')[0] || kids(n, 'media:thumbnail')[0]);

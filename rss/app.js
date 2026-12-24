@@ -336,7 +336,7 @@ addEventListener('keydown', e => {
   if (k && k() !== 0) e.preventDefault();
 });
 let wasWide = wide();
-addEventListener('resize', () => { if (wide() !== wasWide) { wasWide = wide(); closeSide(); render(); } });
+addEventListener('resize', () => { if (wide() !== wasWide) { wasWide = wide(); closeSide(); render(); if (reading) drawBar(); } });
 document.addEventListener('pointerdown', e => {
   if (!e.target.closest('#split')) return;
   const x0 = e.clientX, w0 = +set.listWidth, z = +set.zoom && !window.Win ? +set.zoom : 1;
