@@ -655,6 +655,9 @@ public final class Economy {
         return s + 1;
     }
 
+    /** Подарок забрали, когда часы спешили на несколько дней: не заставляем ждать этой даты, следующий будет завтра. */
+    public void fixDay(long today) { if (lastDay > today + 1) lastDay = today; }
+
     /** Сколько дней серии уже забрано (для показа). */
     public int streakNow(long today) {
         if (lastDay >= today) return dayStreak;

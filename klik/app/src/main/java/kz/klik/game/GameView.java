@@ -167,6 +167,7 @@ final class GameView extends View {
 
     private void checkDaily() {
         long today = todayNumber();
+        e.fixDay(today);
         if (e.dailyDay(today) != 0 && dailyDismissedDay != today) openOverlay(OV_DAILY);
     }
 
@@ -455,7 +456,7 @@ final class GameView extends View {
         boolean smooth = overlay != OV_NONE && now - overlayT0 < 2200 || now - toastT0 < 3200 && (now - toastT0 < 300 || now - toastT0 > 2500) || now - pageT < 220 || !splitHead && now - bumpT < 300;
         boolean spin = animOn && (overlay == OV_PRESTIGE || page == Content.P_FIGS && !settings && anyFigDone());
         long wait = smooth && animOn ? 16 : rowsMoving || spin ? 33 : splitHead ? 400 : animOn ? 100 : 400;
-        postInvalidateDelayed(wait);
+        act.nextFrame(wait);
     }
 
     private boolean rowsMoving = false;
@@ -475,7 +476,7 @@ final class GameView extends View {
         drawHeadArt();
         canvas.restore();
         cv = main; now = was;
-        return !running ? 0 : t - bumpT < 260 && animOn ? 16 : animOn ? 66 : 400;
+        return !running ? 0 : t - bumpT < 260 && animOn ? 16 : animOn ? 100 : 400;
     }
 
     private boolean anyFigDone() { return e.figDone != 0; }

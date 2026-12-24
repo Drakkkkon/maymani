@@ -119,6 +119,7 @@ public class EconomyTest {
         Economy e = rich(1); e.bought = 50; Random r = new Random(1);
         assertEquals(1, e.dailyDay(100)); e.claimDaily(100, r);
         assertEquals(0, e.dailyDay(100)); assertEquals(0, e.dailyDay(99)); assertEquals(0, e.dailyDay(10)); assertEquals(2, e.dailyDay(101));
+        e.lastDay = 200; e.fixDay(101); assertEquals(0, e.dailyDay(101)); assertEquals(2, e.dailyDay(102));
     }
 
     @Test public void biggestPossibleNumbersStayFinite() {

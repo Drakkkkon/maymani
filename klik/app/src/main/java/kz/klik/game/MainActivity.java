@@ -81,7 +81,11 @@ public class MainActivity extends Activity {
         if (session != null) economy.flags |= Economy.FLAG_CLOUD;
         if (game.themeId == 1) economy.flags |= Economy.FLAG_NIGHT;
         head = new View(this) {
-            @Override protected void onDraw(Canvas c) { long wait = game.drawHead(c); if (wait > 0) postInvalidateDelayed(wait); }
+            @Override protected void onDraw(Canvas c) {
+                long wait = game.drawHead(c);
+                removeCallbacks(headFrame);
+                if (wait > 0) postDelayed(headFrame, wait);
+            }
         };
         FrameLayout root = new FrameLayout(this);
         root.addView(game); root.addView(head);
@@ -153,6 +157,13 @@ public class MainActivity extends Activity {
         game.padL = l; game.padT = t; game.padR = r; game.padB = b;
         game.redraw();
     }
+
+    /**
+     * Следующий кадр. Прежний заказ отменяется: до 2.0 каждое касание добавляло ещё одну бесконечную цепочку перерисовок,
+     * и чем дольше шла игра, тем сильнее она грузила процессор.
+     */
+    void nextFrame(long wait) { game.removeCallbacks(gameFrame); game.postDelayed(gameFrame, wait); }
+    private final Runnable gameFrame = () -> game.invalidate(), headFrame = () -> head.invalidate();
 
     void redrawHead() { if (head != null) head.invalidate(); }
 

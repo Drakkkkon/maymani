@@ -42,6 +42,9 @@ def measure(tag, idle=60):
     c, all_ = cold(); time.sleep(8)
     r = {'cold_ms': c, 'cold_all': all_, 'pss_kb': pss()}; r['cpu_pct'], r['fps'] = cpu(idle)
     r['pss_after_kb'] = pss(); R[tag] = r; print(tag, r, flush=True)
+def tapped(tag, n=60):                                                   # касания заголовка: ничего не нажимают, но раньше множили перерисовки
+    sh(f'i=0; while [ $i -lt {n} ]; do input tap {W // 2} {int(H * 0.02)}; i=$((i+1)); done', t=600); time.sleep(5)
+    R[tag + '_tapped'] = dict(zip(('cpu_pct', 'fps'), cpu(40))); print(tag + '_tapped', R[tag + '_tapped'], flush=True)
 def crashes(): return [l for l in adb('logcat', '-d', '-s', 'AndroidRuntime:E', 'ActivityManager:E').split('\n') if 'FATAL' in l or 'ANR in ' + PKG in l]
 
 def tap(x, y):                                                           # логические координаты телефона: ширина 360
@@ -63,7 +66,7 @@ def fresh():   # подарок дня уже забран, игра закры�
 fresh()
 R['apk_old'] = os.path.getsize(OLD); R['apk_new'] = os.path.getsize(NEW)
 start(); time.sleep(4); shot('old_042')
-measure('old'); shot('old_measured')
+measure('old'); shot('old_measured'); tapped('old')
 stop(); fresh()
 
 # ---------- обновление поверх
@@ -74,7 +77,7 @@ xml = open(old, encoding='utf8').read(); was = [int(re.search(rf'name="l{i}" val
 check('уровни из 0.4.2 перенесены', g and all(a >= b for a, b in zip(g['levels'], was)) and g['relics'] == 5 and g['gems'][0] == 7, g and sum(g['levels']))
 check('старое сохранение не тронуто', 'name="l0"' in sh(f'cat {DATA}/shared_prefs/klik.xml'))
 stop(); start(); time.sleep(3)
-measure('new'); shot('new_measured')
+measure('new'); shot('new_measured'); tapped('new')
 sh(f"am force-stop {PKG}; sed -i 's#</map>#<boolean name=\"anim\" value=\"false\" /></map>#' {DATA}/shared_prefs/klik.xml"); measure('new_eco')
 sh(f"am force-stop {PKG}; sed -i 's#<boolean name=\"anim\" value=\"false\" />##' {DATA}/shared_prefs/klik.xml")
 
