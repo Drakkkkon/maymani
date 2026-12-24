@@ -5,7 +5,7 @@ import json, os, re, subprocess, sys, time, zlib
 KIND, OLD, NEW, OUT = sys.argv[1:5]
 PKG = 'kz.klik.game'; ACT = PKG + '/.MainActivity'; DATA = '/data/data/' + PKG
 HERE = os.path.dirname(os.path.abspath(__file__)); os.makedirs(OUT, exist_ok=True)
-R = {'kind': KIND, 'checks': {}}; W, H, D = (720, 1440, 320) if KIND == 'phone' else (1600, 2560, 320)
+R = {'kind': KIND, 'checks': {}}; W, H, D = (720, 1440, 320) if KIND == 'phone' else (2560, 1600, 320)
 
 def adb(*a, bin=False, t=120):
     p = subprocess.run(['adb', *a], capture_output=True, timeout=t)
@@ -49,19 +49,22 @@ def tap(x, y):                                                           # ло�
 def nav(i): L = H / (W / 360); tap(12 + (i % 7) * 48 + 24, L - 94 + 3 + (i // 7) * 40 + 20)
 
 adb('wait-for-device'); adb('root'); time.sleep(4); adb('wait-for-device')
-sh(f'wm size {W}x{H}; wm density {D}; settings put global window_animation_scale 1; settings put system accelerometer_rotation 0; settings put system user_rotation 0')
+print(sh('wm size; wm density')); sh(f'wm density {D}; settings put global window_animation_scale 1; settings put system accelerometer_rotation 0; settings put system user_rotation 0')
 sh('settings put global package_verifier_enable 0; settings put secure immersive_mode_confirmations confirmed; setprop persist.sys.timezone Asia/Almaty')
 R['device'] = {k: sh('getprop ' + p) for k, p in {'android': 'ro.build.version.release', 'api': 'ro.build.version.sdk', 'abi': 'ro.product.cpu.abi'}.items()}
 R['device'].update(size=f'{W}x{H}', dpi=D, ram_mb=int(re.search(r'\d+', sh('grep MemTotal /proc/meminfo')).group()) // 1024); print(R['device'])
 
 # ---------- 0.4.2: замеры и прогресс, накопленный этой версией
 print(adb('install', '-r', '-g', OLD)); start(); time.sleep(4); stop()
-old = f'{HERE}/../app/src/test/resources/klik042_month.xml'
-put(old, DATA + '/shared_prefs/klik.xml')
+old = '/tmp/klik_old.xml'; src = open(f'{HERE}/../app/src/test/resources/klik042_month.xml', encoding='utf8').read()
+def fresh():   # подарок дня уже забран, игра закрыта только что: окна не мешают замерам
+    now = int(sh('date +%s')); x = re.sub(r'(name="lastday" value=")-?\d+', rf'\g<1>{(now + 5 * 3600) // 86400}', src); open(old, 'w', encoding='utf8').write(re.sub(r'(name="time" value=")\d+', rf'\g<1>{now * 1000}', x))
+    put(old, DATA + '/shared_prefs/klik.xml')
+fresh()
 R['apk_old'] = os.path.getsize(OLD); R['apk_new'] = os.path.getsize(NEW)
-start(); time.sleep(4); sh('input keyevent 4'); start(); time.sleep(3); shot('old_042')
-measure('old')
-stop(); put(old, DATA + '/shared_prefs/klik.xml')
+start(); time.sleep(4); shot('old_042')
+measure('old'); shot('old_measured')
+stop(); fresh()
 
 # ---------- обновление поверх
 adb('logcat', '-c')
@@ -71,9 +74,9 @@ xml = open(old, encoding='utf8').read(); was = [int(re.search(rf'name="l{i}" val
 check('уровни из 0.4.2 перенесены', g and all(a >= b for a, b in zip(g['levels'], was)) and g['relics'] == 5 and g['gems'][0] == 7, g and sum(g['levels']))
 check('старое сохранение не тронуто', 'name="l0"' in sh(f'cat {DATA}/shared_prefs/klik.xml'))
 stop(); start(); time.sleep(3)
-for _ in range(3): sh('input keyevent 4'); time.sleep(1)
-start(); time.sleep(3)
-measure('new')
+measure('new'); shot('new_measured')
+sh(f"am force-stop {PKG}; sed -i 's#</map>#<boolean name=\"anim\" value=\"false\" /></map>#' {DATA}/shared_prefs/klik.xml"); measure('new_eco')
+sh(f"am force-stop {PKG}; sed -i 's#<boolean name=\"anim\" value=\"false\" />##' {DATA}/shared_prefs/klik.xml")
 
 # ---------- вылет, порча файла, часы
 start(); time.sleep(3); before = pull('klik.sav'); time.sleep(12); sh(f'kill -9 {pid()}'); time.sleep(2); after = pull('klik.sav')
@@ -101,8 +104,8 @@ for lang, l in ((1, 'ru'), (2, 'en')):
         tap(332, 21); shot(f'{l}_8_settings')
         scene('day', lang, 1); nav(2); time.sleep(3); shot(f'{l}_9_dark')
     else:
-        scene('day', lang); time.sleep(3); shot(f'{l}_tab_portrait')
-        sh('settings put system user_rotation 1'); time.sleep(5); shot(f'{l}_tab_landscape'); sh('settings put system user_rotation 0'); time.sleep(4)
+        scene('day', lang); time.sleep(3); shot(f'{l}_tab_landscape')
+        sh('settings put system user_rotation 1'); time.sleep(5); shot(f'{l}_tab_portrait'); sh('settings put system user_rotation 0'); time.sleep(4)
 if KIND == 'phone':
     stop(); sh(f'rm -rf {DATA}/files/* {DATA}/shared_prefs/*'); start(); time.sleep(4); shot('first_run')
 
@@ -112,7 +115,7 @@ mk = sh(f'monkey -p {PKG} --pct-touch 80 --pct-motion 18 --pct-majornav 2 --pct-
 check('6000 случайных касаний без падений', 'Events injected: 6000' in mk, mk[-300:]); start(); time.sleep(20); m2 = pss()
 if KIND == 'phone': time.sleep(420)
 m3 = pss(); R['memory_long'] = [m1, m2, m3]; check('память не растёт', m3 < m1 * 1.35 + 8000, R['memory_long'])
-R['jank'] = re.findall(r'(Janky frames: .*|90th percentile: .*|99th percentile: .*)', sh('dumpsys gfxinfo ' + PKG))[:3]
+R['frames'] = re.findall(r'(Janky frames: .*|90th percentile: .*|99th percentile: .*)', sh('dumpsys gfxinfo ' + PKG))[:3]
 c = crashes(); check('в журнале нет падений и зависаний', not c, c[:5])
 json.dump(R, open(f'{OUT}/result.json', 'w'), ensure_ascii=False, indent=1)
 sys.exit(0 if all(v['ok'] for v in R['checks'].values()) else 1)

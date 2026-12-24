@@ -42,7 +42,7 @@ public final class Economy {
     /** Самоцветы: время варки в секундах. */
     public static final int[] GEM_SEC = {300, 600, 900, 1500};
     /** Главы открываются по рекорду денег. */
-    public static final double[] CHAP_AT = {0, 1e3, 1e6, 1e10, 1e16, 1e22, 1e28, 1e34};
+    public static final double[] CHAP_AT = {0, 1e3, 1e6, 1e10, 1e16, 1e22, 1e28, 1e33};
     private static final double MONEY_CAP = 1e300;
 
     /**

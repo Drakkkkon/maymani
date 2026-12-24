@@ -34,7 +34,7 @@ final class GameView extends View {
     private final MainActivity act;
     private final Economy e;
     private final SharedPreferences prefs;
-    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG | 64 /* LINEAR_TEXT_FLAG: ровные промежутки между буквами при масштабе */);
     private final RectF rf = new RectF();
     private final Path path = new Path();
     private final ArrayList<Hit> hits = new ArrayList<>();
@@ -582,7 +582,7 @@ final class GameView extends View {
         maxScrolls[0] = maxScrolls[1] = maxScrolls[2] = 0;
         inPane(0, (WT - W) / 2);
         headHits();
-        if (!splitHead) drawHeadArt();
+        if (!splitHead || overlay != OV_NONE) drawHeadArt();   // под окном верх рисует основной слой, чтобы он затемнялся вместе со всем
         outPane();
         if (panes == 1) {
             inPane(0, paneX(0));
@@ -663,17 +663,18 @@ final class GameView extends View {
     private void headHits() {
         for (int k = 0; k < 3; k++) if (e.petOpen(k)) {
             final int pk = k;
-            hit(214 + k * 28 - 12, 4, 24, 28, S_TAP, () -> toast(L.f("%s, ур. %s: %s", L.t(Content.PET_NAMES[pk]), e.petLvl[pk], L.t(Content.PET_EFFECT[pk]))));
+            hit(220 + k * 28 - 12, 4, 24, 28, S_TAP, () -> toast(L.f("%s, ур. %s: %s", L.t(Content.PET_NAMES[pk]), e.petLvl[pk], L.t(Content.PET_EFFECT[pk]))));
         }
         hit(304, 0, 56, 46, S_OPEN, () -> { settings = !settings; resetScroll(); });
     }
 
     private void drawHeadArt() {
         p.setLetterSpacing(0.3f);
+        float nameW = measure("КЛИК", 11, true);
         text("КЛИК", 180, 21, 11, th.muted, true, Paint.Align.CENTER, 0);
         p.setLetterSpacing(0f);
-        drawBallAt(L.en ? 154 : 158, 17, 7, e.skin);
-        for (int k = 0; k < 3; k++) if (e.petOpen(k)) drawPet(k, 214 + k * 28, 18 + (animOn ? (float) Math.sin(now / 260.0 + k * 1.7) * 1.6f : 0), 8);
+        drawBallAt(168 - nameW / 2, 17, 7, e.skin);
+        for (int k = 0; k < 3; k++) if (e.petOpen(k)) drawPet(k, 220 + k * 28, 18 + (animOn ? (float) Math.sin(now / 260.0 + k * 1.7) * 1.6f : 0), 8);
         if (e.prestige > 0) {
             shape(10, 18, 17, 6, th.accent, 1.4f);
             text("×" + fmtMult(e.prestigeMult()), 28, 21, 11.5f, th.accent, true, Paint.Align.LEFT, 0);
