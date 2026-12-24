@@ -18,7 +18,7 @@ class MainWindow : Form
 {
     const string Home = "https://lenta.example/", Pics = "https://pic.lenta.example/", UpdateUrl = "https://drakkkkon.github.io/maymani/rss/update_win.json", RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     readonly string app; readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
-    WebView2 web; readonly NotifyIcon tray; readonly Timer wake = new Timer(), toastTimer = new Timer { Interval = 7000 }, daily = new Timer { Interval = 30000 };
+    WebView2 web; readonly NotifyIcon tray; readonly Timer wake = new Timer(), toastTimer = new Timer { Interval = 7000 }, daily = new Timer { Interval = 30000 }, unload = new Timer(); Map onReady; bool brief;
     readonly Queue<Map> toasts = new Queue<Map>(); Map lastToast;
     bool toTray = true, lan, exiting, sleeping, full, pageReady; FormWindowState before; Map pendingUpdate; DateTime lastUpdateCheck = DateTime.MinValue;
 
@@ -40,7 +40,7 @@ class MainWindow : Form
         tray = new NotifyIcon { Icon = Icon, Text = Program.Name, ContextMenuStrip = menu, Visible = true };
         tray.MouseClick += delegate(object o, MouseEventArgs e) { if (e.Button == MouseButtons.Left) ShowMe(); };
         tray.BalloonTipClicked += delegate { var t = lastToast; if (t == null) return; if (S(t, "url") != "") Open(S(t, "url")); else { ShowMe(); if (B(t, "update")) Send(M("ev", "go", "page", "settings")); else Send(M("ev", "go", "view", S(t, "view"), "page", S(t, "page"))); } };
-        toastTimer.Tick += delegate { NextToast(); }; wake.Tick += delegate { wake.Stop(); Wake("tick"); };
+        toastTimer.Tick += delegate { NextToast(); }; wake.Tick += delegate { wake.Stop(); Wake("tick"); }; unload.Tick += delegate { unload.Stop(); Unload(); };
         daily.Tick += delegate { daily.Interval = 3600000; if (!Program.Test && DateTime.UtcNow - lastUpdateCheck > TimeSpan.FromHours(24)) CheckUpdate(true); Task.Run(delegate { Net.Trim(); }); };
         FormClosing += OnClosingForm; SystemEvents.PowerModeChanged += OnPower;
         if (Program.Hidden) { WindowState = FormWindowState.Minimized; ShowInTaskbar = false; }
@@ -54,8 +54,8 @@ class MainWindow : Form
     void ShowMe()
     {
         if (hiddenStart) { hiddenStart = false; WindowState = FormWindowState.Normal; ShowInTaskbar = true; }
-        wake.Stop(); if (sleeping) { sleeping = false; try { web.CoreWebView2.Resume(); } catch { } }
-        Show(); PageVisible(true); if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); Native.SetForegroundWindow(Handle); if (web != null) web.Focus(); Send(M("ev", "shown"));
+        wake.Stop(); unload.Stop(); brief = false; if (sleeping) { sleeping = false; try { web.CoreWebView2.Resume(); } catch { } }
+        Show(); PageVisible(true); if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); Native.SetForegroundWindow(Handle); if (web == null) StartWeb(); else { web.Focus(); Send(M("ev", "shown")); }
     }
     protected override void WndProc(ref Message m) { if (m.Msg == Program.ShowMessage && Program.ShowMessage != 0) { ShowMe(); return; } base.WndProc(ref m); }
     void OnClosingForm(object o, FormClosingEventArgs e)
@@ -67,7 +67,7 @@ class MainWindow : Form
             string f = PathOf("tray.txt"); if (!File.Exists(f)) { File.WriteAllText(f, "1"); Toast(M("title", "Мое_лента работает возле часов", "text", "Ленты обновляются. Выйти: правая кнопка на значке, «Выход».")); }
             return;
         }
-        SystemEvents.PowerModeChanged -= OnPower; tray.Visible = false; tray.Dispose(); wake.Stop(); toastTimer.Stop(); daily.Stop();
+        SystemEvents.PowerModeChanged -= OnPower; tray.Visible = false; tray.Dispose(); wake.Stop(); unload.Stop(); toastTimer.Stop(); daily.Stop();
         if (web != null) { web.Dispose(); web = null; }
     }
     void SavePlace() { try { if (hiddenStart || full) return; var r = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds; File.WriteAllText(PathOf("window.txt"), string.Join(" ", new[] { r.X, r.Y, r.Width, r.Height, WindowState == FormWindowState.Maximized ? 1 : 0 })); } catch { } }
@@ -133,7 +133,14 @@ class MainWindow : Form
         }
         catch (Exception e) { Program.Log(e); MessageBox.Show("Не удалось открыть окно ленты.\n\n" + e.Message, Program.Name, MessageBoxButtons.OK, MessageBoxIcon.Error); exiting = true; Close(); }
     }
-    void Send(Map m) { if (web != null && web.CoreWebView2 != null) try { web.CoreWebView2.PostWebMessageAsString(json.Serialize(m)); } catch (Exception e) { Program.Log(e); } }
+    // Через 10 минут возле часов страница выгружается совсем: остаётся только сама программа. К сроку проверки лент страница поднимается на несколько секунд.
+    void Unload()
+    {
+        if (Visible || web == null) return; pageReady = false; sleeping = false;
+        var w = web; web = null; Controls.Remove(w); w.Dispose(); GC.Collect();
+        if (Program.Test) File.AppendAllText(PathOf("sleep.txt"), DateTime.Now.ToString("T") + " выгружена\r\n");
+    }
+    void Send(Map m) { if ((web == null || !pageReady) && S(m, "ev") == "go") { onReady = m; return; } if (web != null && web.CoreWebView2 != null) try { web.CoreWebView2.PostWebMessageAsString(json.Serialize(m)); } catch (Exception e) { Program.Log(e); } }
     // Готовый элемент WebView2 не сообщает странице, что окно спрятано, поэтому говорим это напрямую: без этого страница не засыпает.
     void PageVisible(bool on)
     {
@@ -141,13 +148,13 @@ class MainWindow : Form
         foreach (var f in typeof(WebView2).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic))
             if (f.FieldType == typeof(CoreWebView2Controller)) { var c = (CoreWebView2Controller)f.GetValue(web); if (c != null && c.IsVisible != on) c.IsVisible = on; }
     }
-    void Wake(string ev) { if (sleeping) { sleeping = false; try { web.CoreWebView2.Resume(); } catch { } } Send(M("ev", ev)); }
+    void Wake(string ev) { if (web == null) { brief = !Visible; StartWeb(); return; } if (sleeping) { sleeping = false; try { web.CoreWebView2.Resume(); } catch { } } Send(M("ev", ev)); }
     async void Sleep(double until)
     {
         if (Visible || web == null) return;
         double ms = (new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc) + TimeSpan.FromMilliseconds(until) - DateTime.UtcNow).TotalMilliseconds;
         wake.Stop(); wake.Interval = (int)Math.Max(Program.Test ? 3000 : 30000, Math.Min(ms, 6 * 3600000)); wake.Start();
-        PageVisible(false); await Task.Delay(1500); if (Visible || web == null || sleeping) return;
+        PageVisible(false); unload.Stop(); unload.Interval = brief ? 5000 : Program.Test ? 20000 : 600000; unload.Start(); await Task.Delay(1500); if (Visible || web == null || sleeping) return;
         try { sleeping = await web.CoreWebView2.TrySuspendAsync(); if (Program.Test) File.AppendAllText(PathOf("sleep.txt"), DateTime.Now.ToString("T") + " " + sleeping + " до " + wake.Interval + "\r\n"); } catch (Exception e) { Program.Log(e); }
         if (Visible && sleeping) { sleeping = false; web.CoreWebView2.Resume(); }
     }
@@ -195,7 +202,7 @@ class MainWindow : Form
             case "badge": int n = (int)D(m, "n"); tray.Text = n > 0 ? Program.Name + "\nНепрочитано: " + n : Program.Name; return null;
             case "toast": Toast(m); return null;
             case "sleep": Sleep(D(m, "until")); return null;
-            case "ready": pageReady = true; if (Program.Test) File.WriteAllText(PathOf("ready.txt"), ((int)(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds) + " " + S(m, "err")); if (hiddenStart) Send(M("ev", "hidden")); return null;
+            case "ready": pageReady = true; if (Program.Test) File.WriteAllText(PathOf("ready.txt"), ((int)(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds) + " " + S(m, "err")); if (!Visible) { if (hiddenStart) brief = true; Send(M("ev", "hidden")); } if (onReady != null) { var g = onReady; onReady = null; Send(g); } return null;
             case "save": return SaveFile(S(m, "name"), Convert.FromBase64String(S(m, "data")));
             case "pdf": return await Pdf(S(m, "name"));
             case "print": web.CoreWebView2.ShowPrintUI(CoreWebView2PrintDialogKind.System); return null;

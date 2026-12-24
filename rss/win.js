@@ -13,7 +13,7 @@ if (window.chrome?.webview?.postMessage && location.hostname === 'lenta.example'
     if (m.ev === 'tick') tick().finally(() => sleepy());
     if (m.ev === 'refresh') refresh(feeds, {});
     if (m.ev === 'go') { if (m.view) go('smart', m.view); if (m.page) openPage(m.page); }
-    if (m.ev === 'hidden') { hidden = true; savePos(); sleepy(); }
+    if (m.ev === 'hidden') { hidden = true; savePos(); tick().finally(() => sleepy()); }
     if (m.ev === 'shown') { hidden = false; recount(); tick(); }
     if (m.ev === 'full') document.body.classList.toggle('fullread', m.on);
     if (m.ev === 'update') { info.update = m.info; info.updText = m.text || ''; if (page === 'settings' && tab === 'notify') render(); }
@@ -23,7 +23,8 @@ if (window.chrome?.webview?.postMessage && location.hostname === 'lenta.example'
   const sleepy = () => { if (hidden && !busy && $('#audio').paused && !talk.list.length && !aiBusy()) tell('sleep', {until: Math.max(nextCheck(), Date.now() + 60000, nextNote())}); else if (hidden) setTimeout(sleepy, 5000); };
 
   /* ---------- уведомления ---------- */
-  let held = [], lastNote = 0;
+  // переживают выгрузку страницы: иначе в тихие часы накопленное потерялось бы
+  let {held = [], lastNote = 0} = load('held', {}); const keepHeld = () => save('held', {held: held.slice(-60), lastNote});
   const minutes = s => { const [h, m] = String(s || '0:0').split(':'); return +h * 60 + +m || 0; };
   const quiet = (d = new Date()) => { if (!set.nQuiet) return false; const t = d.getHours() * 60 + d.getMinutes(), a = minutes(set.nFrom), b = minutes(set.nTo); return a === b ? false : a < b ? t >= a && t < b : t >= a || t < b; };
   const nextNote = () => held.length && !quiet() ? lastNote + set.nEvery * 60000 : 0;
@@ -47,7 +48,7 @@ if (window.chrome?.webview?.postMessage && location.hostname === 'lenta.example'
     }
     return out;
   }
-  const show = list => { for (const t of list) tell('toast', {title: t.title, text: t.text, url: safeUrl(t.url), view: t.view || '', page: t.page || ''}); };
+  const show = list => { keepHeld(); for (const t of list) tell('toast', {title: t.title, text: t.text, url: safeUrl(t.url), view: t.view || '', page: t.page || ''}); };
   async function daily() {
     show(plan([]));
     if (!set.nDaily || quiet()) return;
