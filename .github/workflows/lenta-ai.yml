@@ -1,0 +1,18 @@
+name: Мое_лента, проверка местных моделей
+on:
+  push:
+    branches: [lenta-2.0]
+    paths: ['tools/lenta/ai_test.mjs', 'rss/ai.js', '.github/workflows/lenta-ai.yml']
+permissions: {contents: read}
+jobs:
+  ai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: "rss\ntools/lenta"}
+      - run: |
+          curl -fsSL https://ollama.com/install.sh | sh >/dev/null 2>&1; (ollama serve >/tmp/o.log 2>&1 &) ; sleep 5; ollama --version
+          ollama pull qwen3.5:4b >/dev/null 2>&1; ollama pull qwen3.5:2b >/dev/null 2>&1; ollama list
+          mkdir pw && cd pw && echo '{}' > package.json && npm i --silent playwright-core@1.66 && cd ..
+          cd tools/lenta && PW=$GITHUB_WORKSPACE/pw/package.json CHROME=$(which google-chrome) node ai_test.mjs qwen3.5:4b qwen3.5:2b
