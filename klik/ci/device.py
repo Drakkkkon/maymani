@@ -45,7 +45,14 @@ def measure(tag, idle=60):
 def tapped(tag, n=60):                                                   # касания заголовка: ничего не нажимают, но раньше множили перерисовки
     sh(f'i=0; while [ $i -lt {n} ]; do input tap {W // 2} {int(H * 0.02)}; i=$((i+1)); done', t=600); time.sleep(5)
     R[tag + '_tapped'] = dict(zip(('cpu_pct', 'fps'), cpu(40))); print(tag + '_tapped', R[tag + '_tapped'], flush=True)
-def crashes(): return [l for l in adb('logcat', '-d', '-s', 'AndroidRuntime:E', 'ActivityManager:E').split('\n') if 'FATAL' in l or 'ANR in ' + PKG in l]
+def crashes(): return [l for l in adb('logcat', '-d', '-s', 'AndroidRuntime:E', 'ActivityManager:E').split('\n') if 'Process: ' + PKG in l or 'ANR in ' + PKG in l]
+def monkey(seed):
+    # Без закрепления экрана касания открывают шторку и переключают Android на гостя, а клавиатура эмулятора Android 8 падает сама.
+    for k in ('com.android.inputmethod.latin', 'com.google.android.inputmethod.latin'): sh('pm disable-user --user 0 ' + k)
+    m = re.search(r'taskId=(\d+): ' + PKG, sh('am stack list'));
+    if m: print(sh('am task lock ' + m.group(1)))
+    out = sh(f'monkey -s {seed} -p {PKG} --pct-touch 82 --pct-motion 18 --pct-syskeys 0 --pct-appswitch 0 --throttle 40 --ignore-security-exceptions 6000', t=900)
+    sh('am task lock stop'); return out
 
 def tap(x, y):                                                           # логические координаты телефона: ширина 360
     s = W / 360; sh(f'input tap {int(x * s)} {int(y * s)}'); time.sleep(0.9)
@@ -61,11 +68,11 @@ if len(sys.argv) > 5 and sys.argv[5] == 'monkey':                         # то
     print(adb('install', '-r', NEW)); start(); time.sleep(4); stop(); put(f'{HERE}/saves/late.sav', DATA + '/files/klik.sav')
     for seed in (1798158475090, 1, 2, 3, 4, 5):
         start(); time.sleep(3); adb('logcat', '-c'); sh('rm -rf /data/anr/*')
-        mk = sh(f'monkey -s {seed} -p {PKG} --pct-touch 80 --pct-motion 18 --pct-majornav 2 --pct-syskeys 0 --throttle 40 --ignore-security-exceptions 6000', t=900)
+        mk = monkey(seed)
         c = crashes(); ok = 'Events injected: 6000' in mk and not c; check(f'случайные касания, набор {seed}', ok, c[:2])
         if not ok:
             open(f'{OUT}/monkey_{seed}.txt', 'w').write(mk); open(f'{OUT}/log_{seed}.txt', 'w').write(adb('logcat', '-d')); shot(f'monkey_{seed}')
-            tr = sh('cat /data/anr/* | head -c 400000'); open(f'{OUT}/anr_{seed}.txt', 'w').write(tr)
+            tr = sh('cat /data/anr/* '); open(f'{OUT}/anr_{seed}.txt', 'w').write(tr)
             i = tr.find('"main" prio'); print(tr[i:i + 3500], flush=True); stop(); sh('input keyevent 4')
     json.dump(R, open(f'{OUT}/result.json', 'w'), ensure_ascii=False, indent=1); sys.exit(0 if all(v['ok'] for v in R['checks'].values()) else 1)
 
@@ -90,8 +97,8 @@ check('уровни из 0.4.2 перенесены', g and all(a >= b for a, b 
 check('старое сохранение не тронуто', 'name="l0"' in sh(f'cat {DATA}/shared_prefs/klik.xml'))
 stop(); start(); time.sleep(3)
 measure('new'); shot('new_measured'); tapped('new')
-sh(f"am force-stop {PKG}; sed -i 's#</map>#<boolean name=\"anim\" value=\"false\" /></map>#' {DATA}/shared_prefs/klik.xml"); measure('new_eco')
-sh(f"am force-stop {PKG}; sed -i 's#<boolean name=\"anim\" value=\"false\" />##' {DATA}/shared_prefs/klik.xml")
+def pref(cmd): stop(); sh(f"cd {DATA}/shared_prefs; u=$(stat -c %u .); sed -i '{cmd}' klik.xml; chown $u:$u klik.xml; restorecon klik.xml")
+pref('s#</map>#<boolean name="anim" value="false" /></map>#'); measure('new_eco'); pref('s#<boolean name="anim" value="false" />##')
 
 # ---------- вылет, порча файла, часы
 start(); time.sleep(3); before = pull('klik.sav'); time.sleep(12); sh(f'kill -9 {pid()}'); time.sleep(2); after = pull('klik.sav')
@@ -140,7 +147,7 @@ if KIND == 'phone':
 
 # ---------- долгий сеанс и случайные нажатия
 scene('day', 1); time.sleep(20); m1 = pss()
-mk = sh(f'monkey -p {PKG} --pct-touch 80 --pct-motion 18 --pct-majornav 2 --pct-syskeys 0 --throttle 40 --ignore-security-exceptions 6000', t=900)
+mk = monkey(77)
 check('6000 случайных касаний без падений', 'Events injected: 6000' in mk, mk[-300:]); start(); time.sleep(20); m2 = pss()
 if KIND == 'phone': time.sleep(420)
 m3 = pss(); R['memory_long'] = [m1, m2, m3]; check('память не растёт', m3 < m1 * 1.35 + 8000, R['memory_long'])
