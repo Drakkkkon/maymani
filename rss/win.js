@@ -111,7 +111,7 @@ if (window.chrome?.webview?.postMessage && location.hostname === 'lenta.example'
     setting(k, v) { tell('set', {k, v: String(v)}); },
     ai: (path, body, ms) => call('ai', {url: set.aiUrl.replace(/\/+$/, '') + path, post: body ? JSON.stringify(body) : '', ms: ms || 300000}), aiStop: () => tell('aiStop'),
     pdf: async name => { const r = await call('pdf', {name}); if (r) toast('Сохранено: ' + r); }, print: () => tell('print'),
-    plan, notifyFresh: fresh => show(plan(fresh)), daily: () => { daily().catch(() => {}); syncDir(); },
+    plan, held: () => [held.length, lastNote], notifyFresh: fresh => show(plan(fresh)), daily: () => { daily().catch(() => {}); syncDir(); },
     async start() { Object.assign(info, await call('info')); for (const k of ['tray', 'top', 'opacity', 'cacheMb']) this.setting(k, set[k]); },
     ready: err => tell('ready', {err: err || ''}), info,
     settings: () => `<div class="card"><h3>Окно Windows</h3>${rng('opacity', 'Непрозрачность окна', 60, 100, 5, '%')}${chk('top', 'Поверх остальных окон')}${chk('tray', 'При закрытии сворачивать к часам', 'Ленты продолжают обновляться, приходят уведомления.')}${yes('autostart', info.autostart, 'Запускать вместе с Windows', 'Откроется сразу возле часов, без окна.')}</div>

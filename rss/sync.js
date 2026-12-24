@@ -1,10 +1,10 @@
 'use strict';
 /* Общий аккаунт: подписки, папки, избранное, «позже», прочитанное, заметки, настройки.
    Для каждой записи храним время изменения; удаление — отметка d. Побеждает более поздняя правка.
-   Записи версии 2 (x:, l:, n:, dirs, set2, read) старая 1.5 не знает и помечает удалёнными, такие отметки пропускаем: свои помечены v2.
+   Записи версии 2 (x:, l:, n:, d:, set2, read) старая 1.5 не знает и помечает удалёнными, такие отметки пропускаем: свои помечены v2.
    Токен Telegram, ID чата, посредник и ключи в облако не отправляются. */
 const stable = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(x => [x, v[x]])) : v);
-const isNew = id => /^(x:|l:|n:|dirs$|set2$|read$)/.test(id);
+const isNew = id => /^(x:|l:|n:|d:|set2$|read$)/.test(id);
 const LOCAL_ONLY = ['tgToken', 'tgChat', 'tgOn', 'proxy', 'itad', 'aiUrl', 'aiOn', 'aiModel', 'aiKind', 'lan', 'view', 'zoom', 'side', 'listWidth', 'tray', 'top', 'opacity', 'cacheMb', 'nDaily'];
 const OLD_SET = ['theme', 'words', 'every', 'stop', 'font', 'dedup', 'swipe'];
 const DEFAULTS = {set: stable({theme: 'auto', words: '', every: 30}), mine: stable({title: '', link: '', desc: '', entries: []})};
@@ -26,7 +26,7 @@ function parts() {
   }
   for (const i of store2.favs) { if (i.fav) out['v:' + i.feed + '|' + i.gid] = pack(i); if (i.later) out['l:' + i.feed + '|' + i.gid] = pack(i); }
   for (const n of store2.notes) out['n:' + n.id] = {kind: n.kind, quote: n.quote, nth: n.nth, text: n.text, color: n.color, created: n.created, updated: n.updated, feed: n.feed, gid: n.gid, link: n.link, title: n.title, date: n.date};
-  out.dirs = dirs.map(d => ({id: d.id, name: d.name, parent: d.parent || '', color: d.color || '', n: d.n || 0}));
+  for (const d of dirs) out['d:' + d.id] = {name: d.name, parent: d.parent || '', color: d.color || '', n: d.n || 0};
   out.set = {theme: set.theme, words: set.words, every: set.every};
   // новые настройки добавляем, только если их меняли: иначе значения по умолчанию затрут облачные
   for (const k of ['stop', 'font', 'dedup', 'swipe']) if (set[k] !== SET[k]) out.set[k] = set[k];
@@ -59,7 +59,9 @@ function merge(local, remote) {
 }
 async function applySnapshot(state) {
   const live = Object.entries(state).filter(([, e]) => !e.d && e.v), pre = p => new Map(live.filter(([id]) => id.startsWith(p)).map(([id, e]) => [id.slice(p.length), e.v]));
-  if (Array.isArray(state.dirs?.v)) { const open = new Set(dirs.filter(d => d.open).map(d => d.id)); dirs = normDirs(state.dirs.v).map(d => ({...d, open: open.has(d.id)})); }
+  const shut = new Set(dirs.filter(d => !d.open).map(d => d.id));
+  dirs = normDirs([...pre('d:')].map(([id, d]) => ({...d, id}))).map(d => ({...d, open: !shut.has(d.id)}));
+  for (const d of dirs) if (d.parent && !dirById(d.parent)) d.parent = '';
   const subs = pre('f:'), extra = pre('x:');
   const gone = feeds.filter(f => !subs.has(f.url));
   if (gone.length) await removeFeeds(gone);

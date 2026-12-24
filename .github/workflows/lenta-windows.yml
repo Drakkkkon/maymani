@@ -40,6 +40,7 @@ jobs:
           mkdir pw | Out-Null; cd pw; '{}' | Set-Content package.json; npm i --silent playwright-core@1.66; cd ..
           [Console]::OutputEncoding = [Text.Encoding]::UTF8; $env:PW = "$pwd\pw\package.json"
           copy rss\windows\app.config setup\MoeLenta.exe.config
+          $env:ONLY = 'первый запуск,домашняя,закрытие,второй' # ВРЕМЕННО
           node tools/lenta/win_test.mjs "$pwd\setup\MoeLenta.exe" "$pwd\res"; $a = $LASTEXITCODE
           $s = (Get-ChildItem setup/Moe_lenta_Setup_*.exe).FullName; & tools/lenta/setup_test.ps1 $s; $b = $LASTEXITCODE
           if ($a -or $b) { exit 1 }

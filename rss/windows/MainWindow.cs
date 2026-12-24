@@ -54,8 +54,8 @@ class MainWindow : Form
     void ShowMe()
     {
         if (hiddenStart) { hiddenStart = false; WindowState = FormWindowState.Normal; ShowInTaskbar = true; }
-        wake.Stop(); if (web != null) web.Visible = true; if (sleeping) { sleeping = false; try { web.CoreWebView2.Resume(); } catch { } }
-        Show(); if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); Native.SetForegroundWindow(Handle); if (web != null) web.Focus(); Send(M("ev", "shown"));
+        wake.Stop(); if (sleeping) { sleeping = false; try { web.CoreWebView2.Resume(); } catch { } }
+        Show(); PageVisible(true); if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); Native.SetForegroundWindow(Handle); if (web != null) web.Focus(); Send(M("ev", "shown"));
     }
     protected override void WndProc(ref Message m) { if (m.Msg == Program.ShowMessage && Program.ShowMessage != 0) { ShowMe(); return; } base.WndProc(ref m); }
     void OnClosingForm(object o, FormClosingEventArgs e)
@@ -134,13 +134,20 @@ class MainWindow : Form
         catch (Exception e) { Program.Log(e); MessageBox.Show("Не удалось открыть окно ленты.\n\n" + e.Message, Program.Name, MessageBoxButtons.OK, MessageBoxIcon.Error); exiting = true; Close(); }
     }
     void Send(Map m) { if (web != null && web.CoreWebView2 != null) try { web.CoreWebView2.PostWebMessageAsString(json.Serialize(m)); } catch (Exception e) { Program.Log(e); } }
+    // Готовый элемент WebView2 не сообщает странице, что окно спрятано, поэтому говорим это напрямую: без этого страница не засыпает.
+    void PageVisible(bool on)
+    {
+        if (web == null) return;
+        foreach (var f in typeof(WebView2).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic))
+            if (f.FieldType == typeof(CoreWebView2Controller)) { var c = (CoreWebView2Controller)f.GetValue(web); if (c != null && c.IsVisible != on) c.IsVisible = on; }
+    }
     void Wake(string ev) { if (sleeping) { sleeping = false; try { web.CoreWebView2.Resume(); } catch { } } Send(M("ev", ev)); }
     async void Sleep(double until)
     {
         if (Visible || web == null) return;
         double ms = (new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc) + TimeSpan.FromMilliseconds(until) - DateTime.UtcNow).TotalMilliseconds;
         wake.Stop(); wake.Interval = (int)Math.Max(Program.Test ? 3000 : 30000, Math.Min(ms, 6 * 3600000)); wake.Start();
-        web.Visible = false; await Task.Delay(1500); if (Visible || web == null || sleeping) return;
+        PageVisible(false); await Task.Delay(1500); if (Visible || web == null || sleeping) return;
         try { sleeping = await web.CoreWebView2.TrySuspendAsync(); if (Program.Test) File.AppendAllText(PathOf("sleep.txt"), DateTime.Now.ToString("T") + " " + sleeping + " до " + wake.Interval + "\r\n"); } catch (Exception e) { Program.Log(e); }
         if (Visible && sleeping) { sleeping = false; web.CoreWebView2.Resume(); }
     }

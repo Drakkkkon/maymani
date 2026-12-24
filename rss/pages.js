@@ -254,7 +254,7 @@ document.addEventListener('click', async e => {
     case 'topicdel': set.topics.splice(+d.n, 1); saveSet(); render(); break;
     case 'showhidden': page = 'feed'; V = {type: 'smart', id: 'all'}; drawFrame(); rows = shown = await DB.list({view: 'hidden', limit: 300}); ended = true; drawList(); $('#lhead h2').textContent = 'Скрытые записи'; break;
     case 'clean': { toast('Удалено статей: ' + await cleanAll()); render(); break; }
-    case 'backup': download('Moe_lenta_' + stamp() + '.lenta', await packDb(), 'application/octet-stream'); break;
+    case 'backup': if (window.MLApp) { download('Moe_lenta_' + stamp() + '.json', await exportJson(), 'application/json'); break; } download('Moe_lenta_' + stamp() + '.lenta', await packDb(), 'application/octet-stream'); break;
     case 'export': download('Moe_lenta_' + stamp() + '.json', await exportJson(), 'application/json'); break;
     case 'notesout': { const l = await DB.notes(); download('Moe_lenta_zametki.md', l.map(n => `## ${n.title}\n${n.link}\n\n${n.quote ? '> ' + n.quote.replace(/\n/g, '\n> ') + '\n\n' : ''}${n.text ? n.text + '\n' : ''}`).join('\n'), 'text/markdown'); break; }
   }
