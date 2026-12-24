@@ -8,7 +8,7 @@ const ctx = await browser.newContext({viewport: {width: 1360, height: 850}, loca
 const page = await ctx.newPage(); const errs = []; page.on('crash', () => console.log('СБОЙ СТРАНИЦЫ')); browser.on('disconnected', () => console.log('браузер закрылся')); page.on('pageerror', e => errs.push(e.stack || String(e))); page.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load|status of/.test(m.text())) errs.push(m.text()); });
 page.setDefaultTimeout(9000);
 const h = mode === 'win' ? await attach(ctx, page) : null;
-await ctx.route(u => !/^https:\/\/lenta\.example|^http:\/\/127/.test(u.href), r => r.abort());
+await ctx.route(u => !/^https:\/\/(pic\.)?lenta\.example|^http:\/\/127/.test(u.href), r => r.abort());
 const home = h ? 'https://lenta.example/index.html' : B + '/rss/index.html';
 let ok = 0, bad = 0; const wanted = process.env.ONLY;
 const T = async (name, f) => { if (wanted && !name.includes(wanted) && !/^запуск|^готов/.test(name)) return; const e0 = errs.length, t0 = Date.now(); try { await f(); if (errs.length > e0) throw new Error('ошибка на странице: ' + errs.slice(e0).join('\n')); ok++; console.log('  ✓', name, ((Date.now() - t0) / 1000).toFixed(1) + ' с'); } catch (e) { bad++; console.log('  ✗', name, '\n     ', String(e.message).split('\n').slice(0, 9).join('\n      ')); if (shots) await page.screenshot({path: `${shots}/fail-${bad}.png`}).catch(() => {}); await page.keyboard.press('Escape').catch(() => {}); await page.evaluate(() => { document.querySelector('#dlg')?.open && document.querySelector('#dlg').close(); document.querySelector('#pop').hidden = true; }).catch(() => {}); } };

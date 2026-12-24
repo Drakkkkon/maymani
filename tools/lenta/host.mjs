@@ -4,9 +4,9 @@ const RSS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../rs
 const T = {html: 'text/html; charset=utf-8', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', wasm: 'application/wasm', svg: 'image/svg+xml', png: 'image/png'};
 export async function attach(ctx, page, opt = {}) {
   const h = {log: [], toasts: [], copies: {}, saved: {}, sync: [], ai: opt.ai || null, syncDir: '', offline: false, prev: ''};
-  await ctx.route('https://lenta.example/**', async rt => {
+  await ctx.route(/^https:\/\/(pic\.)?lenta\.example\//, async rt => {
     const u = new URL(rt.request().url());
-    if (u.pathname === '/img/') { const t = u.searchParams.get('u'); try { if (h.offline || !/127\.0\.0\.1/.test(t)) throw 0; const r = await fetch(t); return rt.fulfill({status: r.status, contentType: r.headers.get('content-type'), body: Buffer.from(await r.arrayBuffer())}); } catch { return rt.fulfill({status: 404, body: ''}); } }
+    if (u.hostname.startsWith('pic.')) { const t = u.searchParams.get('u'); try { if (h.offline || !/127\.0\.0\.1/.test(t)) throw 0; const r = await fetch(t); return rt.fulfill({status: r.status, contentType: r.headers.get('content-type'), body: Buffer.from(await r.arrayBuffer())}); } catch { return rt.fulfill({status: 404, body: ''}); } }
     const f = path.join(RSS, u.pathname === '/' ? 'index.html' : u.pathname);
     fs.existsSync(f) ? rt.fulfill({contentType: T[f.split('.').pop()] || 'application/octet-stream', body: fs.readFileSync(f)}) : rt.fulfill({status: 404, body: ''});
   });

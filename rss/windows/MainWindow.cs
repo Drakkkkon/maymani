@@ -16,7 +16,7 @@ using Map = System.Collections.Generic.Dictionary<string, object>;
 
 class MainWindow : Form
 {
-    const string Home = "https://lenta.example/", UpdateUrl = "https://drakkkkon.github.io/maymani/rss/update_win.json", RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    const string Home = "https://lenta.example/", Pics = "https://pic.lenta.example/", UpdateUrl = "https://drakkkkon.github.io/maymani/rss/update_win.json", RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     readonly string app; readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
     WebView2 web; readonly NotifyIcon tray; readonly Timer wake = new Timer(), toastTimer = new Timer { Interval = 7000 }, daily = new Timer { Interval = 30000 };
     readonly Queue<Map> toasts = new Queue<Map>(); Map lastToast;
@@ -111,7 +111,7 @@ class MainWindow : Form
             var c = web.CoreWebView2; var s = c.Settings;
             s.AreDevToolsEnabled = false; s.IsStatusBarEnabled = false; s.IsZoomControlEnabled = false; s.AreBrowserAcceleratorKeysEnabled = false; s.IsGeneralAutofillEnabled = false; s.IsPasswordAutosaveEnabled = false; s.AreHostObjectsAllowed = false; s.IsPinchZoomEnabled = false; s.IsSwipeNavigationEnabled = false;
             c.SetVirtualHostNameToFolderMapping("lenta.example", app, CoreWebView2HostResourceAccessKind.DenyCors);
-            c.AddWebResourceRequestedFilter(Home + "img/*", CoreWebView2WebResourceContext.All); c.WebResourceRequested += OnPicture;
+            c.AddWebResourceRequestedFilter(Pics + "*", CoreWebView2WebResourceContext.All); c.WebResourceRequested += OnPicture;
             c.NavigationStarting += delegate(object o, CoreWebView2NavigationStartingEventArgs e) { if (!e.Uri.StartsWith(Home)) e.Cancel = true; };
             c.NewWindowRequested += delegate(object o, CoreWebView2NewWindowRequestedEventArgs e) { e.Handled = true; if (e.IsUserInitiated) Open(e.Uri); };
             c.DownloadStarting += delegate(object o, CoreWebView2DownloadStartingEventArgs e) { e.Cancel = true; };

@@ -103,7 +103,8 @@ if (window.chrome?.webview?.postMessage && location.hostname === 'lenta.example'
       const bytes = bytesOf(r.data);
       return {status: r.status, url: r.url, moved: !!r.moved, etag: r.etag, lastmod: r.lastmod, retry: r.retry || 0, bytes: r.wire || bytes.length, text: decodeBytes(bytes, r.type)};
     },
-    img: (u, keep) => '/img/?' + (keep ? 'k=1&' : '') + 'u=' + encodeURIComponent(u),
+    // отдельный адрес: запросы к нему перехватывает программа и отдаёт картинку с диска или с сайта
+    img: (u, keep) => 'https://pic.lenta.example/?' + (keep ? 'k=1&' : '') + 'u=' + encodeURIComponent(u),
     keep: urls => call('keep', {urls}).catch(() => 0),
     open: url => tell('open', {url}), save: async (name, data) => { const r = await call('save', {name, data: b64Of(data)}); if (r) toast('Сохранено: ' + r); },
     copy: data => call('copy', {data: b64Of(data)}), fullscreen: on => tell('full', {on}), badge: c => tell('badge', {n: c}), look: o => tell('look', o),
