@@ -24,7 +24,7 @@ if (window.chrome?.webview?.postMessage && location.hostname === 'lenta.example'
 
   /* ---------- уведомления ---------- */
   // переживают выгрузку страницы: иначе в тихие часы накопленное потерялось бы
-  let {held = [], lastNote = 0} = load('held', {}); const keepHeld = () => save('held', {held: held.slice(-60), lastNote});
+  let held = [], lastNote = 0; const keepHeld = () => save('held', {held: held.slice(-60), lastNote});
   const minutes = s => { const [h, m] = String(s || '0:0').split(':'); return +h * 60 + +m || 0; };
   const quiet = (d = new Date()) => { if (!set.nQuiet) return false; const t = d.getHours() * 60 + d.getMinutes(), a = minutes(set.nFrom), b = minutes(set.nTo); return a === b ? false : a < b ? t >= a && t < b : t >= a || t < b; };
   const nextNote = () => held.length && !quiet() ? lastNote + set.nEvery * 60000 : 0;
@@ -113,7 +113,7 @@ if (window.chrome?.webview?.postMessage && location.hostname === 'lenta.example'
     ai: (path, body, ms) => call('ai', {url: set.aiUrl.replace(/\/+$/, '') + path, post: body ? JSON.stringify(body) : '', ms: ms || 300000}), aiStop: () => tell('aiStop'),
     pdf: async name => { const r = await call('pdf', {name}); if (r) toast('Сохранено: ' + r); }, print: () => tell('print'),
     plan, held: () => [held.length, lastNote], notifyFresh: fresh => show(plan(fresh)), daily: () => { daily().catch(() => {}); syncDir(); },
-    async start() { Object.assign(info, await call('info')); for (const k of ['tray', 'top', 'opacity', 'cacheMb']) this.setting(k, set[k]); },
+    async start() { ({held = [], lastNote = 0} = load('held', {})); Object.assign(info, await call('info')); for (const k of ['tray', 'top', 'opacity', 'cacheMb']) this.setting(k, set[k]); },
     ready: err => tell('ready', {err: err || ''}), info,
     settings: () => `<div class="card"><h3>Окно Windows</h3>${rng('opacity', 'Непрозрачность окна', 60, 100, 5, '%')}${chk('top', 'Поверх остальных окон')}${chk('tray', 'При закрытии сворачивать к часам', 'Ленты продолжают обновляться, приходят уведомления.')}${yes('autostart', info.autostart, 'Запускать вместе с Windows', 'Откроется сразу возле часов, без окна.')}</div>
 <div class="card"><h3>Сеть</h3>${chk('lan', 'Разрешить ленты из домашней сети', 'Нужно только для своего FreshRSS, RSSHub или RSS-Bridge. Обычно выключено, чтобы чужая лента не могла обратиться к вашему роутеру.')}</div>`,

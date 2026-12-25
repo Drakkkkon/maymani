@@ -22,7 +22,7 @@ jobs:
           Get-ChildItem rss/windows/out | Format-Table Name, Length
           Get-FileHash rss/windows/out/*.exe | Format-List
       - uses: actions/upload-artifact@v4
-        with: {name: setup, path: rss/windows/out/*.exe}
+        with: {name: setup, path: rss/windows/out/*.exe, retention-days: 1}
   test:
     needs: build
     runs-on: windows-latest
@@ -46,7 +46,7 @@ jobs:
           if ($a -or $b) { exit 1 }
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: results, path: res}
+        with: {name: results, path: res, retention-days: 1}
   soak:
     needs: build
     if: contains(github.event.head_commit.message, '[долгая проверка]')
