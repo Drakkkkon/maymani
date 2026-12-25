@@ -18,7 +18,7 @@ class MainWindow : Form
 {
     const string Home = "https://lenta.example/", Pics = "https://pic.lenta.example/", UpdateUrl = "https://drakkkkon.github.io/maymani/rss/update_win.json", RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     readonly string app; readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
-    WebView2 web; readonly NotifyIcon tray; readonly Timer wake = new Timer(), toastTimer = new Timer { Interval = 7000 }, daily = new Timer { Interval = 30000 }, unload = new Timer(); Map onReady; bool brief;
+    WebView2 web; readonly NotifyIcon tray; readonly Timer wake = new Timer(), toastTimer = new Timer { Interval = 7000 }, daily = new Timer { Interval = 30000 }, unload = new Timer(); Map onReady; bool brief; static bool loaderSet;
     readonly Queue<Map> toasts = new Queue<Map>(); Map lastToast;
     bool toTray = true, lan, exiting, sleeping, full, pageReady; FormWindowState before; Map pendingUpdate; DateTime lastUpdateCheck = DateTime.MinValue;
 
@@ -104,7 +104,7 @@ class MainWindow : Form
     {
         try
         {
-            CoreWebView2Environment.SetLoaderDllFolderPath(app);
+            if (!loaderSet) { loaderSet = true; CoreWebView2Environment.SetLoaderDllFolderPath(app); } // разрешено один раз за запуск
             web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = BackColor }; Controls.Add(web); var made = web.Handle;
             var opt = new CoreWebView2EnvironmentOptions { Language = "ru" }; if (Program.Test && Program.Port != "") opt.AdditionalBrowserArguments = "--remote-debugging-port=" + Program.Port;
             var env = await CoreWebView2Environment.CreateAsync(null, PathOf("web"), opt); await web.EnsureCoreWebView2Async(env);
@@ -131,7 +131,12 @@ class MainWindow : Form
             if (MessageBox.Show("Для программы нужен бесплатный компонент Microsoft WebView2. В Windows 11 он уже есть, в Windows 10 обычно тоже.\n\nОткрыть страницу загрузки Microsoft?", Program.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes) Open("https://go.microsoft.com/fwlink/p/?LinkId=2124703");
             exiting = true; Close();
         }
-        catch (Exception e) { Program.Log(e); MessageBox.Show("Не удалось открыть окно ленты.\n\n" + e.Message, Program.Name, MessageBoxButtons.OK, MessageBoxIcon.Error); exiting = true; Close(); }
+        catch (Exception e)
+        {
+            Program.Log(e);
+            if (!Visible) { if (web != null) { Controls.Remove(web); web.Dispose(); web = null; } wake.Stop(); wake.Interval = 600000; wake.Start(); return; } // в фоне не беспокоим, попробуем позже
+            MessageBox.Show("Не удалось открыть окно ленты.\n\n" + e.Message, Program.Name, MessageBoxButtons.OK, MessageBoxIcon.Error); exiting = true; Close();
+        }
     }
     // Через 10 минут возле часов страница выгружается совсем: остаётся только сама программа. К сроку проверки лент страница поднимается на несколько секунд.
     void Unload()
