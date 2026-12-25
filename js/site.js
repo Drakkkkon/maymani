@@ -100,6 +100,45 @@
     bindVersions();
     bindSearch();
   }
+  /* ======================= Единый каталог: статусы, проверки, версии из Classic Studio ======================= */
+  /* updates/catalog.json собирает tools/make_catalog.mjs из js/data.js; Classic Studio (Hub) дописывает туда карточки и отметки владельца.
+     Страница показывает его поверх обычного списка. Нет файла или сети — всё работает как раньше. */
+  var CH = { stable: 'Стабильная', test: 'Пробная', release: 'Последняя', archive: 'Архивная' };
+  function catalog() {
+    if (!window.fetch) return Promise.resolve([]);
+    return fetch('updates/catalog.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : { programs: [] }; }).then(function (c) { return c.v === 1 && c.programs || []; }).catch(function () { return []; });
+  }
+  function good(x) { return /^[0-9a-f]{64}$/.test(x.sha256 || '') && (x.at || []).every(function (a) { return a.kind !== 'url' || /^https:\/\/(github\.com|raw\.githubusercontent\.com)\/Drakkkkon\/|^https:\/\/drakkkkon\.github\.io\//.test(a.url); }); }
+  function link(x) { var a = (x.at || []).filter(function (a) { return a.kind === 'url'; })[0]; return a && a.url; }
+  function nowHtml(L) {
+    /* по одной строке на вид файла: стабильная, пробная новее неё, иначе последняя выпущенная */
+    var kinds = [], out = '';
+    function kindOf(x) { return { apk: 'Android', exe: 'Windows', setup: 'Windows', ipa: 'iPad 1' }[x.kind] || x.compat || 'архив'; }
+    L.forEach(function (x) { var k = kindOf(x); if (k !== 'исходники' && kinds.indexOf(k) < 0) kinds.push(k); });
+    kinds.forEach(function (k) {
+      var M = L.filter(function (x) { return kindOf(x) === k; }), st = M.filter(function (x) { return x.channel === 'stable'; })[0], te = M.filter(function (x) { return x.channel === 'test'; })[0], re = M.filter(function (x) { return x.channel === 'release'; })[0], show = [];
+      if (st) show.push(st); else if (re) show.push(re);
+      if (te && (!show[0] || String(te.date) > String(show[0].date))) show.push(te);
+      show.forEach(function (x) {
+        var u = link(x);
+        out += '<li class="now"><div class="f"><b>' + esc(k) + ' · ' + esc(x.version) + '</b> <span class="pill ' + (x.channel === 'stable' ? 'ok' : 'warn') + '">' + CH[x.channel] + '</span><span class="note">' + esc([fmtDate(x.date), fmtSize(x.size)].filter(Boolean).join(' · ')) + '. ' + esc(x.tests || x.devices ? 'Тесты: ' + (x.tests || 'не указаны') + '. На устройствах: ' + (x.devices || 'не указано') + '.' : 'Тесты и проверка на устройстве не указаны.') + '</span></div>' +
+          (u ? '<a class="btn small" href="' + esc(u) + '" download="' + esc(x.name) + '">' + DL + 'Скачать</a>' : '') + '</li>';
+      });
+    });
+    return out && '<section class="card-help"><h2>Сейчас</h2><ul class="nows">' + out + '</ul><p class="note">Чтобы вернуться к прежней версии, скачайте её из журнала ниже: ни одна версия не удаляется.</p></section>';
+  }
+  function fromHub(x) { return { v: x.version, date: x.date, kind: x.kind, items: x.changes || [], file: x.name, url: link(x), size: x.size, sha256: x.sha256, missing: !link(x), flag: CH[x.channel], warn: 'Тесты: ' + (x.tests || 'не указаны') + '. На устройствах: ' + (x.devices || 'не проверялась') + '.' }; }
+  function addCatalog(id) {
+    catalog().then(function (P) {
+      var p = P.filter(function (q) { return q.id === id; })[0], prog = H.programs.filter(function (q) { return q.id === id; })[0];
+      if (!p || !prog || !$('#app .tools')) return;
+      var L = (p.versions || []).filter(good), have = {};
+      prog.versions.forEach(function (v) { have[v.sha256] = 1; });
+      var fresh = L.filter(function (x) { return !have[x.sha256]; }), box = document.createElement('div');
+      box.innerHTML = nowHtml(L) + (fresh.length ? '<details class="grp" open data-def><summary><span>Новые сборки из Classic Studio</span><span class="n">' + plural(fresh.length, 'версия', 'версии', 'версий') + '</span></summary><ul class="vers">' + fresh.map(function (x, i) { return verHtml(fromHub(x), 'h' + i, i < 2); }).join('') + '</ul></details>' : '');
+      $('#app .tools').before(box);
+    });
+  }
   function bindSearch() {
     $('#q').addEventListener('input', function () {
       var q = this.value.trim().toLowerCase(), shown = 0;
@@ -128,6 +167,7 @@
       '<p class="note" id="none" hidden>Ничего не найдено.</p><footer><a href="index.html">← ' + esc(H.title) + '</a> · Архивы версий лежат на GitHub (<a href="' + esc(H.archives.tree) + '" target="_blank" rel="noopener">ветка archives</a>).</footer>';
     bindVersions();
     bindSearch();
+    addCatalog(id);
   }
 
   /* ======================= Настройки приложения Android ======================= */

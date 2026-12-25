@@ -1,8 +1,8 @@
 // Данные сайта «Мое_Сайты»: программы, версии, журналы. Архивы лежат в ветке archives этого же репозитория (кнопки «Скачать» ведут туда).
 window.HUB ={
  "title": "Мое_Сайты",
- "version": "3.8.1",
- "date": "2026-12-23",
+ "version": "3.9.0",
+ "date": "2026-12-25",
  "driveFolder": {
   "name": "МайМани",
   "url": "https://drive.google.com/drive/folders/1_d8Jh8lwrvkQAbSxkxoCZcSa16lGcpkn"
