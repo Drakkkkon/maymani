@@ -13,7 +13,7 @@
 Новая версия
   VERSION в core.js, CACHE в sw.js, номер в windows/Program.cs, windows/app.manifest и windows/setup.iss.
   Сборка и проверки: .github/workflows/lenta-windows.yml. Слова «[долгая проверка]» в описании коммита запускают прогон на 1 и 3 часа.
-  Готовый установщик положить в archives/rss/, затем обновить rss/update_win.json на main (version, url, sha256, notes): по нему программа узнаёт об обновлении.
+  Готовый установщик положить в archives/rss/ под именем Moe_lenta_v<версия>.exe (файлы *_Setup_* уходят в LFS, и программа получит указатель вместо файла), затем обновить rss/update_win.json на main (version, url, sha256, notes): по нему программа узнаёт об обновлении.
 
 Проверки (tools/lenta)
   unit_test.mjs — правила; ui_test.mjs win|web — сценарии в Chrome; win_test.mjs — настоящая программа в Windows; setup_test.ps1 — установщик;

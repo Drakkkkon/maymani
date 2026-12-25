@@ -1,0 +1,13 @@
+// Файл копии из 1.5.0 открывается в 2.0. Нужна папка /home/claude/old15, как в sync_test.mjs
+import {createRequire} from 'node:module'; import http from 'node:http'; import fs from 'node:fs'; import {start} from './server.mjs'; import {attach} from './host.mjs';
+const {chromium} = createRequire('/home/claude/work/package.json')('playwright-core'), S = await start(), B = S.url;
+const srv = http.createServer((q, r) => { const f = '/home/claude/old15' + q.url.split('?')[0]; if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, {'content-type': {js: 'text/javascript', css: 'text/css', html: 'text/html'}[f.split('.').pop()] || 'application/octet-stream'}); r.end(fs.readFileSync(f)); }).listen(0, '127.0.0.1'); await new Promise(r => srv.on('listening', r));
+const b = await chromium.launch({executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--no-proxy-server']});
+const c1 = await b.newContext({serviceWorkers: 'block', acceptDownloads: true}), o = await c1.newPage(); await c1.route(x => x.hostname !== '127.0.0.1', r => r.abort());
+await o.goto('http://127.0.0.1:' + srv.address().port + '/rss/index.html'); await o.waitForTimeout(1500);
+await o.evaluate(B => { addFeed(B + '/n/1', 'Новости', 'Один'); addFeed(B + '/n/2', 'Блоги', 'Два'); items.push({id: 'f1', feed: B + '/n/1', link: B + '/a/1', title: 'Любимая статья', date: Date.now(), html: '<p>текст</p>', img: '', audio: '', read: false, fav: true}); set.words = 'книги'; }, B).catch(e => console.log('1.5:', e.message));
+const [d] = await Promise.all([o.waitForEvent('download'), o.evaluate(() => { const x = document.createElement('button'); x.dataset.act = 'backup'; document.querySelector('main,#main,#app,body').append(x); x.click(); })]); const file = await d.path();
+const c2 = await b.newContext(), n = await c2.newPage(); await attach(c2, n); await n.goto('https://lenta.example/'); await n.waitForFunction(() => typeof ticker !== 'undefined' && !!ticker);
+await n.evaluate(async t => restoreFile(new TextEncoder().encode(t)), fs.readFileSync(file, 'utf8')); await n.waitForTimeout(2500); if (n.isClosed()) throw new Error('страница закрылась'); await n.waitForFunction(() => typeof ticker !== 'undefined' && !!ticker);
+const r = await n.evaluate(async () => ({ленты: feeds.map(f => f.title + ':' + dirPath(f.dir).map(d => d.name).join('/')).sort(), слова: set.words, избранное: await DB.count({view: 'fav'})}));
+console.log(JSON.stringify(r)); const ok = ['Два:Блоги', 'Один:Новости'].every(x => r.ленты.includes(x)) && r.слова === 'книги' && (r.избранное.n ?? r.избранное) === 1; console.log(ok ? 'Копия 1.5 открылась' : 'НЕ СОВПАЛО'); await b.close(); process.exit(ok ? 0 : 1);
