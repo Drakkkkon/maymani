@@ -1,0 +1,15 @@
+# создаётся при сборке (prepare_remote.py, capture_suite.py, build.py)
+icons/*.ico
+previews/
+site-assets/
+screenshots/
+delivery/
+runtime/
+runtime.zip
+programs.json
+*.nsi
+Hub.exe
+suite/*
+!suite/design.py
+!suite/start.py
+!suite/work.py

@@ -1,7 +1,7 @@
 import os,tempfile,time
 from pathlib import Path
 t=tempfile.TemporaryDirectory();os.environ['LOCALAPPDATA']=t.name
-from hub import *
+from hub_classic import *
 from PyQt5.QtTest import QTest
 (ROOT/'screenshots').mkdir(exist_ok=True)
 app=QApplication([]);app.setStyle('Fusion');w=Hub();w.resize(1440,940);w.show()

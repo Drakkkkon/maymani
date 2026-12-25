@@ -9,7 +9,7 @@ sys.path.insert(0,str(root))
 import numpy,trimesh,cryptography
 with tempfile.TemporaryDirectory() as temp:
  os.environ['LOCALAPPDATA']=temp
- from hub import *
+ from hub_classic import *
  from PyQt5.QtTest import QTest
  app=QApplication([]);app.setStyle('Fusion')
  w=Hub();w.state['sync_on_start']=False;w.resize(1440,940);w.show();QTest.qWait(180)

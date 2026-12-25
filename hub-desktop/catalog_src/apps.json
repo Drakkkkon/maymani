@@ -1,0 +1,529 @@
+{
+ "about": "Единый список программ «Моих сайтов». Здесь только то, что нельзя вычислить. Версии, размеры и SHA-256 ставит tools/make_current.py по настоящим файлам.",
+ "apps": [
+  {
+   "id": "money",
+   "name": "Мои деньги",
+   "kind": "app",
+   "about": "Учёт доходов и расходов, долгов и целей.",
+   "site": "https://drakkkkon.github.io/my-money/",
+   "windows": {
+    "type": "setup",
+    "silent": [
+     "/S"
+    ],
+    "reg": "kz.drakkkkon.mymoneywin",
+    "dir": "My Money",
+    "exe": "MyMoney.exe",
+    "source": "money/MyMoney_Setup_v4.30.0.exe",
+    "version": "4.30.0",
+    "notes": [
+     "Новый вид в стиле Windows 95: значки, кнопка «Пуск», светодиодная сумма."
+    ]
+   },
+   "android": true,
+   "android_notes": [
+    "Новый вид в стиле Windows 95."
+   ]
+  },
+  {
+   "id": "ilife",
+   "name": "iLife",
+   "kind": "app",
+   "about": "Заметки, дневник, дела и медиа в одном месте.",
+   "site": "https://drakkkkon.github.io/ilife/",
+   "windows": {
+    "type": "setup",
+    "silent": [
+     "/S"
+    ],
+    "reg": "kz.drakkkkon.ilifelite",
+    "dir": "iLife Lite",
+    "exe": "iLifeLite.exe",
+    "url": "https://github.com/Drakkkkon/ilife/releases/download/v2.23.2/iLife_Desktop_Setup_v2.23.2.exe",
+    "version": "2.23.2",
+    "notes": [
+     "Новый объёмный значок программы. Записи и настройки остаются на месте."
+    ]
+   },
+   "android": true,
+   "android_notes": [
+    "Вход Google через аккаунт телефона, обновления внутри приложения."
+   ]
+  },
+  {
+   "id": "polka",
+   "name": "Геометрия Полки",
+   "kind": "site",
+   "about": "Расставляет книги по полкам в точных размерах.",
+   "site": "https://drakkkkon.github.io/geometriya-polki/",
+   "android": true,
+   "android_notes": [
+    "Первая версия приложения."
+   ]
+  },
+  {
+   "id": "topsecret",
+   "name": "Секреты",
+   "kind": "site",
+   "about": "Личная читалка комиксов.",
+   "site": "https://drakkkkon.github.io/topsecret/",
+   "android": true,
+   "android_notes": [
+    "Первая версия приложения."
+   ]
+  },
+  {
+   "id": "lenta",
+   "name": "Моя лента",
+   "kind": "app",
+   "about": "Новости и блоги из ваших подписок.",
+   "site": "https://drakkkkon.github.io/maymani/rss/",
+   "local": {
+    "reg": "{6C0E2B51-6E0B-4B7B-9C58-3D1B5E0A7F20}_is1",
+    "dir": "MoeLenta",
+    "exe": "MoeLenta.exe"
+   },
+   "android": true,
+   "android_notes": [
+    "Уведомления о ценах игр и бесплатных раздачах Epic."
+   ]
+  },
+  {
+   "id": "cows",
+   "name": "Мои коровы",
+   "kind": "game",
+   "about": "Спокойный кликер про ферму.",
+   "site": "https://drakkkkon.github.io/Moe_korovy/",
+   "android": true,
+   "android_notes": [
+    "Первая версия приложения."
+   ]
+  },
+  {
+   "id": "gorod",
+   "name": "Belle Époque",
+   "kind": "game",
+   "about": "Город, который вы строите сами.",
+   "site": "https://drakkkkon.github.io/maymani/gorod/",
+   "windows": {
+    "type": "setup",
+    "silent": [
+     "/S"
+    ],
+    "reg": "64e7b695-6abc-5d95-8fb4-bbf01f0b43b7",
+    "dir": "Moe_gorod",
+    "exe": "Moe_gorod.exe",
+    "url": "https://github.com/Drakkkkon/maymani/raw/archives/gorod/Moe_gorod_Setup_1.53.1.exe",
+    "version": "1.53.1",
+    "self": true,
+    "notes": [
+     "Игра сама скачивает новые здания при запуске."
+    ]
+   },
+   "android": true,
+   "android_notes": [
+    "Первая версия приложения."
+   ]
+  },
+  {
+   "id": "anubis",
+   "name": "Анубис",
+   "kind": "game",
+   "about": "Древний Египет в пикселях.",
+   "site": "https://drakkkkon.github.io/maymani/anubis/",
+   "android": true,
+   "android_notes": [
+    "Четыре кампании по 25 уровней, персонажи и диалоги."
+   ]
+  },
+  {
+   "id": "memy",
+   "name": "Мемы",
+   "kind": "site",
+   "about": "Коллекция мемов с поиском.",
+   "site": "https://drakkkkon.github.io/My-memes/",
+   "android": true,
+   "android_notes": [
+    "Первая версия приложения."
+   ]
+  },
+  {
+   "id": "podpiski",
+   "name": "Подписки",
+   "kind": "site",
+   "about": "Все платные подписки и сроки оплаты.",
+   "site": "https://drakkkkon.github.io/Moe_podpiski/",
+   "android": true,
+   "android_notes": [
+    "Новое приложение с картинками и анимациями."
+   ]
+  },
+  {
+   "id": "allegro",
+   "name": "Аллегро",
+   "kind": "game",
+   "about": "Классическая музыка падающими клавишами.",
+   "site": "https://drakkkkon.github.io/Allegro/",
+   "windows": {
+    "type": "portable",
+    "exe": "Allegro.exe",
+    "source": "allegro/Allegro_2.3.0_Windows.zip",
+    "version": "2.3.0",
+    "notes": [
+     "Ноты стоят на сетке, как в Pianista. Режимы на 4, 6 и 11 клавиш."
+    ]
+   },
+   "android": true,
+   "android_also": [
+    "kz.drakkkkon.allegro.keysport"
+   ],
+   "android_notes": [
+    "Ещё 22 произведения."
+   ]
+  },
+  {
+   "id": "klik",
+   "name": "Клик",
+   "kind": "game",
+   "about": "Кликер с улучшениями и испытаниями.",
+   "windows": {
+    "type": "portable",
+    "exe": "Klik/Klik.exe",
+    "source": "klik/Klik_Windows_v0.4.2-alpha.zip",
+    "version": "0.4.2-alpha",
+    "notes": [
+     "Предел 500 можно сломать и дойти до 800. Пять испытаний с наградами."
+    ]
+   },
+   "android": true,
+   "android_notes": [
+    "Предел 500 можно сломать и дойти до 800. Пять испытаний с наградами."
+   ]
+  },
+  {
+   "id": "godot",
+   "name": "Super Horror",
+   "kind": "game",
+   "about": "Ретро-хоррор в духе 16-битных приставок.",
+   "windows": {
+    "type": "portable",
+    "exe": "SuperHorror16bit.exe",
+    "source": "superhorror/SuperHorror16bit_v0.36.1_PC.zip",
+    "version": "0.36.1",
+    "notes": [
+     "Сцена с водителем доступна всегда, свет разгорается постепенно."
+    ]
+   },
+   "android": true,
+   "android_notes": [
+    "Новые страшные звуки, в наушниках слышно, откуда они."
+   ]
+  },
+  {
+   "id": "medieval",
+   "name": "Medieval Idle",
+   "kind": "game",
+   "about": "Средневековая игра, которая растёт сама.",
+   "windows": {
+    "type": "portable",
+    "exe": "MedievalIdle.exe",
+    "source": "medieval/MedievalIdle_v2.0.0_Windows.zip",
+    "version": "2.0.0",
+    "notes": [
+     "Новое оформление для компьютера: тёмное меню, шесть цветов, крупный шрифт."
+    ]
+   },
+   "android": true,
+   "android_notes": [
+    "Большое обновление 2.0."
+   ]
+  },
+  {
+   "id": "marscolony",
+   "name": "Марс — колония",
+   "kind": "game",
+   "about": "Стройте поселение на красной планете.",
+   "windows": {
+    "type": "portable",
+    "exe": "Mars-Colony.exe",
+    "source": "marscolony/MarsColony_v0.3.1_Windows.zip",
+    "version": "0.3.1",
+    "notes": [
+     "В режиме «Колонии» снова работает мышь, Esc открывает настройки."
+    ]
+   },
+   "android": true,
+   "android_notes": [
+    "Миры, сохранения и участки 500×500."
+   ]
+  },
+  {
+   "id": "toadmeet",
+   "name": "Место встречи отжабить нельзя",
+   "kind": "game",
+   "about": "Гонки на картах для 2–4 игроков.",
+   "windows": {
+    "type": "portable",
+    "exe": "ToadMeet/ToadMeet.exe",
+    "url": "https://github.com/Drakkkkon/maymani/releases/download/toadmeet-windows/ToadMeet-Windows-Knight.zip",
+    "version": "0.2.0",
+    "notes": [
+     "Новая модель и анимации."
+    ]
+   }
+  },
+  {
+   "id": "bookplus",
+   "name": "Book+",
+   "kind": "app",
+   "about": "Каталог книг магазина с фотографиями.",
+   "windows": {
+    "type": "portable",
+    "exe": "BookPlus.exe",
+    "source": "bookplus/BookPlus_Windows_v0.3.0-alpha.zip",
+    "version": "0.3.0-alpha",
+    "notes": [
+     "Тема Windows 7 с прозрачной рамкой, кнопки «назад» и «вперёд», адресная строка."
+    ]
+   },
+   "android": true,
+   "android_notes": [
+    "Первая проба приложения."
+   ]
+  },
+  {
+   "id": "mashinka",
+   "name": "Печатная машинка",
+   "kind": "app",
+   "about": "Чистый лист, каретка и звук клавиш.",
+   "windows": {
+    "type": "portable",
+    "exe": "PechatnayaMashinka.exe",
+    "source": "mashinka/PechatnayaMashinka_Win_v1.0.0.zip",
+    "version": "1.0.0",
+    "notes": [
+     "Первая версия: чистый лист, каретка и звук клавиш."
+    ]
+   },
+   "android": true,
+   "android_notes": [
+    "Первая версия: чистый лист, каретка и звук клавиш."
+   ]
+  },
+  {
+   "id": "limity",
+   "name": "Лимиты",
+   "kind": "app",
+   "about": "Сколько лимита Claude осталось.",
+   "windows": {
+    "type": "setup",
+    "silent": [
+     "/S"
+    ],
+    "reg": "Moe_limity",
+    "dir": "Moe_limity",
+    "exe": "Moe_limity.exe",
+    "url": "https://github.com/Drakkkkon/maymani/raw/archives/limity/Moe_limity_Setup_1.2.0.exe",
+    "version": "1.2.0",
+    "notes": [
+     "Программа сама находит и ставит новые версии."
+    ]
+   }
+  },
+  {
+   "id": "grabber",
+   "name": "Граббер",
+   "kind": "app",
+   "about": "Собирает картинки со страниц в один архив.",
+   "site": "https://drakkkkon.github.io/Moe_nakleyki/",
+   "windows": {
+    "type": "portable",
+    "exe": "Moe_grabber_v1.10.0/Moe_grabber.exe",
+    "source": "grabber/Moe_grabber_v1.10.0_Windows.zip",
+    "version": "1.10.0",
+    "notes": [
+     "Снимок страницы захватывает её целиком, до самого низа."
+    ]
+   },
+   "android": true,
+   "android_notes": [
+    "Первая версия приложения."
+   ]
+  },
+  {
+   "id": "novelly",
+   "name": "Новеллы",
+   "kind": "app",
+   "about": "Конструктор визуальных новелл.",
+   "windows": {
+    "type": "setup",
+    "silent": [
+     "/S"
+    ],
+    "reg": "8c9ee6a3-45d6-51c9-a950-7a49f76e7af5",
+    "dir": "moe-novelly",
+    "exe": "Moe_novelly.exe",
+    "source": "novelly/Moe_novelly_v1.0.0_Windows.zip",
+    "inner": "Moe_novelly_Setup_1.0.0.exe",
+    "version": "1.0.0",
+    "notes": [
+     "Первая версия: сцены, персонажи, выборы и анимации."
+    ]
+   }
+  },
+  {
+   "id": "youtube",
+   "name": "Моя станция",
+   "kind": "app",
+   "about": "Раздаёт видео, комиксы и игры на первый iPad.",
+   "windows": {
+    "type": "setup",
+    "silent": [
+     "/VERYSILENT",
+     "/SUPPRESSMSGBOXES",
+     "/NORESTART"
+    ],
+    "reg": "{B6F1D2E4-7C3A-4E58-9A21-5D0E3F7C1A90}_is1",
+    "dir": "Moe_youtube",
+    "exe": "Moe_youtube_server.exe",
+    "url": "https://github.com/Drakkkkon/maymani/releases/download/youtube-v0.6.0/Moe_youtube_server_Setup_v0.6.0.exe",
+    "version": "0.6.0",
+    "notes": [
+     "Библиотека для iPad: комиксы, PDF, картинки и игры."
+    ]
+   }
+  },
+  {
+   "id": "fluent",
+   "name": "Fluent Desktop",
+   "kind": "bundle",
+   "about": "Семь настольных программ одним пакетом.",
+   "windows": {
+    "type": "setup",
+    "silent": [
+     "/S"
+    ],
+    "reg": "FluentDesktop",
+    "dir": "FluentDesktop",
+    "exe": "Apps/iArchive/iArchive.exe",
+    "url": "https://github.com/Drakkkkon/maymani/releases/download/fluent-v0.13.0/MasterInstaller.exe",
+    "version": "0.13.0",
+    "notes": [
+     "Новые объёмные значки, общий механизм уведомлений и диагностики."
+    ]
+   },
+   "members": [
+    {
+     "id": "iArchive",
+     "name": "Архив",
+     "about": "Поиск по документам и дубликаты.",
+     "exe": "Apps/iArchive/iArchive.exe"
+    },
+    {
+     "id": "iDevices",
+     "name": "Девайс",
+     "about": "Обмен файлами между устройствами.",
+     "exe": "Apps/iDevices/iDevices.exe"
+    },
+    {
+     "id": "iMaterial",
+     "name": "Материалы",
+     "about": "Материалы и текстуры из фотографий.",
+     "exe": "Apps/iMaterial/iMaterial.exe"
+    },
+    {
+     "id": "iDirector",
+     "name": "Режиссёр",
+     "about": "Раскадровки и монтажные ленты.",
+     "exe": "Apps/iDirector/iDirector.exe"
+    },
+    {
+     "id": "iCouncil",
+     "name": "Совет",
+     "about": "Обсуждение вопроса несколькими моделями.",
+     "exe": "Apps/iCouncil/iCouncil.exe"
+    },
+    {
+     "id": "iTester",
+     "name": "Тестер",
+     "about": "Сравнение снимков и проверка окон.",
+     "exe": "Apps/iTester/iTester.exe"
+    },
+    {
+     "id": "iEpoch",
+     "name": "Эпоха",
+     "about": "Исторический атлас.",
+     "exe": "Apps/iEpoch/iEpoch.exe"
+    }
+   ]
+  },
+  {
+   "id": "ochistka",
+   "name": "Очистка",
+   "kind": "app",
+   "about": "Освобождает место на устройстве.",
+   "local": {
+    "exe": "Moe_ochistka.exe"
+   },
+   "android": true,
+   "android_notes": [
+    "Новый ключ подписи, сама программа та же."
+   ]
+  },
+  {
+   "id": "terminalkvest",
+   "name": "Терминал Квест",
+   "kind": "game",
+   "about": "Редактор текстовых квестов.",
+   "android": true,
+   "android_notes": [
+    "Защита при импорте больших и повреждённых архивов."
+   ]
+  },
+  {
+   "id": "oblako",
+   "name": "Облако",
+   "kind": "app",
+   "about": "Хранилище файлов на телефоне.",
+   "android": true,
+   "android_notes": [
+    "Закреплённые чаты сверху: до 7 аватарок в ряд."
+   ]
+  },
+  {
+   "id": "anlimited",
+   "name": "Анлимитед",
+   "kind": "app",
+   "about": "Полка с программами на экране телефона.",
+   "android": true,
+   "android_notes": [
+    "Первая версия."
+   ]
+  },
+  {
+   "id": "retro",
+   "name": "Ретро",
+   "kind": "game",
+   "about": "Старые приставки на первом iPad.",
+   "ipad": "https://drakkkkon.github.io/maymani/retro.html"
+  },
+  {
+   "id": "comics",
+   "name": "Комиксы",
+   "kind": "app",
+   "about": "Читалка для первого iPad.",
+   "ipad": "https://drakkkkon.github.io/maymani/comics.html"
+  },
+  {
+   "id": "mira",
+   "name": "Мира",
+   "kind": "app",
+   "about": "Собеседник, который работает без интернета.",
+   "local": {
+    "dir": "Mira",
+    "exe": "mira_companion.exe"
+   }
+  }
+ ]
+}

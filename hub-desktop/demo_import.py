@@ -2,7 +2,7 @@
 import os,tempfile
 from pathlib import Path
 t=tempfile.TemporaryDirectory();base=Path(t.name);os.environ['LOCALAPPDATA']=str(base/'LocalAppData')
-from hub import *
+from hub_classic import *
 from PyQt5.QtTest import QTest
 app=QApplication([]);app.setStyle('Fusion');w=Hub();w.resize(1440,940);w.show()
 def snap(widget,file):

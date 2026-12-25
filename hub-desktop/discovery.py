@@ -7,7 +7,7 @@ ALIASES={
  'oldbook':['oldbook95','oldbook'],'cows':['моекоровы','moecows','moekorovy'],
  'grabber':['moegrabber','моеgrabber','моеgrаббер','мойграббер'],
  'nakleyki':['moenakleyki','моенаклейки'],'gorod':['moegorod','моегород','belleepoque','belleépoque'],
- 'limity':['moelimity','моелимиты'],'memy':['moememy','моемемы'],'lenta':['moelenta','моелента'],
+ 'limity':['moelimity','моелимиты'],'memy':['moememy','моемемы'],'lenta':['moelenta','моелента','моялента'],
  'novelly':['moenovelly','моеновеллы'],'anubis':['anubis','анубис'],'podpiski':['moepodpiski','моеподписки'],
  'ochistka':['moeochistka','мояочистка','moeochischenie'],'oblako':['moeoblako','моеоблако'],
  'hub':['moesayty','moesites','моиcайты','моесайты','моисайты'],
@@ -16,6 +16,7 @@ ALIASES={
  'anlimited':['anlimited','анлимитед'],'retro':['moeretro','моеретро'],'comics':['ipadcomics','moecomics'],
  'youtube':['moeyoutube','мойyoutube','moeyoutubeserver'],'klik':['klik','клик'],'bookplus':['bookplus','book+','книгиplus'],
  'ai-center':['aicenter','аицентр','aiцентр'],'ai-bridge':['aibridge'],'toadmeet':['toadmeet','местовстречиотжабитьнельзя'],
+ 'mashinka':['pechatnayamashinka','печатнаямашинка'],'mira':['miracompanion'],'classic-studio':['classicstudio'],
  'iArchive':['iarchive'],'iDevices':['idevices'],'iMaterial':['imaterial'],'iDirector':['idirector'],
  'iCouncil':['icouncil'],'iTester':['itester'],'iEpoch':['iepoch']}
 BAD=re.compile(r'(?i)(?:^|[ _.-])(unins\d*|uninstall|setup|install|installer|update|updater|crashpad|crashreport|repair|redist|uninstallhelper|vc_redist)(?:$|[ _.-])')
@@ -77,32 +78,24 @@ def desktop_path():
  finally:
   ctypes.windll.ole32.CoTaskMemFree.argtypes=[ctypes.c_void_p];ctypes.windll.ole32.CoTaskMemFree(ctypes.cast(p,ctypes.c_void_p))
 def read_links():
- # WScript only reads existing LNK properties; no shortcut or app is executed.
- # The COM known-folder path is also the path used by the reversible importer.
- # .NET's DesktopDirectory can differ on redirected or freshly initialised profiles.
- try:personal=desktop_path()
- except OSError:personal=None
- resolved="'" + str(personal).replace("'", "''") + "'" if personal else "[Environment]::GetFolderPath('DesktopDirectory')"
- script="$personalDesktop="+resolved+"\n"+r"""
-$ErrorActionPreference='SilentlyContinue'
-[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
-$roots=@(
- @{path=$personalDesktop;kind='desktop';deep=$false},
- @{path=[Environment]::GetFolderPath('CommonDesktopDirectory');kind='public';deep=$false},
- @{path=[Environment]::GetFolderPath('Programs');kind='start';deep=$true},
- @{path=[Environment]::GetFolderPath('CommonPrograms');kind='start';deep=$true})
-$w=New-Object -ComObject WScript.Shell
-$out=@()
-foreach($r in $roots) {
- if(-not $r.path){continue}
- $fs=if($r.deep){Get-ChildItem -LiteralPath $r.path -Filter '*.lnk' -File -Force -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1500}else{Get-ChildItem -LiteralPath $r.path -Filter '*.lnk' -File -Force -ErrorAction SilentlyContinue | Select-Object -First 500}
- foreach($f in $fs){
-  try{$s=$w.CreateShortcut($f.FullName);if($s.TargetPath){$out+=@{name=$f.BaseName;target=$s.TargetPath;shortcut=$f.FullName;source=$r.kind;working=$s.WorkingDirectory;args=$s.Arguments}}}catch{}
- }
-}
-ConvertTo-Json -InputObject @($out) -Compress -Depth 4
-"""
- return ps_json(script,45) or []
+ # Файлы .lnk разбираются без PowerShell и без запуска чего-либо (links.py). Кириллические пути читаются на любой Windows.
+ import links
+ try:desk=desktop_path()
+ except OSError:desk=None
+ start=[Path(os.environ[k])/'Microsoft/Windows/Start Menu/Programs' for k in ('APPDATA','ProgramData') if os.environ.get(k)]
+ roots=[(desk,'desktop',False),(Path(os.environ['PUBLIC'])/'Desktop' if os.environ.get('PUBLIC') else None,'public',False),*[(p,'start',True) for p in start]]
+ out=[]
+ for root,kind,deep in roots:
+  if not root:continue
+  folders=[root]
+  if deep:
+   for base,dirs,_ in os.walk(root):
+    folders+=[Path(base)/d for d in dirs]
+    if len(folders)>400:break
+  for f in folders:
+   for p,r in links.listing(f):
+    if r['target']:out.append(dict(name=p.stem,target=r['target'],shortcut=str(p),source=kind,working=r['working'],args=r['arguments']))
+ return out
 def registry_rows():
  import winreg
  out=[];key=r'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
