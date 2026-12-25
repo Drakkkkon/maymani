@@ -51,6 +51,7 @@ def android(a,apks,rows):
  row=next((r for r in rows if (r.get('apk') or r).get('sha256')==g['sha256']),{})
  o={k:g[k] for k in ('pkg','versionCode','version','url','file','size','sha256','cert','minSdk','abis')};o['notes']=a.get('android_notes') or short(row.get('items'))
  if a.get('android_also'):o['also']=a['android_also']
+ if a.get('android_certs'):o['certs']=a['android_certs'] # прежний ключ до ротации
  return o
 def build(root,cache,known,apks,serial=None,now=None):
  src=json.loads((HERE/'catalog_src/apps.json').read_text('utf8'))['apps'];S=site(root);out=[]

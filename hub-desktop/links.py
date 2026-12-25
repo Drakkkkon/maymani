@@ -69,9 +69,14 @@ def write(path,target,icon=None,arguments='',about=''):
    if o:call(o,2)
   if init>=0:ole.CoUninitialize()
  return path
-def same(a,b):return os.path.normcase(os.path.abspath(str(a)))==os.path.normcase(os.path.abspath(str(b)))
+def key(p):
+ """Один вид пути: Windows пишет в ярлык длинное имя, даже если дали короткое (RUNNER~1)."""
+ p=os.path.abspath(str(p))
+ if os.name=='nt' and not p.startswith('\\\\'):p=os.path.realpath(p)
+ return os.path.normcase(p)
+def same(a,b):return key(a)==key(b)
 def inside(p,folder):
- a=os.path.normcase(os.path.abspath(str(p)));b=os.path.normcase(os.path.abspath(str(folder)))
+ a=key(p);b=key(folder)
  return a==b or a.startswith(b.rstrip('\\/')+os.sep)
 def listing(folder):
  """Ярлыки одной папки, без вложенных."""

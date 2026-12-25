@@ -1,7 +1,6 @@
 package kz.drakkkkon.moesayty;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
@@ -13,26 +12,24 @@ import android.provider.Settings;
 import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
-import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
-import android.widget.Toast;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Оболочка сайта Мое_Сайты: изменения сайта появляются в приложении сами. */
+/** «Мои сайты»: программы и обновления. Окно лежит внутри приложения и работает без интернета. */
 public class MainActivity extends Activity {
-    static final String HOME = "https://drakkkkon.github.io/maymani/";
+    private static final String PAGE = "file:///android_asset/app/index.html";
     private static final int ASK = 1;
     private WebView web;
-    private volatile Updater.Release update;
-    private volatile String updateText = "";
-    private long lastUpdateCheck;
-    private boolean checking, waitingPermission;
-    private int offered;
-    private AlertDialog offer;
+    private String afterPermission;
+    private boolean checking;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -42,263 +39,177 @@ public class MainActivity extends Activity {
         root.addView(web);
         // не залезаем под строку состояния, кнопки навигации и клавиатуру
         root.setOnApplyWindowInsetsListener((View v, WindowInsets in) -> {
-            v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(),
-                    in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
+            v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
             return in.consumeSystemWindowInsets();
         });
         setContentView(root);
-
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);
-        s.setAllowFileAccess(false);
+        s.setAllowFileAccess(false); // файлы самого приложения доступны и так
         s.setAllowContentAccess(false);
-        web.addJavascriptInterface(new Bridge(), "MSApp");
-
+        s.setBlockNetworkLoads(true); // окну сеть не нужна: всё скачивает и проверяет Java
+        web.setBackgroundColor(0);
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                if (!request.isForMainFrame()) return false;
-                String url = request.getUrl().toString();
-                // внутри приложения только страницы самого сайта; архивы и другие сайты открывает браузер
-                if (url.startsWith(HOME) && url.substring(HOME.length()).matches("([a-z]+\\.html)?([?#].*)?")) return false;
-                // всё чужое открываем в браузере
-                String scheme = request.getUrl().getScheme();
-                if ("https".equals(scheme) || "http".equals(scheme) || "mailto".equals(scheme)) {
-                    try {
-                        startActivity(new Intent(Intent.ACTION_VIEW, request.getUrl()));
-                    } catch (ActivityNotFoundException e) {
-                        say("Нечем открыть ссылку");
-                    }
-                }
-                return true;
-            }
-
-            @Override
-            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (!request.isForMainFrame()) return;
-                view.loadDataWithBaseURL(null, "<meta charset=utf-8><meta name=viewport content='width=device-width'>"
-                        + "<body style='font:18px sans-serif;text-align:center;padding:40px'>Нет связи с сайтом."
-                        + "<p><a href='" + HOME + "'>Повторить</a></p>", "text/html", "utf-8", null);
+                return true; // окно никуда не уходит, сайты открывает браузер
             }
         });
+        web.addJavascriptInterface(new Bridge(), "MSApp");
         Notify.channel(this);
         Notify.schedule(this);
-        askNotifications();
-        // первая проверка запоминает, какие версии уже есть
-        new Thread(() -> Notify.check(getApplicationContext())).start();
-
-        String target = target(getIntent());
-        if (target != null) web.loadUrl(target);
-        else if (state == null || web.restoreState(state) == null) web.loadUrl(HOME);
+        Jobs.changed = () -> runOnUiThread(this::refresh);
+        web.loadUrl(PAGE + (updates(getIntent()) ? "#updates" : ""));
+        if (System.currentTimeMillis() - getSharedPreferences("pointer", MODE_PRIVATE).getLong("at", 0) > 6 * 3600_000L) check();
     }
 
-    private static String target(Intent i) {
-        String url = i == null ? null : i.getDataString();
-        return url != null && url.startsWith(HOME) ? url : null;
+    private static boolean updates(Intent i) {
+        return i != null && "updates".equals(i.getStringExtra("page"));
     }
 
     @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        String url = target(intent);
-        if (url != null) web.loadUrl(url);
-    }
-
-    /** При первом запуске Android спрашивает разрешение на уведомления. */
-    private void askNotifications() {
-        if (Build.VERSION.SDK_INT >= 33 && Notify.on(this)
-                && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED
-                && !getPreferences(MODE_PRIVATE).getBoolean("asked", false)) {
-            getPreferences(MODE_PRIVATE).edit().putBoolean("asked", true).apply();
-            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, ASK);
-        }
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (updates(i)) web.evaluateJavascript("go('updates')", null);
     }
 
     private void refresh() {
-        web.evaluateJavascript("window.msRefresh&&msRefresh()", null);
+        if (!isDestroyed()) web.evaluateJavascript("window.draw&&draw()", null);
     }
 
-    private void say(String text) {
-        Toast.makeText(this, text, Toast.LENGTH_LONG).show();
+    private void check() {
+        if (checking) return;
+        checking = true;
+        refresh();
+        Context c = getApplicationContext();
+        new Thread(() -> {
+            Notify.check(c);
+            checking = false;
+            runOnUiThread(this::refresh);
+        }).start();
     }
 
+    /** Мост доступен только окну из самого приложения: другие страницы в нём не открываются. */
     private class Bridge {
         @JavascriptInterface
-        public String notifyStatus() {
+        public String state() {
             Context c = getApplicationContext();
+            JSONObject out = new JSONObject();
             try {
-                return new JSONObject().put("on", Notify.on(c)).put("allowed", Notify.allowed(c))
-                        .put("last", Notify.last(c)).toString();
+                JSONArray list = new JSONArray(), src = Pointer.load(c).optJSONArray("apps");
+                Set<String> icons = new HashSet<>(java.util.Arrays.asList(getAssets().list("app/icons")));
+                for (int i = 0; src != null && i < src.length(); i++) {
+                    JSONObject a = src.getJSONObject(i), g = a.optJSONObject("android"), o = new JSONObject();
+                    String on = Pointer.installed(c, g);
+                    boolean fits = Pointer.fits(g);
+                    if (on == null && !fits && a.optString("site").isEmpty()) continue; // на этом устройстве делать нечего
+                    String id = a.getString("id");
+                    o.put("id", id).put("name", a.getString("name")).put("about", a.optString("about")).put("site", a.optString("site"))
+                            .put("icon", icons.contains(id + ".webp")).put("installed", on != null).put("version", on == null ? "" : Pointer.version(c, on))
+                            .put("can", fits).put("update", Pointer.newer(c, g)).put("own", getPackageName().equals(on))
+                            .put("notes", g == null || g.optJSONArray("notes") == null ? "" : g.getJSONArray("notes").optString(0));
+                    list.put(o);
+                }
+                JSONObject jobs = new JSONObject(), failed = new JSONObject();
+                synchronized (Jobs.all) {
+                    for (Map.Entry<String, Jobs.Job> e : Jobs.all.entrySet()) jobs.put(e.getKey(), new JSONObject().put("text", e.getValue().text).put("part", e.getValue().part));
+                    for (Map.Entry<String, String> e : Jobs.failed.entrySet()) failed.put(e.getKey(), e.getValue());
+                }
+                out.put("apps", list).put("jobs", jobs).put("failed", failed).put("checking", checking).put("offline", Notify.offline(c)).put("last", Notify.last(c))
+                        .put("notify", Notify.on(c)).put("allowed", Notify.allowed(c)).put("version", Pointer.version(c, getPackageName()));
             } catch (Exception e) {
-                return "{}";
+                // покажем то, что успели собрать
             }
+            return out.toString();
+        }
+
+        @JavascriptInterface
+        public void open(String id) {
+            runOnUiThread(() -> {
+                JSONObject a = Pointer.app(MainActivity.this, id);
+                String on = a == null ? null : Pointer.installed(MainActivity.this, a.optJSONObject("android"));
+                if (on == null || !Pointer.launch(MainActivity.this, on)) refresh();
+            });
+        }
+
+        @JavascriptInterface
+        public void install(String id) {
+            runOnUiThread(() -> begin(id));
+        }
+
+        @JavascriptInterface
+        public void cancel(String id) {
+            Jobs.cancel(id);
+        }
+
+        @JavascriptInterface
+        public void check() {
+            runOnUiThread(MainActivity.this::check);
+        }
+
+        @JavascriptInterface
+        public void site(String url) {
+            if (!url.startsWith("https://drakkkkon.github.io/")) return;
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                } catch (ActivityNotFoundException ignored) {
+                    // на устройстве нет браузера
+                }
+            });
         }
 
         @JavascriptInterface
         public void notifySet(boolean on) {
             Notify.setOn(getApplicationContext(), on);
             runOnUiThread(() -> {
-                if (on) notifyAllow();
+                if (on && Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, ASK);
                 refresh();
             });
         }
+    }
 
-        @JavascriptInterface
-        public void notifyAllow() {
-            runOnUiThread(() -> {
-                if (Build.VERSION.SDK_INT >= 33
-                        && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
-                    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, ASK);
-                }
-            });
-        }
-
-        @JavascriptInterface
-        public void notifyTest() {
-            runOnUiThread(() -> {
-                if (Notify.allowed(MainActivity.this)) Notify.show(MainActivity.this, "Мое_Сайты", "Уведомления работают ✅", "");
-                else say("Уведомления выключены в настройках телефона");
-            });
-        }
-
-        @JavascriptInterface
-        public void notifyCheck() {
-            new Thread(() -> {
-                Notify.check(getApplicationContext());
-                runOnUiThread(MainActivity.this::refresh);
-            }).start();
-        }
-
-        @JavascriptInterface
-        public void notifySettings() {
-            runOnUiThread(() -> startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())));
-        }
-
-        @JavascriptInterface
-        public String updateStatus() {
+    /** Разрешение на установку Android спрашивает один раз для этого приложения. Список через запятую для «Обновить всё». */
+    private void begin(String ids) {
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            afterPermission = ids;
             try {
-                Updater.Release r = update;
-                return new JSONObject().put("installed", Updater.installedName(MainActivity.this))
-                        .put("available", r == null ? "" : r.version).put("text", updateText).toString();
-            } catch (Exception e) {
-                return "{}";
+                startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+            } catch (ActivityNotFoundException e) {
+                afterPermission = null;
             }
+            return;
         }
-
-        @JavascriptInterface
-        public void updateCheck() {
-            runOnUiThread(() -> checkUpdate(true));
-        }
-
-        @JavascriptInterface
-        public void updateInstall() {
-            runOnUiThread(MainActivity.this::installUpdate);
-        }
-
+        for (String id : ids.split(",")) if (Pointer.app(this, id) != null) Jobs.start(getApplicationContext(), id);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (waitingPermission) {
-            // вернулись из настроек, где разрешают установку
-            waitingPermission = false;
-            if (getPackageManager().canRequestPackageInstalls()) installUpdate();
-        } else if (System.currentTimeMillis() - lastUpdateCheck > 3 * 3600_000L) {
-            checkUpdate(false);
+        if (afterPermission != null) {
+            String ids = afterPermission;
+            afterPermission = null;
+            if (getPackageManager().canRequestPackageInstalls()) begin(ids);
         }
         refresh();
     }
 
-    private void checkUpdate(boolean asked) {
-        if (checking) return;
-        checking = true;
-        lastUpdateCheck = System.currentTimeMillis();
-        new Thread(() -> {
-            Updater.Release found = null;
-            String text;
-            try {
-                found = Updater.fetch(getApplicationContext());
-                text = found == null ? "Установлена последняя версия." : "Версия " + found.version + " скачана.";
-            } catch (Exception e) {
-                text = "Не получилось проверить обновление. Проверьте интернет и попробуйте ещё раз.";
-                lastUpdateCheck = 0;
-            }
-            final Updater.Release result = found;
-            final String message = text;
-            runOnUiThread(() -> {
-                checking = false;
-                if (isDestroyed()) return;
-                update = result;
-                updateText = message;
-                refresh();
-                if (result != null && !isFinishing() && (asked || offered != result.code)) offerUpdate(result);
-            });
-        }).start();
-    }
-
-    private void offerUpdate(Updater.Release r) {
-        if (offer != null && offer.isShowing()) return;
-        offered = r.code;
-        offer = new AlertDialog.Builder(this)
-                .setTitle("Доступна версия " + r.version)
-                .setMessage(r.notes)
-                .setPositiveButton("Обновить", (d, w) -> installUpdate())
-                .setNegativeButton("Позже", null)
-                .show();
-    }
-
-    private void installUpdate() {
-        Updater.Release r = update;
-        if (r == null) {
-            checkUpdate(true);
-            return;
-        }
-        if (!getPackageManager().canRequestPackageInstalls()) {
-            say("Разрешите установку для «Мое_Сайты» и вернитесь назад");
-            waitingPermission = true;
-            try {
-                startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
-            } catch (ActivityNotFoundException e) {
-                waitingPermission = false;
-                say("Откройте настройки телефона и разрешите установку из этого приложения");
-            }
-            return;
-        }
-        new Thread(() -> {
-            try {
-                Updater.install(getApplicationContext(), r.file);
-            } catch (Exception e) {
-                // файл мог пропасть из кэша: при следующей попытке скачаем заново
-                runOnUiThread(() -> {
-                    update = null;
-                    say("Не получилось начать установку. Нажмите «Проверить обновление».");
-                });
-            }
-        }).start();
-    }
-
     @Override
     public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
-        if (request == ASK) refresh();
+        refresh();
     }
 
     @Override
     public void onBackPressed() {
-        if (web.canGoBack()) web.goBack();
-        else moveTaskToBack(true);
-    }
-
-    @Override
-    protected void onSaveInstanceState(Bundle out) {
-        super.onSaveInstanceState(out);
-        web.saveState(out);
+        web.evaluateJavascript("back()", r -> {
+            if (!"true".equals(r)) moveTaskToBack(true);
+        });
     }
 
     @Override
     protected void onDestroy() {
+        Jobs.changed = () -> {};
         web.destroy();
         super.onDestroy();
     }

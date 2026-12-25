@@ -1,0 +1,35 @@
+name: Мои сайты, Android в эмуляторе
+# Пробная подпись только для эмулятора. Готовый APK для телефона подписывается прежним ключом владельца и здесь не выпускается.
+on:
+  push:
+    branches: [moi-sayty]
+    paths: ['android-hub/**','.github/workflows/moi-sayty-android.yml']
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: android-hub}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - run: |
+          keytool -genkeypair -keystore trial.jks -storepass trial123 -keypass trial123 -alias t -keyalg RSA -keysize 2048 -validity 30 -dname CN=trial
+          export SDK_BT=$(ls -d "$ANDROID_HOME"/build-tools/35.* | tail -1) SDK_JAR="$ANDROID_HOME/platforms/android-35/android.jar" KEYSTORE="$PWD/trial.jks" KEYPASS=trial123
+          [ -f "$SDK_JAR" ] || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" >/dev/null
+          sh android-hub/build.sh "$PWD/trial.apk"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 31
+          arch: x86_64
+          target: google_apis
+          profile: pixel_5
+          disable-animations: true
+          script: python3 android-hub/trial.py trial.apk shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: android-screenshots, path: 'shots/*.png', retention-days: 3}

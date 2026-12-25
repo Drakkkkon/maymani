@@ -71,7 +71,7 @@ class Main(QMainWindow):
    except OSError:desk=None
    ins=Installer(self.home,desk,BASE/'Programs',gitlab=self.gitlab)
   self.ins=ins;self.ins.recover_all();self.lib=lib or Library(self.home,self.chan,self.ins);self.state=self.lib.state;self.pool=ThreadPoolExecutor(2);self.sig=Signals();self.sig.done.connect(self._done);self.sig.step.connect(self._step)
-  self.page='Программы';self.sheet=None;self.sheet_id=None;self.jobs={};self.queue=[];self.failed={};self.checking=False;self.exiting=False;self.query='';self.rows={};self.processes=[];self.classic=None;self.more=False;self.note=''
+  self.page='Программы';self.sheet=None;self.sheet_id=None;self.jobs={};self.queue=[];self.failed={};self.checking=False;self.exiting=False;self.query='';self.rows={};self.processes=[];self.classic=None;self.more=False;self.note='';self.after=None
   self.setWindowTitle(TITLE);self.setWindowIcon(QIcon(str(ROOT/'icons'/'Hub.png')));self.resize(1120,760);self.setMinimumSize(640,520)
   self.shell();self.tray=None;self.setup_tray()
   self.clock=QTimer(self);self.clock.setTimerType(Qt.VeryCoarseTimer);self.clock.timeout.connect(self.check);self.clock.start(CHECK*1000)
@@ -370,7 +370,7 @@ class Main(QMainWindow):
     if f.stem==TITLE:os.replace(f,f.with_name('Hub.lnk'))
   except OSError as e:
    sdk.report_error('hub',HUB_VERSION,'update_install',e,root=self.home);self.open_sheet(label('Не получилось','name'),label('Закройте другие окна Hub и попробуйте ещё раз. Копия прежнего Hub цела.','about',True),h(None,button('Понятно',self.close_sheet,'primary')));return
-  subprocess.Popen(['cmd','/c','ping -n 3 127.0.0.1 >nul & start "" "'+str(ROOT/'Hub.exe')+'"'],creationflags=0x08000000);self.exit_app()
+  self.after=ROOT/'Hub.exe';self.exit_app()
  def eventFilter(self,o,e):
   if o is self.classic and e.type()==QEvent.Close and not getattr(o,'installing',False):QTimer.singleShot(0,self.leave_classic)
   return False
@@ -422,5 +422,9 @@ def main():
  (HOME/'show.flag').write_text('');eye=QFileSystemWatcher([str(HOME/'show.flag')]);eye.fileChanged.connect(lambda _:w.front())
  if '--background' not in sys.argv or not w.tray:w.show()
  if '--measure' in sys.argv:QTimer.singleShot(0,lambda:(app.processEvents(),print(json.dumps({'ms':round((time.perf_counter()-START)*1000)}),flush=True),w.exit_app()))
- return app.exec_()
+ code=app.exec_();lock.unlock()
+ if w.after:
+  if os.name=='nt':ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(mutex))
+  subprocess.Popen([str(w.after)],cwd=str(ROOT)) # замок и метка уже отпущены, прежний Hub откроется сразу
+ return code
 if __name__=='__main__':sys.exit(main())

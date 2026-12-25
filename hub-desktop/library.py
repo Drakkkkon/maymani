@@ -113,7 +113,9 @@ class Library:
   if cancel():raise InterruptedError
   stage('Установка')
   if w['type']=='portable':
-   exe=self.ins.portable(i,w,f,progress,cancel);self.remember(c,exe,w['version'],had);self.ins.shortcut(c['name'],exe,icon,c['about'],[had] if had else [])
+   exe=self.ins.portable(i,w,f,progress,cancel);self.remember(c,exe,w['version'],had)
+   try:self.ins.shortcut(c['name'],exe,icon,c['about'],[had] if had else [])
+   except OSError as e:sdk.report_error(i,w['version'],'background_task',e,root=self.home) # программа уже стоит; ярлык можно вернуть из карточки
   else:
    exe=self.ins.setup(i,w,f,cancel)
    if had:self.ins.tidy(desk,self.ins.place(w))

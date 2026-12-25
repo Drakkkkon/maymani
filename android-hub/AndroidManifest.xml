@@ -1,13 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="kz.drakkkkon.moesayty"
-    android:versionCode="10000" android:versionName="1.0.0">
+    android:versionCode="20000" android:versionName="2.0.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <application android:label="Мое_Сайты" android:icon="@mipmap/ic_launcher" android:theme="@style/App" android:allowBackup="false">
+    <queries>
+        <package android:name="com.drakkkkon.marscolony" />
+        <package android:name="com.drakkkkon.medievalidle" />
+        <package android:name="com.drakkkkon.superhorror16bit" />
+        <package android:name="kz.drakkkkon.allegro" />
+        <package android:name="kz.drakkkkon.allegro.keysport" />
+        <package android:name="kz.drakkkkon.anlimited" />
+        <package android:name="kz.drakkkkon.anubis" />
+        <package android:name="kz.drakkkkon.bookplus" />
+        <package android:name="kz.drakkkkon.gorod" />
+        <package android:name="kz.drakkkkon.grabber" />
+        <package android:name="kz.drakkkkon.ilife" />
+        <package android:name="kz.drakkkkon.mashinka" />
+        <package android:name="kz.drakkkkon.moekorovy" />
+        <package android:name="kz.drakkkkon.moelenta" />
+        <package android:name="kz.drakkkkon.moememy" />
+        <package android:name="kz.drakkkkon.moeoblako" />
+        <package android:name="kz.drakkkkon.mymoney" />
+        <package android:name="kz.drakkkkon.podpiski" />
+        <package android:name="kz.drakkkkon.polka" />
+        <package android:name="kz.drakkkkon.terminalkvest" />
+        <package android:name="kz.drakkkkon.topsecret" />
+        <package android:name="kz.klik.game" />
+        <package android:name="ru.drakkkkon.moeochistka" />
+    </queries>
+    <application android:label="Мои сайты" android:icon="@mipmap/ic_launcher" android:theme="@style/App" android:allowBackup="false">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|density">
             <intent-filter>

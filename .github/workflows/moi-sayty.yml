@@ -56,6 +56,7 @@ jobs:
           & runtime\python.exe -X utf8 -c "import sys;sys.path.insert(0,'.');import unittest;unittest.main(module='test_moi_sayty',argv=['x'],verbosity=1)"
           $c=$LASTEXITCODE; Pop-Location; Remove-Item "$env:LOCALAPPDATA\Programs\Hub\test_moi_sayty.py","$env:LOCALAPPDATA\Programs\Hub\release.py"; exit $c
       - name: Настоящие программы, установка, обновление, откат
+        if: "!cancelled()"
         shell: pwsh
         run: |
           & "$env:LOCALAPPDATA\Programs\Hub\runtime\python.exe" -X utf8 hub-desktop/windows_e2e.py shots

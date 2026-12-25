@@ -38,7 +38,7 @@ class Case(unittest.TestCase):
   self.t=Path(tempfile.mkdtemp());self.addCleanup(shutil.rmtree,self.t,True);self.home=self.t/'Hub';self.desk=self.t/'Стол';self.desk.mkdir();self.web=Web();self.addCleanup(self.web.close)
   self.ins=installer.Installer(self.home,self.desk,self.t/'Programs',opener=self.web,wait=lambda s:None);self.chan=channel.Channel(self.home,U+'current.json',[PUB],self.web);self.serial=1
  def app(self,v,extra=None,i='klik',big=0):
-  exe=b'MZ'+('%s %s'%(i,v)).encode()+random.Random(v).randbytes(big);b=pack({'Klik/Klik.exe':exe,'Klik/data/levels.txt':('levels '+v).encode(),'Klik/data/options.ini':b'sound=1',**(extra or {})});f='Klik_%s.zip'%v;self.web.files['/Drakkkkon/t/raw/archives/'+f]=b
+  exe=b'MZ'+bytes(126)+('%s %s'%(i,v)).encode()+random.Random(v).randbytes(big);b=pack({'Klik/Klik.exe':exe,'Klik/data/levels.txt':('levels '+v).encode(),'Klik/data/options.ini':b'sound=1',**(extra or {})});f='Klik_%s.zip'%v;self.web.files['/Drakkkkon/t/raw/archives/'+f]=b
   return dict(type='portable',version=v,url=U+f,file=f,size=len(b),sha256=H(b),exe='Klik/Klik.exe',exe_sha256=H(exe),unpacked=len(b),os=17763,arch='x64',notes=['Что нового'],known={H(exe):v})
  def publish(self,*apps,serial=None):
   self.serial=serial or self.serial+1;d=dict(format=1,serial=self.serial,apps=[dict(id=i,name=i.title(),kind='app',about='о программе',**x) for i,x in apps]);self.web.files['/Drakkkkon/t/raw/archives/current.json']=channel.seal(d,KEY);return d
