@@ -90,10 +90,11 @@ class Library:
  # --- лишние копии: только список, ничего не удаляется ---
  def extras(self,rows):
   import discovery
-  apps=[dict(id=a['id'],name=a['name']) for a in self.apps() if not a.get('members')];out=[]
+  apps=[dict(id=a['id'],name=a['name']) for a in self.apps() if not a.get('members')]+[dict(id='hub',name='Мое_Сайты')];out=[]
   for r in rows:
    p=Path(r['target']);i=r['id'] if r.get('known') else discovery.match_id(r['name'],p,apps)
    a=next((x for x in self.apps() if x['id']==i),None);main=self.exe(a) if a else None
+   if i=='hub':out.append(dict(name=r['name']+'  ·  прежний каталог',path=str(p),id=i,main='',trial=False));continue
    if winfo.trial(r['name']) or winfo.trial(p.parent.name) or main and not links.same(main,p):out.append(dict(name=r['name'],path=str(p),id=i,main=str(main or ''),trial=winfo.trial(r['name']+' '+p.parent.name)))
   return out
  # --- действия ---

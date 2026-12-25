@@ -519,6 +519,16 @@
    "ipad": "https://drakkkkon.github.io/maymani/comics.html"
   },
   {
+   "id": "ai-center",
+   "name": "ИИ-центр",
+   "kind": "app",
+   "about": "Локальные модели и общение с ними.",
+   "local": {
+    "dir": "AI-Center",
+    "exe": "AI-Center.exe"
+   }
+  },
+  {
    "id": "mira",
    "name": "Мира",
    "kind": "app",

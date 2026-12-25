@@ -329,7 +329,7 @@ class Main(QMainWindow):
  def set_theme(self,val):self.state['dark']=val;self.lib.save();self.shell();self.settings()
  def extras(self,*_):
   import discovery
-  try:rows=discovery.scan([dict(id=a['id'],name=a['name']) for a in self.lib.apps()])
+  try:rows=discovery.scan([dict(id=a['id'],name=a['name']) for a in self.lib.apps()]+[dict(id='hub',name='Мое_Сайты')])
   except Exception as e:rows=[];sdk.report_error('hub',HUB_VERSION,'background_task',e,root=self.home)
   E=self.lib.extras(rows);items=[h(label('Лишние копии','name'),None,button('Готово',self.close_sheet)),label('Здесь только список. «Мои сайты» ничего не удаляют.' if E else 'Лишних копий не нашлось.','about',True)]
   for e in E[:8]:items.append(frame(label(e['name']+('  ·  проверочная' if e['trial'] else ''),'app'),label(e['path'],'muted',True),kind='subtle',pad=10,spacing=3))

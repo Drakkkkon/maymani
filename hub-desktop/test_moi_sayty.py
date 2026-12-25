@@ -170,7 +170,7 @@ class Extras(Case):
  def test_versions_in_paths(self):
   self.assertEqual(winfo.path_version('C:/D/Klik_Windows_v0.2.0-alpha/Klik/Klik.exe'),'0.2.0-alpha');self.assertEqual(winfo.path_version('/D/MedievalIdle.exe'),'')
  def test_list_only(self):
-  self.publish(('klik',{'windows':self.app('1.0.0')}));self.chan.refresh();l=self.lib();a=l.obtain(l.app('klik'));b=self.t/'x/Klik.exe';b.parent.mkdir();b.write_bytes(b'MZ');E=l.extras([dict(name='Клик',target=str(b),id='klik',known=True),dict(name='Клик',target=str(a),id='klik',known=True)]);self.assertEqual([e['path'] for e in E],[str(b)]);self.assertTrue(b.is_file())
+  self.publish(('klik',{'windows':self.app('1.0.0')}));self.chan.refresh();l=self.lib();a=l.obtain(l.app('klik'));b=self.t/'x/Klik.exe';b.parent.mkdir();b.write_bytes(b'MZ');E=l.extras([dict(name='Клик',target=str(b),id='klik',known=True),dict(name='Клик',target=str(a),id='klik',known=True)]);self.assertEqual([e['path'] for e in E],[str(b)]);self.assertTrue(b.is_file());self.assertEqual(len(l.extras([dict(name='Мое_Сайты',target=str(b),id='hub',known=True)])),1)
 class Release(Case):
  def test_gate(self):
   import release
