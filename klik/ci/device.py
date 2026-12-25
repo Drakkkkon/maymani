@@ -146,9 +146,7 @@ if KIND == 'phone':
     for _ in range(6): sh('input swipe 360 1200 360 200 250')
     time.sleep(1); shot('ru_10_saving')
     tap(73, 369); tap(180, 369); time.sleep(1.5); shot('ru_11_import')
-    ui = sh('uiautomator dump /data/local/tmp/ui.xml >/dev/null; cat /data/local/tmp/ui.xml')
-    m = re.search(r'text="(?:ЗАГРУЗИТЬ|Загрузить)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', ui)
-    if m: x = list(map(int, m.groups())); sh(f'input tap {(x[0] + x[2]) // 2} {(x[1] + x[3]) // 2}'); time.sleep(2)
+    m = press('ЗАГРУЗИТЬ|Загрузить', wait=2)
     home(); g = pull('klik.sav'); check('код скопирован и принят обратно', m and g and g['prestige'] == 7, m and g['prestige'])
     scene('late', 1); tap(332, 21)
     for _ in range(6): sh('input swipe 360 1200 360 200 250')
@@ -158,12 +156,18 @@ if KIND == 'phone':
     scene('late', 1); tap(332, 21)
     for _ in range(6): sh('input swipe 360 1200 360 200 250')
     tap(100, 321); time.sleep(4); ok = press('SAVE|Save|СОХРАНИТЬ|Сохранить', wait=3); home(); f = sh('ls /sdcard/Download/*.klik'); check('файл сохранён', ok and '.klik' in f and 'No such' not in f, f)
-    scene('early', 1); tap(332, 21)
-    for _ in range(6): sh('input swipe 360 1200 360 200 250')
-    tap(261, 321); time.sleep(4); x = ui()
-    if not re.search(r'klik-\d{4}', x): press('Show roots|Показать корневые папки', x); press('Downloads|Загрузки|Скачанные файлы', wait=2); x = ui()
-    ok = press(r'klik-\d{4}[^"]*', x, 3); shot('ru_13_open_file'); ok = ok and press('ЗАГРУЗИТЬ|Загрузить', wait=2); home(); g = pull('klik.sav')
+    def open_file(pic):
+        tap(332, 21)
+        for _ in range(6): sh('input swipe 360 1200 360 200 250')
+        tap(261, 321); time.sleep(4); x = ui()
+        if not re.search(r'klik-\d{4}', x): press('Show roots|Показать корневые папки', x); press('Downloads|Загрузки|Скачанные файлы', wait=2); x = ui()
+        ok = press(r'klik-\d{4}[^"]*', x, 3); shot(pic); ok = ok and press('ЗАГРУЗИТЬ|Загрузить', wait=2); home(); return ok, pull('klik.sav')
+    scene('early', 1); ok, g = open_file('ru_13_open_file')
     check('файл открыт обратно', ok and g and g['prestige'] == 7, g and g['prestige']); check('прежний прогресс остался в копии', (pull('klik.alt') or {}).get('prestige') == 0)
+
+    # ---------- смена подписи без передачи ключа: удаление, чистая установка, прогресс из файла
+    adb('uninstall', PKG); a = adb('install', '-r', NEW); put('/tmp/p.xml', DATA + '/shared_prefs/klik.xml'); start(); time.sleep(4); hello = press('Играть|ИГРАТЬ'); clean = 'Success' in a and hello
+    ok, g = open_file('ru_21_after_reinstall'); check('прогресс возвращён из файла после удаления игры', clean and ok and g and g['prestige'] == 7, (hello, ok, g and g['prestige']))
 
     # ---------- престиж касаниями
     scene(craft('late', levels=[500] * 50, trial=-1, prestige=2), 1); nav(10); time.sleep(1); shot('ru_14_prestige_ready')
