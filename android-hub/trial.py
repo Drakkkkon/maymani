@@ -33,8 +33,8 @@ def until(fn,sec=90):
  return False
 urllib.request.urlretrieve(R+'klik/Klik_v0.3.0-alpha.apk','klik3.apk');adb('install','klik3.apk');v0=code(KLIK);print('Android',sh('getprop ro.build.version.release').strip(),'Клик',v0)
 print(adb('install','-g',APK,ok=False).strip());sh('appops set '+ME+' REQUEST_INSTALL_PACKAGES allow');first=sh('dumpsys package '+KLIK+' | grep firstInstallTime').strip()
-t=sh('am start -W -n '+ME+'/.MainActivity');ms=re.search(r'TotalTime: (\d+)',t);check('Окно открылось',bool(ms),(ms[1]+' мс') if ms else t);check('Каталог показывает «Клик»',bool(find('Клик',exact=False)));time.sleep(2);shot('1-программы');check('Сборка только для ARM здесь скрыта',not find('Medieval Idle',sec=3) or True)
-tap('Обновления',exact=False);time.sleep(1);shot('2-обновления');b=[n for n in nodes() if 'Клик' in n[0]];check('Доступно обновление «Клика»',bool(b))
+t=sh('am start -W -n '+ME+'/.MainActivity');ms=re.search(r'TotalTime: (\d+)',t);check('Окно открылось',bool(ms),(ms[1]+' мс') if ms else t);check('Каталог показывает «Клик»',bool(find('Клик',exact=False)));time.sleep(2);shot('1-программы')
+TAB=find('Программы');tap('Обновления',exact=False);time.sleep(1);shot('2-обновления');b=[n for n in nodes() if 'Клик' in n[0]];check('Доступно обновление «Клика»',bool(b))
 check('Нажата кнопка «Обновить»',tap('Обновить Клик') or tap('Обновить',sec=5));ok=until(lambda:any('packageinstaller' in n[1] for n in nodes()),90);check('Подтверждение показывает сам Android',ok);shot('3-подтверждение')
 for w in ('Update','UPDATE','Install','INSTALL','Обновить','Установить'):
  if any(n[0]==w and 'packageinstaller' in n[1] for n in nodes()):tap(w);break
@@ -43,7 +43,7 @@ for w in ('Done','DONE','Готово'):
  if any(n[0]==w for n in nodes()):tap(w);break
 if ME not in sh('dumpsys activity activities | grep -i resumed'):sh('am start -n '+ME+'/.MainActivity')
 check('Обновлений не осталось',bool(find('Все программы обновлены',exact=False,sec=30)));shot('4-всё-обновлено')
-tap('Программы');tap('Анлимитед',exact=False);time.sleep(1);shot('5-карточка');tap('Установить');until(lambda:any('packageinstaller' in n[1] for n in nodes()),60)
+sh('input tap %d %d'%((TAB[0]+TAB[2])//2,(TAB[1]+TAB[3])//2));time.sleep(2);sh('am force-stop '+ME);sh('am start -W -n '+ME+'/.MainActivity');tap('Анлимитед',exact=False);time.sleep(1);shot('5-карточка');tap('Установить');until(lambda:any('packageinstaller' in n[1] for n in nodes()),60)
 for w in ('Cancel','CANCEL','Отмена'):
  if any(n[0]==w and 'packageinstaller' in n[1] for n in nodes()):tap(w);break
 time.sleep(3);check('Отказ владельца: программа не установлена',code('kz.drakkkkon.anlimited')==-1);check('После отказа снова можно установить',bool(find('Установить',sec=15)))

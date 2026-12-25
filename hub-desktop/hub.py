@@ -120,7 +120,7 @@ class Main(QMainWindow):
  def resizeEvent(self,e):
   super().resizeEvent(e)
   if self.sheet:self.sheet.setGeometry(self.centralWidget().rect())
- def go(self,p):self.page=p;self.close_sheet();self.render()
+ def go(self,p):self.page=p;self.close_sheet();self.render();self.scroll.setFocus()
  def find(self,t):self.query=t;self.programs()
  def render(self):
   self.updates=self.lib.updates();n=len(self.updates)+bool(self.own_update())
@@ -147,10 +147,11 @@ class Main(QMainWindow):
  # --- карточка ---
  def close_sheet(self):
   if self.sheet:self.sheet.hide();self.sheet.deleteLater()
+  if self.sheet:self.scroll.setFocus()
   self.sheet=None;self.sheet_id=None;self.more=False
  def open_sheet(self,*items,width=440):
   if self.sheet:self.sheet.hide();self.sheet.deleteLater()
-  f=frame(*items,kind='sheet',pad=28,spacing=12);f.setFixedWidth(min(width,self.width()-48));self.sheet=Sheet(self,f);return f
+  f=frame(*items,kind='sheet',pad=28,spacing=12);f.setFixedWidth(min(width,self.width()-48));self.sheet=Sheet(self,f);f.setFocusPolicy(Qt.TabFocus);f.setFocus();return f
  def card(self,i):
   c=self.lib.app(i)
   if not c:return self.close_sheet()

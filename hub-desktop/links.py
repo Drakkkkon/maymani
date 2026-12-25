@@ -1,5 +1,5 @@
 """Ярлыки Windows без PowerShell: чтение .lnk разбором файла, запись через системный IShellLink."""
-import os,struct
+import os,struct,time
 from pathlib import Path
 def _z(b,at,wide=False):
  if wide:
@@ -42,7 +42,14 @@ def read(path):
   return out
  except (OSError,struct.error,ValueError):return None
 def write(path,target,icon=None,arguments='',about=''):
- """Создаёт или заменяет один ярлык. Файл появляется целиком: сначала соседний, затем замена."""
+ """Создаёт или заменяет один ярлык. Проводник или антивирус могут на миг занять папку, поэтому есть повтор."""
+ for n in range(4):
+  try:return _write(path,target,icon,arguments,about)
+  except OSError:
+   if n==3 or os.name!='nt':raise
+   time.sleep(.3)
+def _write(path,target,icon,arguments,about):
+ # файл появляется целиком: сначала соседний, затем замена
  if os.name!='nt':raise OSError('Ярлыки создаются только в Windows')
  import ctypes,uuid
  from ctypes import wintypes as w

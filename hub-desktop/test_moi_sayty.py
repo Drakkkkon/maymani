@@ -1,10 +1,11 @@
 """Испытания раздела 13: установка, обновление, обрыв, повреждение, несовместимость, откат, офлайн, подпись, ярлыки."""
-import hashlib,http.server,io,json,os,random,shutil,tempfile,threading,unittest,urllib.request,zipfile
+import hashlib,http.server,io,json,os,random,shutil,sys,tempfile,threading,unittest,urllib.request,zipfile
 from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives import serialization as ser
 import channel,installer,library,links,winfo
 KEY=Ed25519PrivateKey.generate();PUB=KEY.public_key().public_bytes(ser.Encoding.Raw,ser.PublicFormat.Raw).hex()
+PE=Path(sys.executable).read_bytes() if os.name=='nt' else b'MZ'+bytes(126) # Windows заглядывает внутрь файла, для которого делает ярлык
 H=lambda b:hashlib.sha256(b).hexdigest()
 def pack(files):
  b=io.BytesIO()
@@ -38,7 +39,7 @@ class Case(unittest.TestCase):
   self.t=Path(tempfile.mkdtemp());self.addCleanup(shutil.rmtree,self.t,True);self.home=self.t/'Hub';self.desk=self.t/'Стол';self.desk.mkdir();self.web=Web();self.addCleanup(self.web.close)
   self.ins=installer.Installer(self.home,self.desk,self.t/'Programs',opener=self.web,wait=lambda s:None);self.chan=channel.Channel(self.home,U+'current.json',[PUB],self.web);self.serial=1
  def app(self,v,extra=None,i='klik',big=0):
-  exe=b'MZ'+bytes(126)+('%s %s'%(i,v)).encode()+random.Random(v).randbytes(big);b=pack({'Klik/Klik.exe':exe,'Klik/data/levels.txt':('levels '+v).encode(),'Klik/data/options.ini':b'sound=1',**(extra or {})});f='Klik_%s.zip'%v;self.web.files['/Drakkkkon/t/raw/archives/'+f]=b
+  exe=PE+('%s %s'%(i,v)).encode()+random.Random(v).randbytes(big);b=pack({'Klik/Klik.exe':exe,'Klik/data/levels.txt':('levels '+v).encode(),'Klik/data/options.ini':b'sound=1',**(extra or {})});f='Klik_%s.zip'%v;self.web.files['/Drakkkkon/t/raw/archives/'+f]=b
   return dict(type='portable',version=v,url=U+f,file=f,size=len(b),sha256=H(b),exe='Klik/Klik.exe',exe_sha256=H(exe),unpacked=len(b),os=17763,arch='x64',notes=['Что нового'],known={H(exe):v})
  def publish(self,*apps,serial=None):
   self.serial=serial or self.serial+1;d=dict(format=1,serial=self.serial,apps=[dict(id=i,name=i.title(),kind='app',about='о программе',**x) for i,x in apps]);self.web.files['/Drakkkkon/t/raw/archives/current.json']=channel.seal(d,KEY);return d
@@ -183,5 +184,5 @@ class Shortcuts(Case):
   self.publish(('klik',{'windows':self.app('1.0.0')}));self.chan.refresh();l=self.lib();exe=l.obtain(l.app('klik'));p,=self.desk.glob('*.lnk');self.assertEqual(p.stem,'Klik');self.assertTrue(links.same(links.read(p)['target'],exe));b=p.read_bytes()
   self.publish(('klik',{'windows':self.app('1.1.0')}));self.chan.refresh();l=self.lib();l.obtain(l.app('klik'));self.assertEqual([x.read_bytes() for x in self.desk.glob('*.lnk')],[b]);p.unlink();self.ins.shortcut('Клик',exe);self.assertEqual([x.stem for x in self.desk.glob('*.lnk')],['Клик'])
  def test_old_link_is_moved_not_doubled(self):
-  old=self.t/'Старая/Klik.exe';old.parent.mkdir();old.write_bytes(b'MZ');links.write(self.desk/'Клик 0.2.lnk',old);new=self.t/'new/Klik.exe';new.parent.mkdir();new.write_bytes(b'MZ');self.ins.shortcut('Клик',new,old=[old]);p,=self.desk.glob('*.lnk');self.assertEqual(p.stem,'Клик');self.assertTrue(links.same(links.read(p)['target'],new));self.assertEqual(len(list((self.home/'ShortcutBackup').rglob('*.lnk'))),1)
+  old=self.t/'Старая/Klik.exe';old.parent.mkdir();old.write_bytes(PE);links.write(self.desk/'Клик 0.2.lnk',old);new=self.t/'new/Klik.exe';new.parent.mkdir();new.write_bytes(PE);self.ins.shortcut('Клик',new,old=[old]);p,=self.desk.glob('*.lnk');self.assertEqual(p.stem,'Клик');self.assertTrue(links.same(links.read(p)['target'],new));self.assertEqual(len(list((self.home/'ShortcutBackup').rglob('*.lnk'))),1)
 if __name__=='__main__':unittest.main(verbosity=2)
