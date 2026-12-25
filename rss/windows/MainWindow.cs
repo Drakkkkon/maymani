@@ -244,7 +244,9 @@ class MainWindow : Form
     {
         string p = AskPath(name + ".pdf"); if (p == null) return ""; var s = web.CoreWebView2.Environment.CreatePrintSettings();
         s.PageWidth = 8.27; s.PageHeight = 11.69; s.MarginTop = s.MarginBottom = s.MarginLeft = s.MarginRight = 0.47; s.ShouldPrintBackgrounds = true; s.ShouldPrintHeaderAndFooter = false;
-        if (!await web.CoreWebView2.PrintToPdfAsync(p, s)) throw new Exception("файл PDF не записался"); return Path.GetFileName(p);
+        var bg = web.DefaultBackgroundColor; web.DefaultBackgroundColor = Color.White; // поля листа красятся цветом окна
+        try { if (!await web.CoreWebView2.PrintToPdfAsync(p, s)) throw new Exception("файл PDF не записался"); } finally { if (web != null) web.DefaultBackgroundColor = bg; }
+        return Path.GetFileName(p);
     }
     string Copy(byte[] b, string tag)
     {

@@ -31,7 +31,7 @@ function paperHtml(p) {
   return `<article class="paper" lang="ru"><header class="phead"><h1>Моя газета</h1><p><span>${esc(when)}</span><span>${name}</span><span>${plural(p.total, 'публикация', 'публикации', 'публикаций')} за период</span></p></header>
 ${issueNote ? `<div class="ainote">${issueNote}</div>` : ''}
 ${l ? `<section class="plead ${lp ? '' : 'nopic'}">${lp}<div><h2>${plink(l)}</h2><p>${esc(lede(l, 420))}</p>${srcLine(l, p)}</div></section>` : ''}
-${p.secs.map(s => `<section class="psec"><h2>${esc(s.name)}</h2><div class="pcols">${s.list.map((i, n) => `<div class="pit">${n % 3 === 0 ? pic(i) : ''}<h3>${plink(i)}</h3>${lede(i, 230) ? `<p>${esc(lede(i, 230))}</p>` : ''}${srcLine(i, p)}</div>`).join('')}</div></section>`).join('')}</article>`;
+${p.secs.map(s => `<section class="psec"><h2>${esc(s.name)}</h2><div class="pcols">${s.list.map((i, n) => `<div class="pit"><div class="ph">${n % 3 === 0 ? pic(i) : ''}<h3>${plink(i)}</h3></div>${lede(i, 230) ? `<p>${esc(lede(i, 230))}</p>` : ''}${srcLine(i, p)}</div>`).join('')}</div></section>`).join('')}</article>`;
 }
 function pagePaper() {
   edition ??= new Date().getHours() < 14 ? 'morning' : 'evening';
