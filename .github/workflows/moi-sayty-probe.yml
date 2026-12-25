@@ -1,0 +1,18 @@
+name: Мои сайты, проверка установщиков
+# Только чтение и пробная установка на временной машине GitHub. Ничего не публикует.
+on:
+  push:
+    branches: [moi-sayty]
+    paths: ['hub-desktop/ci/probe_setups.ps1','.github/workflows/moi-sayty-probe.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: hub-desktop/ci
+      - shell: pwsh
+        run: ./hub-desktop/ci/probe_setups.ps1
