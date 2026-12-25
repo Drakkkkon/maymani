@@ -23,6 +23,7 @@ const closeWin = () => ps(`Add-Type 'using System;using System.Runtime.InteropSe
 const visible = () => /^[1-9]/.test(ps(`(Get-Process -Id ${proc.pid}).MainWindowHandle`));
 
 if (what === 'soak') {
+  state.window = 30;
   await launch(); await ev(b => { set.lan = true; saveSet(); Win.setting('lan', true); }, B); await ev(async b => { for (let i = 0; i < 60; i++) feeds.push({url: b + '/n/' + i, title: 'Источник ' + i, dir: addDir('Папка ' + i % 6).id, cat: 'Другое'}); save('feeds', feeds); await refresh(feeds, {auto: 1}); }, B);
   const rows = [], t0 = Date.now(), end = t0 + mins * 60000; let cycles = 0;
   while (Date.now() < end) {

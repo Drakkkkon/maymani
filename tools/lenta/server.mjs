@@ -3,7 +3,7 @@ import http from 'node:http'; import fs from 'node:fs'; import path from 'node:p
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../');
 const TYPES = {html: 'text/html; charset=utf-8', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', wasm: 'application/wasm', svg: 'image/svg+xml', png: 'image/png', webmanifest: 'application/manifest+json', json: 'application/json'};
 const x = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-export const state = {files: {}, hits: {}, extra: {}, down: new Set(), now: Date.now()};
+export const state = {files: {}, hits: {}, extra: {}, down: new Set(), now: Date.now(), window: 0};
 const W = 'город река книга поезд музей космос спутник учёные экран память сеть рынок тенге школа театр архив озеро степь мост завод станция лаборатория читатель издательство робот телескоп маршрут погода урожай караван'.split(' ');
 export function words(seed, n) { let h = seed * 2654435761 >>> 0, out = []; for (let i = 0; i < n; i++) { h = (h * 1103515245 + 12345) >>> 0; out.push(W[(h >>> 8) % W.length]); } return out.join(' '); }
 const cap = s => s[0].toUpperCase() + s.slice(1);
@@ -41,7 +41,8 @@ export function start(port = 0) {
     if ((m = p.match(/^\/n\/(\d+)$/))) { // лента номер N: ETag, новые записи по команде
       const n = +m[1]; if (state.down.has(n)) return send(503, 'text/plain', 'down');
       const add = state.extra[n] || 0, tag = `"v${n}-${add}"`; if (q.headers['if-none-match'] === tag) return send(304, 'text/xml', '');
-      const list = Array.from({length: 20}, (_, k) => item(n + 100, k)); for (let k = 0; k < add; k++) list.unshift({id: `new-${n}-${k}`, title: cap(words(n * 77 + k, 5)) + ` новость ${n}-${k}`, link: `http://127.0.0.1:${state.port}/new/${n}/${k}`, date: new Date(), html: '<p>Свежая запись про ' + words(k, 12) + '</p>'});
+      const list = Array.from({length: 20}, (_, k) => item(n + 100, k)); for (let k = state.window ? Math.max(0, add - state.window) : 0; k < add; k++) list.unshift({id: `new-${n}-${k}`, title: cap(words(n * 77 + k, 5)) + ` новость ${n}-${k}`, link: `http://127.0.0.1:${state.port}/new/${n}/${k}`, date: new Date(), html: '<p>Свежая запись про ' + words(k, 12) + '</p>'});
+      if (state.window) list.length = Math.min(list.length, state.window); // настоящие сайты отдают только последние записи
       return send(200, 'application/rss+xml', rss('Источник ' + n, list), {etag: tag});
     }
     if (p === '/moved') return send(301, 'text/plain', '', {location: '/n/50'}); if (p === '/temp') return send(302, 'text/plain', '', {location: '/n/51'});
