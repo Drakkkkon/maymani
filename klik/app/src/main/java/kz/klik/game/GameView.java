@@ -229,13 +229,13 @@ final class GameView extends View {
         ArrayList<Said> left = new ArrayList<>(said);
         for (int i = firstHit; i < hits.size(); i++) {
             final Hit h = hits.get(i);
+            if (h.mute) continue;                                            // подложка окна не забирает себе его текст и подписи кнопок
             StringBuilder b = new StringBuilder();
             for (int k = 0; k < left.size(); k++) {
                 Said a = left.get(k);
                 if (a.x < h.x || a.x > h.x + h.w || a.y < h.y || a.y > h.y + h.h || h.w > 350 && h.h > 300) continue;
                 b.append(b.length() == 0 ? "" : ", ").append(a.s); left.remove(k--);
             }
-            if (h.mute) continue;
             String s = h.say != null ? h.say : b.toString();
             if (!s.isEmpty()) out.add(node(h.x, h.y, h.w, h.h, s, () -> { if (h.snd >= 0) act.sfx(h.snd); h.run.run(); redraw(); }));
         }

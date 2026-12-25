@@ -5,12 +5,14 @@
 | Что | Где |
 | --- | --- |
 | Правила игры | `Economy.java` (без Android), таблицы и тексты — `Content.java` |
-| Экран | `GameView.java`, строки страницы «Мир» — `World.java`, цвета — `Theme.java`, подсказка внизу — `Goals.java` |
-| Сохранения | `SaveFile.java` (файл, копии, код переноса, время), `Store.java` (JSON и перенос из 0.4.2) |
-| Окно, диалоги, облако | `MainActivity.java`, `Cloud.java` |
+| Экран | `GameView.java`, строки страницы «Мир» — `World.java`, цвета — `Theme.java`, подсказка внизу — `Goals.java`, программы чтения с экрана — `Access.java` |
+| Сохранения | `SaveFile.java` (файл, копии, код переноса, время), `Store.java` (JSON и перенос из 0.4.2), `Keeper.java` (копии, перенос и аккаунт, общий для Android и Windows). Описание — `SAVES.md` |
+| Облако | `Cloud.java` (сеть), `CloudSync.java` (правила и конфликты), `firebase/klik2.rules.json` (предлагаемые правила, не применены) |
+| Окно и диалоги Android | `MainActivity.java` |
 | Перевод | `L.java`, `En.java`: ключ — русский текст |
-| Числа и график | `Fmt.java`, `History.java` |
-| Симулятор баланса | `sim/`, результаты — `BALANCE.md` |
+| Числа, дневник, разбор дохода | `Fmt.java`, `History.java`, `Report.java` |
+| Симулятор баланса | `sim/` (`lab.sh` — опыты), результаты — `BALANCE.md` |
+| Windows | `../klikwin`: те же файлы игры и свой экран, проверка — `../klikwin/ci/window.py` |
 | Проверка на эмуляторах | `ci/device.py`, запускается в GitHub Actions (`klik2.yml`) |
 | Google Play | `store/`, подпись — `SIGNING.md`, чужие материалы — `LICENSES.md` |
 
@@ -22,4 +24,6 @@ gradle -p klik assembleSiteRelease         # APK для сайта, ставит
 gradle -p klik bundlePlayRelease           # AAB для Google Play, без подписи
 ```
 
-Программа для Windows (`klikwin/`) остаётся на 0.4.2 и собирается из ветки `klik`: с кодом 2.0 она пока не совмещена.
+Программа для Windows собирается из этой же ветки: `klikwin/build.sh`, готовый архив делает GitHub Actions. Прошлая 0.4.2 остаётся в ветке `klik`.
+
+Обновление и откат — `UPDATE.md`.

@@ -11,7 +11,9 @@ def check(name, ok, info=''): R[name] = {'ok': bool(ok), 'info': str(info)[:300]
 def shot(n): ImageGrab.grab().save(f'{OUT}/{n}.png')
 def start(exe, sec): p = subprocess.Popen([exe], env=os.environ); time.sleep(sec); return p
 def close(p):
-    subprocess.run(['taskkill', '/IM', 'Klik.exe'], capture_output=True)
+    # то же, что крестик окна; taskkill без /F спотыкается о процесс-запускатель, у которого окна нет
+    u = ctypes.windll.user32; u.FindWindowW.restype = ctypes.c_void_p; w = u.FindWindowW(None, 'Клик')
+    if w: u.PostMessageW(ctypes.c_void_p(w), 0x10, 0, 0)
     for _ in range(40):
         if 'Klik.exe' not in subprocess.run(['tasklist', '/FI', 'IMAGENAME eq Klik.exe'], capture_output=True, text=True).stdout: return True
         time.sleep(0.5)

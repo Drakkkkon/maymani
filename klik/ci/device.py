@@ -57,7 +57,7 @@ def monkey(seed):
 def tap(x, y):                                                           # логические координаты телефона: ширина 360
     s = W / 360; sh(f'input tap {int(x * s)} {int(y * s)}'); time.sleep(0.9)
 def ui():
-    sh('uiautomator dump /data/local/tmp/ui.xml >/dev/null'); return adb('exec-out', 'cat', '/data/local/tmp/ui.xml', bin=True).decode('utf8', 'replace')
+    sh('rm -f /data/local/tmp/ui.xml; uiautomator dump /data/local/tmp/ui.xml >/dev/null'); return adb('exec-out', 'cat', '/data/local/tmp/ui.xml', bin=True).decode('utf8', 'replace')
 def press(rx, xml=None, wait=1.2):                                       # нажать элемент по тексту или описанию, как это делает TalkBack
     m = re.search(r'<node[^>]*(?:text|content-desc)="(?:' + rx + r')"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml or ui())
     if not m: return False
@@ -176,7 +176,7 @@ if KIND == 'phone':
 
     # ---------- перк через окно выбора и гость
     scene(craft('early', perkPick=[0] * 8, guest=-1), 1); nav(6); time.sleep(1); tap(180, 150); time.sleep(1); shot('ru_16_perk_ask'); x = ui(); ok = press('Выбрать: Цены[^"]*', x, 1.5); home(); g = pull('klik.sav')
-    check('программа чтения с экрана видит кнопки', len(re.findall('content-desc="[^"]+"', x)) >= 3 and 'Выберите один вариант' in x, re.findall('content-desc="([^"]+)"', x)); check('перк выбран через доступность', ok and g and g['perkPick'][0] == 2, g and g['perkPick'])
+    check('программа чтения с экрана видит кнопки', 'content-desc="Закрыть"' in x and 'Выберите один вариант' in x, re.findall('content-desc="([^"]+)"', x)); check('перк выбран через доступность', ok and g and g['perkPick'][0] == 2, g and g['perkPick'])
     scene('early', 1); x = ui(); shot('ru_17_access'); open(f'{OUT}/access.xml', 'w').write(x)
     check('главный экран описан для программ чтения', 'Настройки' in x and 'Деньги' in x and 'Купить уровней' in x and x.count('class="android.widget.Button"') >= 18, x.count('class="android.widget.Button"'))
 
