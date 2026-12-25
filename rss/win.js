@@ -39,7 +39,7 @@ if (window.chrome?.webview?.postMessage && location.hostname === 'lenta.example'
     for (const i of urgent.slice(0, 2)) out.push({title: srcName(i), text: i.title, url: i.link});
     if (urgent.length > 2) out.push({title: 'Важное: ещё ' + (urgent.length - 2), text: urgent.slice(2, 5).map(i => i.title).join('\n'), view: 'important'});
     held = held.filter(i => !urgent.includes(i));
-    if (held.length && now - lastNote >= set.nEvery * 60000) {
+    if (held.length && (now < lastNote || now - lastNote >= set.nEvery * 60000)) { // часы могли перевести назад
       if (set.nMode === 'each') for (const i of held.slice(0, 4)) out.push({title: srcName(i), text: i.title, url: i.link});
       const rest = set.nMode === 'each' ? held.slice(4) : held;
       if (rest.length === 1) out.push({title: srcName(rest[0]), text: rest[0].title, url: rest[0].link});

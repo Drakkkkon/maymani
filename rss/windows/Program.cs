@@ -13,13 +13,13 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("Мое_лента")]
 [assembly: AssemblyDescription("Мое_лента")]
 [assembly: AssemblyCompany("Drakkkkon")]
-[assembly: AssemblyVersion("2.0.0.0")]
-[assembly: AssemblyFileVersion("2.0.0.0")]
+[assembly: AssemblyVersion("2.0.1.0")]
+[assembly: AssemblyFileVersion("2.0.1.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 static class Program
 {
-    public const string Name = "Мое_лента", Version = "2.0.0";
+    public const string Name = "Мое_лента", Version = "2.0.1";
     public static string Data; public static bool Hidden, Test;
     public static int ShowMessage; public static string Port = "", UpdateFrom = "";
 

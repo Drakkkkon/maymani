@@ -1,6 +1,6 @@
 // Оболочка сайта открывается без интернета; сначала всегда пробуем свежую версию.
 importScripts('feedlite.js');
-const CACHE = 'moe-lenta-2.0.0';
+const CACHE = 'moe-lenta-2.0.1';
 const FILES = ['./', 'index.html', 'style.css', 'icons.js', 'mm-account.js', 'feedlite.js', 'rules.js', 'win.js', 'core.js', 'catalog.js', 'app.js', 'pages.js', 'android.js', 'notify.js', 'extra.js', 'games.js', 'media.js', 'readability.js', 'more.js', 'reader.js', 'sync.js', 'ai.js', 'paper.js', 'start.js', 'db-worker.js', 'vendor/sqlite3.mjs', 'vendor/sqlite3.wasm', 'icon.svg', 'icon-192.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('moe-lenta-') && n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())));

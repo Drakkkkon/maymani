@@ -1,6 +1,6 @@
 'use strict';
 /* Ядро «Мое_лента» 2: настройки, база, загрузка и разбор лент, обновление по расписанию. */
-const VERSION = '2.0.0';
+const VERSION = '2.0.1';
 const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const gnews = q => 'https://news.google.com/rss/search?q=' + encodeURIComponent(q) + '&hl=ru&gl=KZ&ceid=KZ:ru';

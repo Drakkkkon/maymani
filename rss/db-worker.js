@@ -69,6 +69,15 @@ function prepare() {
 
 // Берём до 4000 последних совпадений: на большой базе частое слово иначе ищется секундами.
 const FOUND = 'SELECT rowid FROM (SELECT rowid FROM fts WHERE fts MATCH ? ORDER BY rowid DESC LIMIT 4000)';
+/* Базу держит только один поток. Если файлы ещё заняты прежней вкладкой, SQLite при неудачном открытии удаляет папку
+   вместе с базой, поэтому: замок до открытия, preserveOnInitFailure и запрет удалять папку базы вообще. */
+if (self.FileSystemDirectoryHandle) {
+  const del = FileSystemDirectoryHandle.prototype.removeEntry;
+  FileSystemDirectoryHandle.prototype.removeEntry = function (name, o) { return o?.recursive ? Promise.reject(new Error('папка базы не удаляется')) : del.call(this, name, o); };
+}
+let owned = !navigator.locks;
+const own = () => owned || new Promise((ok, no) => navigator.locks.request('moe-lenta-db', {ifAvailable: true}, l => { if (!l) return no(new Error('busy')); owned = true; ok(); return new Promise(() => {}); }).catch(no));
+const exists = async () => { try { await (await navigator.storage.getDirectory()).getDirectoryHandle('.lenta'); return true; } catch { return false; } };
 const ops = {
   async open({memory, check} = {}) {
     if (db) return {storage, recovered: ''};
@@ -76,12 +85,14 @@ const ops = {
     let recovered = '';
     if (!memory) {
       try {
-        pool ??= await sqlite3.installOpfsSAHPoolVfs({name: 'lenta-pool', directory: '.lenta', initialCapacity: 12});
+        await own();
+        pool ??= await sqlite3.installOpfsSAHPoolVfs({name: 'lenta-pool', directory: '.lenta', initialCapacity: 12, preserveOnInitFailure: true});
         if (pool.isPaused?.()) await pool.unpauseVfs();
         storage = 'opfs';
       } catch (e) {
         pool = null;
-        if (/Access Handle|NoModificationAllowed|createSyncAccessHandle/i.test(String(e?.name) + e?.message)) throw new Error('busy');
+        // база уже есть, но сейчас не открылась: пробуем ещё, а не показываем пустую ленту
+        if (e?.message === 'busy' || /Access Handle|NoModificationAllowed|createSyncAccessHandle/i.test(String(e?.name) + e?.message) || await exists()) throw new Error('busy');
       }
     }
     if (pool) {

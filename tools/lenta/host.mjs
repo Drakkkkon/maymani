@@ -22,7 +22,7 @@ export async function attach(ctx, page, opt = {}) {
         return {status: r.status, url, moved: hops > 0 && perm, etag: r.headers.get('etag') || '', lastmod: '', type: r.headers.get('content-type') || '', retry: +r.headers.get('retry-after') || 0, data: b.toString('base64'), wire: b.length};
       }
     },
-    info: () => ({version: '2.0.0', autostart: false, prev: h.prev, syncDir: h.syncDir}), autostart: a => a.on, keep: a => a.urls.length,
+    info: () => ({version: '2.0.1', autostart: false, prev: h.prev, syncDir: h.syncDir}), autostart: a => a.on, keep: a => a.urls.length,
     copy: a => { h.copies[a.tag || 'day'] = Buffer.from(a.data, 'base64'); }, copies: () => Object.entries(h.copies).map(([name, b]) => ({name, size: b.length})), readCopy: a => h.copies[a.name].toString('base64'),
     save: a => { h.saved[a.name] = Buffer.from(a.data, 'base64'); return a.name; }, pdf: a => { h.saved[a.name] = 'pdf'; return a.name; }, update: () => ({text: 'Установлена последняя версия.'}),
     syncPick: () => h.syncDir = 'D:\\Лента', syncOff: () => h.syncDir = '', syncRead: () => h.sync, syncWrite: a => { h.written = a.text; }, ai: a => h.ai(a)
