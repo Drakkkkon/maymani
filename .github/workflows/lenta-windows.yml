@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency: {group: 'lenta-${{ github.ref }}-${{ github.event_name }}', cancel-in-progress: false}
+concurrency: {group: 'lenta-${{ github.sha }}', cancel-in-progress: false}
 jobs:
   build:
     runs-on: windows-latest
