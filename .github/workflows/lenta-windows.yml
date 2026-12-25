@@ -19,10 +19,12 @@ jobs:
           rss/windows/build.ps1
           if (!(Get-Command iscc -ErrorAction SilentlyContinue) -and !(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --yes --no-progress | Out-Null }
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q rss\windows\setup.iss; if ($LASTEXITCODE) { throw 'iscc' }
+          # тот же exe под номером 1.9.9: нужен только для проверки отката
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q /DV=1.9.9 /Orss\windows\out\old rss\windows\setup.iss
           Get-ChildItem rss/windows/out | Format-Table Name, Length
           Get-FileHash rss/windows/out/*.exe | Format-List
       - uses: actions/upload-artifact@v4
-        with: {name: setup, path: rss/windows/out/*.exe, retention-days: 1}
+        with: {name: setup, path: rss/windows/out, retention-days: 1}
   test:
     needs: build
     runs-on: windows-latest
@@ -40,9 +42,9 @@ jobs:
           mkdir pw | Out-Null; cd pw; '{}' | Set-Content package.json; npm i --silent playwright-core@1.66; cd ..
           [Console]::OutputEncoding = [Text.Encoding]::UTF8; $env:PW = "$pwd\pw\package.json"
           copy rss\windows\app.config setup\MoeLenta.exe.config
-          $env:ONLY = 'первый запуск,домашняя,закрытие,второй' # ВРЕМЕННО
+          $env:SETUP = (Get-ChildItem setup/Moe_lenta_Setup_2*.exe).FullName; $env:SETUP_OLD = (Get-ChildItem setup/old/*.exe).FullName
           node tools/lenta/win_test.mjs "$pwd\setup\MoeLenta.exe" "$pwd\res"; $a = $LASTEXITCODE
-          $s = (Get-ChildItem setup/Moe_lenta_Setup_*.exe).FullName; & tools/lenta/setup_test.ps1 $s; $b = $LASTEXITCODE
+          $s = (Get-ChildItem setup/Moe_lenta_Setup_2*.exe).FullName; & tools/lenta/setup_test.ps1 $s; $b = $LASTEXITCODE
           if ($a -or $b) { exit 1 }
       - uses: actions/upload-artifact@v4
         if: always()

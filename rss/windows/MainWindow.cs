@@ -277,14 +277,15 @@ class MainWindow : Form
         lastUpdateCheck = DateTime.UtcNow; string text;
         try
         {
-            var a = await Net.Get(UpdateUrl + "?t=" + DateTime.UtcNow.Ticks / 6000000000L, 20000, "", "", "", false, 100000, "application/json");
+            bool lab = Program.Test && Program.UpdateFrom != ""; // проверочный сервер вместо настоящего
+            var a = await Net.Get((lab ? Program.UpdateFrom : UpdateUrl) + "?t=" + DateTime.UtcNow.Ticks / 6000000000L, 20000, "", "", "", lab, 100000, "application/json");
             if (a.Status == 404) text = "Новых версий пока нет.";
             else
             {
                 if (a.Status != 200) throw new Exception("сервер ответил " + a.Status);
                 var m = (Map)json.DeserializeObject(Encoding.UTF8.GetString(a.Body).TrimStart('\ufeff')); string url = S(m, "url");
                 if (V(S(m, "version")) <= V(Program.Version)) { pendingUpdate = null; text = "Установлена последняя версия."; }
-                else if (!url.StartsWith("https://raw.githubusercontent.com/Drakkkkon/maymani/") || !Regex.IsMatch(S(m, "sha256"), "^[0-9a-f]{64}$") || !Regex.IsMatch(S(m, "version"), @"^\d+\.\d+\.\d+$")) throw new Exception("описание обновления не прошло проверку");
+                else if (!(lab || url.StartsWith("https://raw.githubusercontent.com/Drakkkkon/maymani/")) || !Regex.IsMatch(S(m, "sha256"), "^[0-9a-f]{64}$") || !Regex.IsMatch(S(m, "version"), @"^\d+\.\d+\.\d+$")) throw new Exception("описание обновления не прошло проверку");
                 else { pendingUpdate = m; text = "Доступна версия " + S(m, "version") + "."; if (silent) Toast(M("title", "Доступна новая версия Мое_лента", "text", "Версия " + S(m, "version") + ". Нажмите, чтобы открыть настройки.", "update", true)); }
             }
         }
@@ -294,7 +295,7 @@ class MainWindow : Form
     async Task Install()
     {
         var m = pendingUpdate; if (m == null) throw new Exception("сначала проверьте обновление");
-        var a = await Net.Get(S(m, "url"), 300000, "", "", "", false, 80000000, "*/*"); string sum;
+        var a = await Net.Get(S(m, "url"), 300000, "", "", "", Program.Test && Program.UpdateFrom != "", 80000000, "*/*"); string sum;
         using (var h = System.Security.Cryptography.SHA256.Create()) sum = BitConverter.ToString(h.ComputeHash(a.Body)).Replace("-", "").ToLowerInvariant();
         if (a.Status != 200 || sum != S(m, "sha256") || a.Body.Length < 2 || a.Body[0] != 'M' || a.Body[1] != 'Z') throw new Exception("скачанный файл не прошёл проверку, обновление отменено");
         Directory.CreateDirectory(PathOf("setups")); string f = SetupFile(S(m, "version")); Replace(f, a.Body); RunSetup(f);

@@ -3,7 +3,7 @@ import http from 'node:http'; import fs from 'node:fs'; import path from 'node:p
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../');
 const TYPES = {html: 'text/html; charset=utf-8', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', wasm: 'application/wasm', svg: 'image/svg+xml', png: 'image/png', webmanifest: 'application/manifest+json', json: 'application/json'};
 const x = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-export const state = {hits: {}, extra: {}, down: new Set(), now: Date.now()};
+export const state = {files: {}, hits: {}, extra: {}, down: new Set(), now: Date.now()};
 const W = 'город река книга поезд музей космос спутник учёные экран память сеть рынок тенге школа театр архив озеро степь мост завод станция лаборатория читатель издательство робот телескоп маршрут погода урожай караван'.split(' ');
 export function words(seed, n) { let h = seed * 2654435761 >>> 0, out = []; for (let i = 0; i < n; i++) { h = (h * 1103515245 + 12345) >>> 0; out.push(W[(h >>> 8) % W.length]); } return out.join(' '); }
 const cap = s => s[0].toUpperCase() + s.slice(1);
@@ -36,7 +36,7 @@ export function start(port = 0) {
     const u = new URL(q.url, 'http://x'), p = decodeURIComponent(u.pathname);
     state.hits[p] = (state.hits[p] || 0) + 1;
     const send = (code, type, body, head = {}) => { r.writeHead(code, {'content-type': type, 'access-control-allow-origin': '*', ...head}); r.end(body); };
-    let m;
+    let m; if (state.files[p]) return send(200, 'application/octet-stream', state.files[p]);
     if ((m = p.match(/^\/f\/(\w+)$/)) && FEEDS[m[1]]) { const [t, b] = FEEDS[m[1]](); return send(200, t, b); }
     if ((m = p.match(/^\/n\/(\d+)$/))) { // лента номер N: ETag, новые записи по команде
       const n = +m[1]; if (state.down.has(n)) return send(503, 'text/plain', 'down');
