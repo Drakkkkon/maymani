@@ -482,7 +482,23 @@
    "android": true,
    "android_notes": [
     "Защита при импорте больших и повреждённых архивов."
-   ]
+   ],
+   "windows": {
+    "type": "setup",
+    "silent": [
+     "/S"
+    ],
+    "reg": "kz.drakkkkon.terminalquest",
+    "dir": "Terminal Quest",
+    "exe": "TerminalQuest.exe",
+    "source": "terminalkvest/TerminalQuest-Setup-0.4.0.exe",
+    "version": "0.4.0",
+    "notes": [
+     "Тестовая сборка. Установка на Windows не проверена.",
+     "Библиотека с автосохранением и каталог из шести историй",
+     "Командная строка, компактное прохождение и копии в OneDrive"
+    ]
+   }
   },
   {
    "id": "oblako",
